@@ -1,0 +1,1287 @@
+package com.example.game
+
+import java.util.UUID
+import kotlin.math.atan2
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+class GameEngine(
+    initialMap: GameMapDef,
+    private val onSoulDropped: (MitamaSoul) -> Unit,
+    private val onEssenceEarned: (Int) -> Unit,
+    private val onMagatamaEarned: (Int) -> Unit,
+    private val onBossDefeated: () -> Unit,
+    private val onWaveMilestone: (wave: Int, kills: Int) -> Unit,
+    private val onRunEnded: (wave: Int, kills: Int) -> Unit
+) {
+    private var idSeq = 1L
+    private fun nextId(): Long = idSeq++
+
+    var map: GameMapDef = initialMap
+        private set
+
+    var wave: Int = 1
+        private set
+    var status: GameStatus = GameStatus.PREPARING
+        private set
+    var gold: Int = 260
+        private set
+    var coreHp: Int = 20
+        private set
+    var maxCoreHp: Int = 20
+        private set
+    var speedMultiplier: Int = 1
+    var kills: Int = 0
+        private set
+    var autoNextWave: Boolean = true
+    var nextWaveTimer: Float = 0f
+        private set
+    var droppedSoulsThisRun: Int = 0
+        private set
+    var waveGoldEarned: Int = 0
+        private set
+    var totalGoldEarned: Int = 0
+        private set
+    var focusedObstacleId: Long? = null
+    var bossSkillBanner: String? = null
+        private set
+    var bossSkillBannerTimer: Float = 0f
+        private set
+
+    val towers = mutableListOf<TowerInstance>()
+    val monsters = mutableListOf<Monster>()
+    val obstacles = mutableListOf<MapObstacle>()
+    val projectiles = mutableListOf<Projectile>()
+    val beams = mutableListOf<BeamEffect>()
+    val rings = mutableListOf<RingEffect>()
+    val floatingTexts = mutableListOf<FloatingText>()
+    val relics = mutableListOf<RoguelikeRelic>()
+    var pendingRelicChoices: List<RoguelikeRelic> = emptyList()
+
+    private val spawnQueue = ArrayDeque<MonsterKind>()
+    private var spawnTimer = 0f
+    private var frameVersion = 0L
+
+    var equippedSoulsProvider: (String) -> List<MitamaSoul> = { emptyList() }
+    var permBuffLevelsProvider: () -> Map<PermBuffId, Int> = { emptyMap() }
+
+    init {
+        reset(initialMap)
+    }
+
+    fun reset(newMap: GameMapDef = map) {
+        val perms = permBuffLevelsProvider()
+        val bonusStartGold = (perms[PermBuffId.PERM_START_GOLD] ?: 0) * 35
+        val bonusCoreHp = (perms[PermBuffId.PERM_CORE_HP] ?: 0) * 2
+        map = newMap
+        wave = 1
+        status = GameStatus.PREPARING
+        gold = 260 + bonusStartGold
+        coreHp = 20 + bonusCoreHp
+        maxCoreHp = 20 + bonusCoreHp
+        kills = 0
+        nextWaveTimer = 0f
+        droppedSoulsThisRun = 0
+        waveGoldEarned = 0
+        totalGoldEarned = 0
+        focusedObstacleId = null
+        bossSkillBanner = null
+        bossSkillBannerTimer = 0f
+        spawnQueue.clear()
+        spawnTimer = 0f
+
+        towers.clear()
+        monsters.clear()
+        projectiles.clear()
+        beams.clear()
+        rings.clear()
+        floatingTexts.clear()
+        relics.clear()
+        pendingRelicChoices = emptyList()
+
+        obstacles.clear()
+        newMap.obstacles.forEach { (gx, gy, kind) ->
+            obstacles.add(
+                MapObstacle(
+                    id = nextId(),
+                    gx = gx,
+                    gy = gy,
+                    kind = kind,
+                    maxHp = kind.baseHp,
+                    hp = kind.baseHp
+                )
+            )
+        }
+        frameVersion++
+    }
+
+    fun startNextWave() {
+        if (status == GameStatus.GAME_OVER || status == GameStatus.RELIC_PICK) return
+        if (spawnQueue.isNotEmpty() || monsters.isNotEmpty()) {
+            if (status == GameStatus.RUNNING) return
+        }
+        waveGoldEarned = 0
+        spawnQueue.clear()
+        val count = BalanceFormulas.monsterCountForWave(wave)
+        val isBossWave = wave % 10 == 0
+        for (i in 0 until count) {
+            val kind = when {
+                isBossWave && i == count - 1 -> MonsterKind.BOSS
+                wave >= 6 && i % 7 == 6 -> MonsterKind.ELITE
+                wave >= 4 && i % 5 == 4 -> MonsterKind.ARMORED
+                wave >= 3 && i % 4 == 3 -> MonsterKind.SHIELDED
+                wave >= 2 && i % 3 == 2 -> MonsterKind.FAST
+                wave >= 5 && i % 6 == 1 -> MonsterKind.SWARM
+                else -> MonsterKind.NORMAL
+            }
+            spawnQueue.addLast(kind)
+        }
+        spawnTimer = 0.1f
+        status = GameStatus.RUNNING
+        nextWaveTimer = 0f
+        val start = map.path.first()
+        if (isBossWave) {
+            val boss = BossType.forBossWave(wave)
+            showBossBanner("${boss.displayName} · ${boss.title} 降临!", 3.2f)
+            spawnFloatingText(
+                start.first + 0.5f,
+                start.second + 0.1f,
+                "第${wave}波 · ${boss.displayName}!",
+                boss.accentHex,
+                isLarge = true
+            )
+        } else {
+            spawnFloatingText(
+                start.first + 0.5f,
+                start.second + 0.1f,
+                "第${wave}波开始",
+                0xFFFFE066,
+                isLarge = false
+            )
+        }
+        frameVersion++
+    }
+
+    private fun showBossBanner(text: String, duration: Float = 2.6f) {
+        bossSkillBanner = text
+        bossSkillBannerTimer = duration
+    }
+
+    fun togglePause() {
+        status = when (status) {
+            GameStatus.RUNNING -> GameStatus.PAUSED
+            GameStatus.PAUSED -> GameStatus.RUNNING
+            else -> status
+        }
+        frameVersion++
+    }
+
+    fun canBuildAt(gx: Int, gy: Int): Boolean {
+        if (gx < 0 || gy < 0 || gx >= map.cols || gy >= map.rows) return false
+        if ((gx to gy) in map.path) return false
+        if ((gx to gy) in map.waterTiles) return false
+        if ((gx to gy) in map.decorTrees) return false
+        if (obstacles.any { it.gx == gx && it.gy == gy }) return false
+        if (towers.any { it.gx == gx && it.gy == gy }) return false
+        return true
+    }
+
+    fun placeTower(type: TowerType, gx: Int, gy: Int): TowerInstance? {
+        if (!canBuildAt(gx, gy)) return null
+        if (gold < type.cost) return null
+        gold -= type.cost
+        val tower = TowerInstance(
+            id = UUID.randomUUID().toString(),
+            type = type,
+            gx = gx,
+            gy = gy,
+            level = 1,
+            totalInvestedGold = type.cost
+        )
+        towers.add(tower)
+        rings.add(RingEffect(nextId(), gx + 0.5f, gy + 0.5f, 1.3f, type.accentHex, 0.35f, 0.35f))
+        frameVersion++
+        return tower
+    }
+
+    fun getUpgradeCost(tower: TowerInstance): Int {
+        val baseCost = BalanceFormulas.upgradeCost(tower.type, tower.level)
+        val discountStacks = RelicCatalog.totalStacks(relics, RelicId.CHEAP_UPGRADE)
+        val mult = (1f - discountStacks * 0.12f).coerceAtLeast(0.52f)
+        return (baseCost * mult).roundToInt().coerceAtLeast(15)
+    }
+
+    fun upgradeTower(towerId: String): Boolean {
+        val tower = towers.firstOrNull { it.id == towerId } ?: return false
+        val cost = getUpgradeCost(tower)
+        if (gold < cost) return false
+        gold -= cost
+        tower.level += 1
+        tower.totalInvestedGold += cost
+        tower.pulseAnim = 1f
+        rings.add(RingEffect(nextId(), tower.gx + 0.5f, tower.gy + 0.5f, 1.5f, 0xFFF5C542, 0.42f, 0.42f))
+        spawnFloatingText(tower.gx + 0.5f, tower.gy + 0.1f, "Lv.${tower.level}", 0xFFF5C542, true)
+        frameVersion++
+        return true
+    }
+
+    fun sellTower(towerId: String): Int {
+        val idx = towers.indexOfFirst { it.id == towerId }
+        if (idx < 0) return 0
+        val tower = towers.removeAt(idx)
+        val refund = (tower.totalInvestedGold * 0.75f).roundToInt()
+        gold += refund
+        spawnFloatingText(tower.gx + 0.5f, tower.gy + 0.2f, "+$refund", 0xFFFFD166, true)
+        frameVersion++
+        return refund
+    }
+
+    fun cycleTargetMode(towerId: String) {
+        val tower = towers.firstOrNull { it.id == towerId } ?: return
+        val modes = TargetMode.entries
+        val next = modes[(modes.indexOf(tower.targetMode) + 1) % modes.size]
+        tower.targetMode = next
+        frameVersion++
+    }
+
+    fun chooseRelic(relic: RoguelikeRelic) {
+        val idx = relics.indexOfFirst { it.id == relic.id }
+        if (idx >= 0) {
+            relics[idx] = relics[idx].copy(stacks = relics[idx].stacks + 1)
+        } else {
+            relics.add(relic.copy(stacks = 1))
+        }
+        when (relic.id) {
+            RelicId.RADISH_HEAL -> {
+                maxCoreHp += 2
+                coreHp = (coreHp + 6).coerceAtMost(maxCoreHp)
+            }
+            RelicId.SOUL_MAGNET -> onEssenceEarned(35)
+            RelicId.LUCKY_CHARM -> {
+                addGold(110)
+                onEssenceEarned(25)
+            }
+            else -> Unit
+        }
+        pendingRelicChoices = emptyList()
+        status = GameStatus.PREPARING
+        nextWaveTimer = if (autoNextWave) 2.5f else 0f
+        frameVersion++
+    }
+
+    private fun addGold(amount: Int) {
+        gold += amount
+        waveGoldEarned += amount
+        totalGoldEarned += amount
+    }
+
+    fun computeTowerStats(tower: TowerInstance): ComputedTowerStats {
+        val type = tower.type
+        val souls = equippedSoulsProvider(tower.id)
+        val mitama = MitamaGenerator.computeBonus(souls)
+
+        val perms = permBuffLevelsProvider()
+        val permAtk = (perms[PermBuffId.PERM_ATK] ?: 0) * 0.05f
+        val permSpd = (perms[PermBuffId.PERM_SPD] ?: 0) * 0.04f
+        val permCrit = (perms[PermBuffId.PERM_CRIT] ?: 0) * 0.025f
+        val permCritDmg = (perms[PermBuffId.PERM_CRIT_DMG] ?: 0) * 0.08f
+        val permPierce = (perms[PermBuffId.PERM_PIERCE] ?: 0) * 0.04f
+        val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
+        val permAura = (perms[PermBuffId.PERM_AURA] ?: 0) * 0.06f
+        val permGold = (perms[PermBuffId.PERM_GOLD_GAIN] ?: 0) * 0.04f
+
+        val relicAtk = RelicCatalog.totalStacks(relics, RelicId.GLOBAL_ATK) * 0.18f + permAtk
+        val relicSpd = RelicCatalog.totalStacks(relics, RelicId.GLOBAL_SPD) * 0.14f + permSpd
+        val relicCrit = RelicCatalog.totalStacks(relics, RelicId.CRIT_BLESSING) * 0.09f + permCrit
+        val relicCritDmg = RelicCatalog.totalStacks(relics, RelicId.CRIT_BLESSING) * 0.25f + permCritDmg
+        val relicPierce = RelicCatalog.totalStacks(relics, RelicId.ARMOR_CRACK) * 0.16f + permPierce
+        val relicReach = RelicCatalog.totalStacks(relics, RelicId.LONG_REACH) * 0.12f + permReach
+        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.28f + permAura
+
+        val selfAuraAmp = 1f + mitama.auraAmp +
+            (if (mitama.activeFourSet == MitamaSet.NURI) 0.35f else 0f) +
+            relicAuraOverdrive
+
+        val emitAtk = BalanceFormulas.auraStatAtLevel(type.auraAtkBonus, tower.level) * selfAuraAmp
+        val emitSpd = BalanceFormulas.auraStatAtLevel(type.auraSpdBonus, tower.level) * selfAuraAmp
+        val emitCritRate = BalanceFormulas.auraStatAtLevel(type.auraCritRateBonus, tower.level) * selfAuraAmp
+        val emitCritDmg = BalanceFormulas.auraStatAtLevel(type.auraCritDmgBonus, tower.level) * selfAuraAmp
+        val emitPierce = BalanceFormulas.auraStatAtLevel(type.auraPierceBonus, tower.level) * selfAuraAmp
+        val emitRange = BalanceFormulas.auraStatAtLevel(type.auraRangeBonus, tower.level) * selfAuraAmp
+
+        var sumAtk = 0f
+        var sumSpd = 0f
+        var sumCritRate = 0f
+        var sumCritDmg = 0f
+        var sumPierce = 0f
+        var sumRange = 0f
+        var auraSources = 0
+
+        if (type.category != TowerCategory.AURA) {
+            for (other in towers) {
+                if (other.id == tower.id || other.type.category != TowerCategory.AURA) continue
+                val otherMitama = MitamaGenerator.computeBonus(equippedSoulsProvider(other.id))
+                val otherRange = other.type.rangeTiles * (1f + otherMitama.rangePct + relicReach)
+                val dist = hypot((tower.gx - other.gx).toFloat(), (tower.gy - other.gy).toFloat())
+                if (dist <= otherRange + 0.05f) {
+                    val amp = 1f + otherMitama.auraAmp +
+                        (if (otherMitama.activeFourSet == MitamaSet.NURI) 0.35f else 0f) +
+                        relicAuraOverdrive
+                    sumAtk += BalanceFormulas.auraStatAtLevel(other.type.auraAtkBonus, other.level) * amp
+                    sumSpd += BalanceFormulas.auraStatAtLevel(other.type.auraSpdBonus, other.level) * amp
+                    sumCritRate += BalanceFormulas.auraStatAtLevel(other.type.auraCritRateBonus, other.level) * amp
+                    sumCritDmg += BalanceFormulas.auraStatAtLevel(other.type.auraCritDmgBonus, other.level) * amp
+                    sumPierce += BalanceFormulas.auraStatAtLevel(other.type.auraPierceBonus, other.level) * amp
+                    sumRange += BalanceFormulas.auraStatAtLevel(other.type.auraRangeBonus, other.level) * amp
+                    auraSources++
+                }
+            }
+        }
+
+        val kyouBonus = if (mitama.activeFourSet == MitamaSet.KYOUKOTSU) {
+            ((gold / 100) * 0.08f).coerceAtMost(0.48f)
+        } else 0f
+
+        val tombCritDmg = if (mitama.activeFourSet == MitamaSet.TOMB_GUARD) {
+            (maxCoreHp - coreHp).coerceAtLeast(0) * 0.04f
+        } else 0f
+
+        val baseDmg = BalanceFormulas.towerDamageAtLevel(type.baseDamage, tower.level)
+        val totalDmg = (baseDmg + mitama.atkFlat) * (1f + mitama.atkPct + relicAtk + sumAtk + kyouBonus)
+
+        val baseRate = BalanceFormulas.towerRateAtLevel(type.attackRate, tower.level)
+        val debuffMult = if (tower.slowAuraTimer > 0f) (1f - tower.slowAuraFactor).coerceAtLeast(0.45f) else 1f
+        val totalRate = baseRate * (1f + mitama.atkSpdPct + relicSpd + sumSpd) * debuffMult
+
+        val totalRange = type.rangeTiles * (1f + mitama.rangePct + relicReach + sumRange)
+
+        val totalCritRate = (0.05f + mitama.critRate + relicCrit + sumCritRate).coerceIn(0f, 1f)
+        val totalCritDmg = 1.6f + mitama.critDmg + relicCritDmg + sumCritDmg + tombCritDmg
+
+        val clawsBonus = if (mitama.activeFourSet == MitamaSet.CLAWS) 0.28f else 0f
+        val trueSpark = RelicCatalog.totalStacks(relics, RelicId.TRUE_SPARK) * 0.10f
+        val totalPierce = (type.basePierce + mitama.pierce + relicPierce + sumPierce + clawsBonus + trueSpark)
+            .coerceIn(0f, 0.92f)
+
+        val goldBonus = mitama.goldBonus + RelicCatalog.totalStacks(relics, RelicId.EXTRA_BOUNTY) * 0.18f + permGold
+
+        return ComputedTowerStats(
+            damage = totalDmg,
+            attackRate = totalRate,
+            rangeTiles = totalRange,
+            critRate = totalCritRate,
+            critDmg = totalCritDmg,
+            pierce = totalPierce,
+            auraAtkBonus = if (type.category == TowerCategory.AURA) emitAtk else sumAtk,
+            auraSpdBonus = if (type.category == TowerCategory.AURA) emitSpd else sumSpd,
+            auraCritRateBonus = if (type.category == TowerCategory.AURA) emitCritRate else sumCritRate,
+            auraCritDmgBonus = if (type.category == TowerCategory.AURA) emitCritDmg else sumCritDmg,
+            auraPierceBonus = if (type.category == TowerCategory.AURA) emitPierce else sumPierce,
+            auraRangeBonus = if (type.category == TowerCategory.AURA) emitRange else sumRange,
+            stackedAuraSources = auraSources,
+            effectHit = mitama.effectHit,
+            goldBonus = goldBonus,
+            activeTwoSets = mitama.activeTwoSets,
+            activeFourSet = mitama.activeFourSet
+        )
+    }
+
+    fun getAuraLinks(): List<Triple<TowerInstance, TowerInstance, Long>> {
+        val links = mutableListOf<Triple<TowerInstance, TowerInstance, Long>>()
+        val relicReach = RelicCatalog.totalStacks(relics, RelicId.LONG_REACH) * 0.12f
+        for (aura in towers) {
+            if (aura.type.category != TowerCategory.AURA) continue
+            val auraMitama = MitamaGenerator.computeBonus(equippedSoulsProvider(aura.id))
+            val r = aura.type.rangeTiles * (1f + auraMitama.rangePct + relicReach)
+            for (target in towers) {
+                if (target.id == aura.id || target.type.category == TowerCategory.AURA) continue
+                val d = hypot((target.gx - aura.gx).toFloat(), (target.gy - aura.gy).toFloat())
+                if (d <= r + 0.05f) {
+                    links.add(Triple(aura, target, aura.type.accentHex))
+                }
+            }
+        }
+        return links
+    }
+
+    fun tick(rawDt: Float) {
+        val dt = (rawDt.coerceIn(0f, 0.05f)) * speedMultiplier
+
+        updateEffects(rawDt.coerceIn(0f, 0.05f))
+        towers.forEach {
+            if (it.pulseAnim > 0f) it.pulseAnim = (it.pulseAnim - rawDt * 2.5f).coerceAtLeast(0f)
+        }
+
+        if (status == GameStatus.PREPARING) {
+            if (autoNextWave && nextWaveTimer > 0f) {
+                nextWaveTimer -= rawDt
+                if (nextWaveTimer <= 0f) startNextWave()
+            }
+            updateTowers(dt, allowMonsters = false)
+            updateProjectiles(dt)
+            frameVersion++
+            return
+        }
+
+        if (status != GameStatus.RUNNING) return
+
+        // Decrement boss/curse debuffs on towers
+        towers.forEach { t ->
+            if (t.sealTimer > 0f) t.sealTimer = (t.sealTimer - dt).coerceAtLeast(0f)
+            if (t.slowAuraTimer > 0f) {
+                t.slowAuraTimer = (t.slowAuraTimer - dt).coerceAtLeast(0f)
+                if (t.slowAuraTimer <= 0f) t.slowAuraFactor = 0f
+            }
+        }
+
+        if (spawnQueue.isNotEmpty()) {
+            spawnTimer -= dt
+            if (spawnTimer <= 0f) {
+                val kind = spawnQueue.removeFirst()
+                spawnMonster(kind)
+                spawnTimer = if (kind == MonsterKind.SWARM) 0.42f else if (wave % 10 == 0) 0.92f else 0.72f
+            }
+        }
+
+        updateMonsters(dt)
+        updateTowers(dt, allowMonsters = true)
+        updateProjectiles(dt)
+
+        if (spawnQueue.isEmpty() && monsters.isEmpty() && status == GameStatus.RUNNING) {
+            onWaveCleared()
+        }
+
+        frameVersion++
+    }
+
+    private fun spawnMonster(
+        kind: MonsterKind,
+        atProgress: Float = 0f,
+        isSummoned: Boolean = false,
+        hpScale: Double = 1.0
+    ) {
+        val bossType = if (kind == MonsterKind.BOSS) BossType.forBossWave(wave) else null
+        val affixes = if (isSummoned) emptyList() else MonsterAffix.rollForMonster(wave, kind)
+
+        var hpMult = (bossType?.hpMult ?: kind.hpMult) * hpScale
+        var armorMult = bossType?.armorMult ?: kind.armorMult
+        var speedMult = bossType?.speedMult ?: kind.speedMult
+        var goldMult = kind.goldMult
+        var shieldRatio = if (kind == MonsterKind.SHIELDED) 0.22 else 0.0
+
+        affixes.forEach { affix ->
+            when (affix) {
+                MonsterAffix.SWIFT -> speedMult *= 1.24f
+                MonsterAffix.IRON_SKIN -> armorMult *= 1.45
+                MonsterAffix.VIGOROUS -> hpMult *= 1.40
+                MonsterAffix.BOUNTY_MARK -> {
+                    hpMult *= 1.25
+                    goldMult *= 1.60f
+                }
+                MonsterAffix.SHIELDED -> shieldRatio += 0.35
+                else -> Unit
+            }
+        }
+
+        val baseHp = BalanceFormulas.monsterBaseHp(wave) * hpMult
+        val baseArmor = BalanceFormulas.monsterBaseArmor(wave) * armorMult
+        val waveSpeedBonus = (1f + (wave - 1) * 0.004f).coerceAtMost(1.42f)
+        val speed = 1.38f * speedMult * waveSpeedBonus
+        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.EXTRA_BOUNTY) * 0.18f
+        val reward = if (isSummoned) {
+            (BalanceFormulas.goldPerKill(wave, kind, goldBonus) * 0.45).roundToInt().coerceAtLeast(1)
+        } else {
+            (BalanceFormulas.goldPerKill(wave, kind, goldBonus) * (goldMult / kind.goldMult)).roundToInt().coerceAtLeast(2)
+        }
+        val shield = baseHp * shieldRatio
+
+        val path = map.path
+        val clampedProg = atProgress.coerceIn(0f, (path.size - 1).toFloat())
+        val idx = clampedProg.toInt().coerceIn(0, path.lastIndex - 1)
+        val frac = clampedProg - idx
+        val p1 = path[idx]
+        val p2 = path[idx + 1]
+        val sx = p1.first + (p2.first - p1.first) * frac + 0.5f
+        val sy = p1.second + (p2.second - p1.second) * frac + 0.5f
+
+        monsters.add(
+            Monster(
+                id = nextId(),
+                kind = kind,
+                wave = wave,
+                progress = clampedProg,
+                x = sx,
+                y = sy,
+                maxHp = baseHp,
+                hp = baseHp,
+                baseArmor = baseArmor,
+                speedTilesPerSec = speed,
+                goldReward = reward,
+                affixes = affixes,
+                shield = shield,
+                maxShield = shield,
+                bossType = bossType,
+                skillCooldown = bossType?.skillCooldown?.times(0.75f) ?: 0f,
+                skillMaxCooldown = bossType?.skillCooldown ?: 0f,
+                isSummoned = isSummoned
+            )
+        )
+    }
+
+    private fun updateMonsters(dt: Float) {
+        val path = map.path
+        val maxProg = (path.size - 1).toFloat()
+
+        // Pre-compute Warlord aura boost flag for all monsters
+        monsters.forEach { it.warlordBoosted = false }
+        val warlords = monsters.filter { MonsterAffix.WARLORD_AURA in it.affixes }
+        for (wl in warlords) {
+            for (other in monsters) {
+                if (other.id != wl.id && hypot(other.x - wl.x, other.y - wl.y) <= 2.5f) {
+                    other.warlordBoosted = true
+                }
+            }
+        }
+
+        val currentMonsters = monsters.toList()
+        val deadMonsters = mutableListOf<Monster>()
+        val leakedMonsters = mutableListOf<Monster>()
+
+        for (m in currentMonsters) {
+            if (m.hp <= 0.0) continue
+            m.spawnAge += dt
+            if (m.hitFlash > 0f) m.hitFlash = (m.hitFlash - dt * 6f).coerceAtLeast(0f)
+            if (m.frenzyTimer > 0f) m.frenzyTimer = (m.frenzyTimer - dt).coerceAtLeast(0f)
+            if (m.damageReductionTimer > 0f) m.damageReductionTimer = (m.damageReductionTimer - dt).coerceAtLeast(0f)
+
+            // REGEN affix
+            if (MonsterAffix.REGEN in m.affixes && m.hp < m.maxHp) {
+                m.hp = (m.hp + m.maxHp * 0.018 * dt).coerceAtMost(m.maxHp)
+            }
+
+            // DoTs with Fireproof / Antidote affixes
+            if (m.burnTimer > 0f) {
+                m.burnTimer -= dt
+                val fireMult = if (MonsterAffix.FIREPROOF in m.affixes) 0.4 else 1.0
+                m.hp -= m.burnDps * fireMult * dt
+            }
+            if (m.poisonTimer > 0f) {
+                m.poisonTimer -= dt
+                val poisonMult = if (MonsterAffix.ANTIDOTE in m.affixes) 0.4 else 1.0
+                m.hp -= m.poisonDps * poisonMult * dt
+            }
+            if (m.hp <= 0.0) {
+                deadMonsters.add(m)
+                continue
+            }
+
+            // Boss exclusive active skill tick!
+            val boss = m.bossType
+            if (boss != null) {
+                m.skillCooldown -= dt
+                if (m.skillCooldown <= 0f) {
+                    triggerBossSkill(m, boss)
+                    m.skillCooldown = boss.skillCooldown
+                }
+            }
+
+            if (m.slowTimer > 0f) {
+                m.slowTimer -= dt
+                if (m.slowTimer <= 0f) m.slowAmount = 0f
+            }
+            if (m.freezeTimer > 0f) {
+                m.freezeTimer -= dt
+                continue
+            }
+            if (m.stunTimer > 0f) {
+                m.stunTimer -= dt
+                continue
+            }
+
+            // Speed modifiers from affixes & boss frenzy
+            val hpRatio = (m.hp / m.maxHp).toFloat()
+            var speedBonus = 1f
+            if (m.frenzyTimer > 0f) speedBonus += if (boss == BossType.TENGU) 0.90f else 0.40f
+            if (MonsterAffix.SPRINT_BURST in m.affixes && hpRatio < 0.40f) speedBonus += 0.45f
+            if (MonsterAffix.BLOOD_FRENZY in m.affixes) {
+                val lostSteps = floor((1f - hpRatio) / 0.2f).coerceAtLeast(0f)
+                speedBonus += lostSteps * 0.08f
+            }
+            if (m.warlordBoosted) speedBonus += 0.18f
+
+            val effSpeed = m.speedTilesPerSec * speedBonus * (1f - m.slowAmount.coerceIn(0f, 0.72f))
+            m.progress += effSpeed * dt
+            if (m.progress >= maxProg) {
+                val extraSoul = if (MonsterAffix.SOUL_STEAL in m.affixes) 1 else 0
+                val dmg = (m.bossType?.coreDamage ?: m.kind.coreDamage) + extraSoul
+                coreHp = (coreHp - dmg).coerceAtLeast(0)
+                val end = path.last()
+                spawnFloatingText(end.first + 0.5f, end.second + 0.2f, "-$dmg", 0xFFFF3B30, true)
+                rings.add(RingEffect(nextId(), end.first + 0.5f, end.second + 0.5f, 1.8f, 0xFFFF3B30, 0.45f, 0.45f))
+                leakedMonsters.add(m)
+                if (coreHp <= 0) {
+                    status = GameStatus.GAME_OVER
+                    onRunEnded(wave, kills)
+                    return
+                }
+                continue
+            }
+
+            val idx = m.progress.toInt().coerceIn(0, path.lastIndex - 1)
+            val frac = m.progress - idx
+            val p1 = path[idx]
+            val p2 = path[idx + 1]
+            m.x = p1.first + (p2.first - p1.first) * frac + 0.5f
+            m.y = p1.second + (p2.second - p1.second) * frac + 0.5f
+        }
+
+        if (leakedMonsters.isNotEmpty()) {
+            val leakIds = leakedMonsters.map { it.id }.toSet()
+            monsters.removeAll { it.id in leakIds }
+        }
+        deadMonsters.forEach { m ->
+            if (monsters.remove(m)) {
+                handleMonsterDeath(m, null)
+            }
+        }
+    }
+
+    private fun triggerBossSkill(m: Monster, boss: BossType) {
+        showBossBanner("${boss.displayName} 施放【${boss.skillName}】!", 2.5f)
+        spawnFloatingText(m.x, m.y - 0.55f, "【${boss.skillName}】", boss.accentHex, isLarge = true)
+        rings.add(RingEffect(nextId(), m.x, m.y, 3.2f, boss.ringHex, 0.65f, 0.65f))
+
+        when (boss) {
+            BossType.OROCHI -> {
+                // 毒雾蛇影: slow nearby towers' attack speed by 28% for 3s & heal 6% HP
+                towers.filter { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) <= 3.3f }.forEach { t ->
+                    t.slowAuraTimer = maxOf(t.slowAuraTimer, 3.0f)
+                    t.slowAuraFactor = maxOf(t.slowAuraFactor, 0.28f)
+                }
+                m.hp = (m.hp + m.maxHp * 0.06).coerceAtMost(m.maxHp)
+            }
+
+            BossType.TENGU -> {
+                // 羽刃旋风: cleanse CC, dash +90% speed for 2s, summon 3 fast rabbits
+                m.slowAmount = 0f
+                m.slowTimer = 0f
+                m.freezeTimer = 0f
+                m.stunTimer = 0f
+                m.frenzyTimer = 2.0f
+                repeat(3) { i ->
+                    spawnMonster(MonsterKind.FAST, atProgress = (m.progress - 0.6f - i * 0.4f).coerceAtLeast(0f), isSummoned = true, hpScale = 0.7)
+                }
+            }
+
+            BossType.IBARAKI -> {
+                // 地狱之手: seal 2 nearest towers for 2.5s
+                val victims = towers
+                    .filter { it.type.category != TowerCategory.AURA }
+                    .sortedBy { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) }
+                    .take(2)
+                victims.forEach { t ->
+                    t.sealTimer = maxOf(t.sealTimer, 2.5f)
+                    beams.add(BeamEffect(nextId(), listOf(m.x to m.y, t.gx + 0.5f to t.gy + 0.5f), boss.accentHex, 0.45f, 0.45f, 4.5f))
+                    spawnFloatingText(t.gx + 0.5f, t.gy + 0.1f, "封印!", 0xFFFF6B35)
+                }
+            }
+
+            BossType.YUKI_ONNA -> {
+                // 暴风雪域: gain 22% maxHP frost shield & freeze 2 nearby towers for 2.2s
+                m.shield += m.maxHp * 0.22
+                val victims = towers
+                    .sortedBy { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) }
+                    .take(2)
+                victims.forEach { t ->
+                    t.sealTimer = maxOf(t.sealTimer, 2.2f)
+                    spawnFloatingText(t.gx + 0.5f, t.gy + 0.1f, "冰封!", 0xFF90E0EF)
+                }
+            }
+
+            BossType.SHUTEN -> {
+                // 鬼王狂饮: heal 9% HP, +12% permanent armor, 2.8s frenzy
+                m.hp = (m.hp + m.maxHp * 0.09).coerceAtMost(m.maxHp)
+                m.baseArmor *= 1.12
+                m.frenzyTimer = 2.8f
+                spawnFloatingText(m.x, m.y - 0.15f, "狂饮回血·甲升!", 0xFFF4A261)
+            }
+
+            BossType.TAMAMO -> {
+                // 堕天狐火: cleanse, blink forward 1.2 tiles, summon 2 shielded spirits
+                m.slowAmount = 0f
+                m.slowTimer = 0f
+                m.freezeTimer = 0f
+                m.burnTimer = 0f
+                m.poisonTimer = 0f
+                m.progress = (m.progress + 1.2f).coerceAtMost((map.path.size - 2).toFloat())
+                repeat(2) { i ->
+                    spawnMonster(MonsterKind.SHIELDED, atProgress = (m.progress - 0.5f - i * 0.5f).coerceAtLeast(0f), isSummoned = true, hpScale = 0.75)
+                }
+            }
+
+            BossType.ARAKAWA -> {
+                // 惊涛骇浪: boost nearby allies +40% speed & 18% shield, self 35% dmg reduction 3s
+                m.damageReductionTimer = 3.0f
+                monsters.filter { hypot(it.x - m.x, it.y - m.y) <= 3.6f }.forEach { ally ->
+                    ally.frenzyTimer = maxOf(ally.frenzyTimer, 2.5f)
+                    ally.shield += ally.maxHp * 0.18
+                }
+            }
+        }
+    }
+
+    private fun updateTowers(dt: Float, allowMonsters: Boolean) {
+        val splashAmp = 1f + RelicCatalog.totalStacks(relics, RelicId.SPLASH_AMP) * 0.18f
+        val extraChain = RelicCatalog.totalStacks(relics, RelicId.CHAIN_PLUS)
+
+        for (tower in towers) {
+            if (tower.type.category == TowerCategory.AURA) continue
+            if (tower.sealTimer > 0f) continue
+            val stats = computeTowerStats(tower)
+            if (stats.attackRate <= 0f) continue
+            tower.cooldown -= dt
+            if (tower.cooldown > 0f) {
+                if (tower.type.isLaser && tower.lastTargetId != null) {
+                    val t = monsters.firstOrNull { it.id == tower.lastTargetId }
+                    if (t != null) {
+                        tower.angleRad = atan2(t.y - (tower.gy + 0.5f), t.x - (tower.gx + 0.5f))
+                    }
+                }
+                continue
+            }
+
+            val tx = tower.gx + 0.5f
+            val ty = tower.gy + 0.5f
+
+            val monsterTarget = if (allowMonsters) pickMonsterTarget(tower, stats.rangeTiles) else null
+            val obstacleTarget = if (focusedObstacleId != null) {
+                obstacles.firstOrNull {
+                    it.id == focusedObstacleId &&
+                        hypot(it.gx + 0.5f - tx, it.gy + 0.5f - ty) <= stats.rangeTiles
+                }
+            } else null
+
+            val targetMonster: Monster?
+            val targetObstacle: MapObstacle?
+
+            if (obstacleTarget != null && (monsterTarget == null || monsterTarget.progress < map.path.size * 0.72f)) {
+                targetMonster = null
+                targetObstacle = obstacleTarget
+            } else {
+                targetMonster = monsterTarget
+                targetObstacle = null
+            }
+
+            if (targetMonster == null && targetObstacle == null) {
+                tower.laserRamp = 0f
+                tower.lastTargetId = null
+                continue
+            }
+
+            val aimX = targetMonster?.x ?: (targetObstacle!!.gx + 0.5f)
+            val aimY = targetMonster?.y ?: (targetObstacle!!.gy + 0.5f)
+            tower.angleRad = atan2(aimY - ty, aimX - tx)
+            tower.cooldown = 1f / stats.attackRate
+
+            val hits = if (stats.activeFourSet == MitamaSet.SCARLET && Random.nextFloat() < 0.20f) 2 else 1
+            repeat(hits) {
+                fireTower(tower, stats, targetMonster, targetObstacle, splashAmp, extraChain)
+            }
+        }
+    }
+
+    private fun pickMonsterTarget(tower: TowerInstance, range: Float): Monster? {
+        val tx = tower.gx + 0.5f
+        val ty = tower.gy + 0.5f
+        val inRange = monsters.filter { hypot(it.x - tx, it.y - ty) <= range }
+        if (inRange.isEmpty()) return null
+        return when (tower.targetMode) {
+            TargetMode.FIRST -> inRange.maxByOrNull { it.progress }
+            TargetMode.STRONG -> inRange.maxByOrNull { it.maxHp }
+            TargetMode.CLOSE -> inRange.minByOrNull { hypot(it.x - tx, it.y - ty) }
+            TargetMode.LOW_HP -> inRange.minByOrNull { it.hp }
+        }
+    }
+
+    private fun fireTower(
+        tower: TowerInstance,
+        stats: ComputedTowerStats,
+        targetMonster: Monster?,
+        targetObstacle: MapObstacle?,
+        splashAmp: Float,
+        extraChain: Int
+    ) {
+        val tx = tower.gx + 0.5f
+        val ty = tower.gy + 0.5f
+        val isCrit = Random.nextFloat() < stats.critRate
+        var dmg = stats.damage * (if (isCrit) stats.critDmg.toDouble() else 1.0)
+        if (tower.type.isLaser) {
+            if (targetMonster != null && tower.lastTargetId == targetMonster.id) {
+                tower.laserRamp = (tower.laserRamp + 0.14f).coerceAtMost(1.8f)
+            } else {
+                tower.laserRamp = 0f
+                tower.lastTargetId = targetMonster?.id
+            }
+            dmg *= (1f + tower.laserRamp)
+        }
+
+        when {
+            tower.type.isPulse -> {
+                val r = tower.type.splashRadiusTiles * splashAmp
+                rings.add(RingEffect(nextId(), tx, ty, r, tower.type.accentHex, 0.34f, 0.34f))
+                val targets = monsters.filter { hypot(it.x - tx, it.y - ty) <= r }
+                targets.forEach { m ->
+                    applyHitToMonster(tower, stats, m, dmg * splashAmp, isCrit, stats.pierce)
+                }
+                if (targets.isEmpty() && targetObstacle != null) {
+                    applyHitToObstacle(targetObstacle, dmg, tower)
+                }
+            }
+
+            tower.type.chainCount > 0 && targetMonster != null -> {
+                val jumps = tower.type.chainCount + extraChain
+                val points = mutableListOf(tx to ty)
+                val hitIds = mutableSetOf<Long>()
+                var current: Monster? = targetMonster
+                var bounceDmg = dmg
+                repeat(jumps) {
+                    val m = current ?: return@repeat
+                    hitIds.add(m.id)
+                    points.add(m.x to m.y)
+                    applyHitToMonster(tower, stats, m, bounceDmg, isCrit, stats.pierce)
+                    bounceDmg *= 0.86
+                    current = monsters
+                        .filter { it.id !in hitIds && hypot(it.x - m.x, it.y - m.y) <= 2.9f }
+                        .minByOrNull { hypot(it.x - m.x, it.y - m.y) }
+                }
+                beams.add(
+                    BeamEffect(
+                        nextId(), points, tower.type.accentHex, 0.22f, 0.22f,
+                        if (tower.type == TowerType.SUSANOO) 5f else 3.2f
+                    )
+                )
+            }
+
+            tower.type.isLaser && targetMonster != null -> {
+                beams.add(BeamEffect(nextId(), listOf(tx to ty, targetMonster.x to targetMonster.y), tower.type.accentHex, 0.14f, 0.14f, 4.2f))
+                applyHitToMonster(tower, stats, targetMonster, dmg, isCrit, stats.pierce)
+            }
+
+            tower.type.isLaser && targetObstacle != null -> {
+                beams.add(BeamEffect(nextId(), listOf(tx to ty, targetObstacle.gx + 0.5f to targetObstacle.gy + 0.5f), tower.type.accentHex, 0.14f, 0.14f, 4.0f))
+                applyHitToObstacle(targetObstacle, dmg, tower)
+            }
+
+            tower.type.multiTargets > 1 && targetMonster != null -> {
+                val targets = monsters
+                    .filter { hypot(it.x - tx, it.y - ty) <= stats.rangeTiles }
+                    .sortedByDescending { it.progress }
+                    .take(tower.type.multiTargets)
+                targets.forEach { m ->
+                    projectiles.add(
+                        Projectile(
+                            id = nextId(), towerId = tower.id, type = tower.type,
+                            x = tx, y = ty, startX = tx, startY = ty,
+                            targetMonsterId = m.id, targetObstacleId = null,
+                            targetX = m.x, targetY = m.y, speedTilesPerSec = 9.5f,
+                            damage = dmg, isCrit = isCrit, pierce = stats.pierce,
+                            effectHit = stats.effectHit, goldPerHit = tower.type.goldPerHit
+                        )
+                    )
+                }
+            }
+
+            else -> {
+                val projSpeed = when (tower.type) {
+                    TowerType.SNIPER_SHRINE -> 18f
+                    TowerType.METEOR_MORTAR -> 6.8f
+                    TowerType.KUNAI, TowerType.ARMOR_BREAKER -> 14f
+                    else -> 10.5f
+                }
+                projectiles.add(
+                    Projectile(
+                        id = nextId(), towerId = tower.id, type = tower.type,
+                        x = tx, y = ty, startX = tx, startY = ty,
+                        targetMonsterId = targetMonster?.id, targetObstacleId = targetObstacle?.id,
+                        targetX = targetMonster?.x ?: (targetObstacle!!.gx + 0.5f),
+                        targetY = targetMonster?.y ?: (targetObstacle!!.gy + 0.5f),
+                        speedTilesPerSec = projSpeed, damage = dmg, isCrit = isCrit,
+                        pierce = stats.pierce, effectHit = stats.effectHit, goldPerHit = tower.type.goldPerHit
+                    )
+                )
+            }
+        }
+    }
+
+    private fun updateProjectiles(dt: Float) {
+        val splashAmp = 1f + RelicCatalog.totalStacks(relics, RelicId.SPLASH_AMP) * 0.18f
+        val it = projectiles.iterator()
+        while (it.hasNext()) {
+            val p = it.next()
+            val targetM = p.targetMonsterId?.let { id -> monsters.firstOrNull { it.id == id } }
+            val targetO = p.targetObstacleId?.let { id -> obstacles.firstOrNull { it.id == id } }
+            if (targetM != null) {
+                p.targetX = targetM.x
+                p.targetY = targetM.y
+            } else if (targetO != null) {
+                p.targetX = targetO.gx + 0.5f
+                p.targetY = targetO.gy + 0.5f
+            }
+
+            val dx = p.targetX - p.x
+            val dy = p.targetY - p.y
+            val dist = sqrt(dx * dx + dy * dy)
+            val step = p.speedTilesPerSec * dt
+
+            if (dist <= step + 0.15f) {
+                val tower = towers.firstOrNull { it.id == p.towerId }
+                val stats = tower?.let { computeTowerStats(it) }
+                if (p.type.splashRadiusTiles > 0f && stats != null && tower != null) {
+                    val r = p.type.splashRadiusTiles * splashAmp
+                    rings.add(RingEffect(nextId(), p.targetX, p.targetY, r, p.type.accentHex, 0.28f, 0.28f))
+                    monsters.filter { hypot(it.x - p.targetX, it.y - p.targetY) <= r }.forEach { m ->
+                        applyHitToMonster(tower, stats, m, p.damage * splashAmp, p.isCrit, p.pierce)
+                    }
+                    if (targetO != null) applyHitToObstacle(targetO, p.damage, tower)
+                } else {
+                    if (targetM != null && tower != null && stats != null) {
+                        applyHitToMonster(tower, stats, targetM, p.damage, p.isCrit, p.pierce)
+                    } else if (targetO != null && tower != null) {
+                        applyHitToObstacle(targetO, p.damage, tower)
+                    }
+                }
+                it.remove()
+            } else {
+                p.x += (dx / dist) * step
+                p.y += (dy / dist) * step
+            }
+        }
+    }
+
+    private fun applyHitToMonster(
+        tower: TowerInstance,
+        stats: ComputedTowerStats,
+        monster: Monster,
+        rawDamage: Double,
+        isCrit: Boolean,
+        pierce: Float
+    ) {
+        if (monster.hp <= 0.0) return
+
+        // PHASE_DODGE affix: 14% chance to dodge non-homing projectiles
+        if (!tower.type.isHoming && !tower.type.isTrueDamage && MonsterAffix.PHASE_DODGE in monster.affixes && Random.nextFloat() < 0.14f) {
+            spawnFloatingText(monster.x, monster.y - 0.2f, "闪避", 0xFFB8C0FF)
+            return
+        }
+
+        val hpRatio = (monster.hp / monster.maxHp).toFloat()
+        var dmg = rawDamage
+
+        // CRIT_GUARD affix reduces crit bonus
+        if (isCrit && MonsterAffix.CRIT_GUARD in monster.affixes) {
+            dmg *= 0.70
+        }
+
+        if (stats.activeFourSet == MitamaSet.SHADOW && hpRatio > 0.70f) dmg *= 1.32
+        if (stats.activeFourSet == MitamaSet.WATCHER && hpRatio < 0.35f) dmg *= 1.42
+
+        val bossStacks = RelicCatalog.totalStacks(relics, RelicId.BOSS_SLAYER)
+        if (bossStacks > 0 && (monster.kind == MonsterKind.BOSS || monster.kind == MonsterKind.ELITE)) {
+            dmg *= (1.0 + bossStacks * 0.32)
+        }
+
+        // BLOOD_FRENZY affix increases armor as HP falls
+        val bloodArmorMult = if (MonsterAffix.BLOOD_FRENZY in monster.affixes) {
+            val lostSteps = floor((1f - hpRatio) / 0.2f).coerceAtLeast(0f)
+            1.0 + lostSteps * 0.15
+        } else 1.0
+
+        val shredMult = if (MonsterAffix.ANTI_ARMOR_SHRED in monster.affixes) 0.5f else 1.0f
+        var finalDmg = BalanceFormulas.applyArmor(
+            rawDamage = dmg,
+            armor = monster.baseArmor * bloodArmorMult,
+            armorShred = monster.armorShred * shredMult,
+            pierce = pierce,
+            isTrueDamage = tower.type.isTrueDamage
+        )
+
+        // GOLDEN_CARAPACE affix: first 2.2s -40% dmg
+        if (MonsterAffix.GOLDEN_CARAPACE in monster.affixes && monster.spawnAge < 2.2f) {
+            finalDmg *= 0.60
+        }
+        // Arakawa boss dmg reduction aura
+        if (monster.damageReductionTimer > 0f) {
+            finalDmg *= 0.65
+        }
+
+        if (isCrit && stats.activeFourSet == MitamaSet.SED_GIRL) {
+            finalDmg += (monster.hp * 0.04).coerceAtMost(rawDamage * 1.4)
+        }
+
+        // Absorb with shield first!
+        if (monster.shield > 0.0) {
+            val absorbed = finalDmg.coerceAtMost(monster.shield)
+            monster.shield -= absorbed
+            finalDmg -= absorbed
+        }
+
+        monster.hp -= finalDmg
+        monster.hitFlash = 1f
+
+        // REFLECT_CURSE affix: slows nearby towers slightly on hit
+        if (MonsterAffix.REFLECT_CURSE in monster.affixes && Random.nextFloat() < 0.22f) {
+            towers.firstOrNull { it.id == tower.id }?.let { t ->
+                t.slowAuraTimer = maxOf(t.slowAuraTimer, 1.2f)
+                t.slowAuraFactor = maxOf(t.slowAuraFactor, 0.10f)
+            }
+        }
+
+        // Debuffs with HASTE_RESIST & UNSTOPPABLE
+        val resist = if (MonsterAffix.HASTE_RESIST in monster.affixes) 0.55f else 1.0f
+        val unstoppable = MonsterAffix.UNSTOPPABLE in monster.affixes
+        val slowBoost = 1f + RelicCatalog.totalStacks(relics, RelicId.SLOW_BOOST) * 0.25f
+
+        if (tower.type.slowPercent > 0f) {
+            val s = (tower.type.slowPercent * slowBoost).coerceAtMost(0.70f)
+            if (s >= monster.slowAmount) monster.slowAmount = s
+            monster.slowTimer = maxOf(monster.slowTimer, tower.type.slowDuration * resist)
+        }
+        if (tower.type.burnDpsRatio > 0f) {
+            monster.burnDps = maxOf(monster.burnDps, finalDmg * tower.type.burnDpsRatio)
+            monster.burnTimer = 3.2f
+        }
+        if (tower.type.poisonDpsRatio > 0f) {
+            monster.poisonDps = (monster.poisonDps + finalDmg * tower.type.poisonDpsRatio * 0.45)
+                .coerceAtMost(finalDmg * 1.8)
+            monster.poisonTimer = 4.0f
+        }
+        if (tower.type.armorShredRatio > 0f) {
+            monster.armorShred = (monster.armorShred + tower.type.armorShredRatio * 0.5f)
+                .coerceAtMost(0.70f)
+        }
+
+        val hitBonus = 1f + stats.effectHit
+        if (!unstoppable) {
+            if (tower.type.freezeChance > 0f && Random.nextFloat() < tower.type.freezeChance * hitBonus) {
+                monster.freezeTimer = maxOf(monster.freezeTimer, 1.15f * slowBoost * resist)
+            }
+            if (tower.type.stunChance > 0f && Random.nextFloat() < tower.type.stunChance * hitBonus) {
+                monster.stunTimer = maxOf(monster.stunTimer, tower.type.stunDuration * resist)
+            }
+            if (stats.activeFourSet == MitamaSet.SNOW_SPIRIT && Random.nextFloat() < 0.14f * hitBonus) {
+                monster.freezeTimer = maxOf(monster.freezeTimer, 1.0f * resist)
+            }
+            val freezeTouchStacks = RelicCatalog.totalStacks(relics, RelicId.FREEZE_TOUCH)
+            if (freezeTouchStacks > 0 && Random.nextFloat() < freezeTouchStacks * 0.06f) {
+                monster.freezeTimer = maxOf(monster.freezeTimer, 0.7f * resist)
+            }
+        }
+
+        if (tower.type.goldPerHit > 0) addGold(tower.type.goldPerHit)
+
+        if (isCrit && finalDmg > 0.5) {
+            spawnFloatingText(
+                monster.x + (Random.nextFloat() - 0.5f) * 0.3f,
+                monster.y - 0.2f,
+                "暴${BalanceFormulas.formatCompact(finalDmg)}",
+                0xFFFFD166
+            )
+        }
+
+        if (monster.hp <= 0.0) {
+            handleMonsterDeath(monster, tower)
+            monsters.remove(monster)
+        }
+    }
+
+    private fun applyHitToObstacle(obstacle: MapObstacle, dmg: Double, tower: TowerInstance) {
+        obstacle.hp -= dmg
+        obstacle.hitFlash = 1f
+        if (obstacle.hp <= 0.0) {
+            val idx = obstacles.indexOfFirst { it.id == obstacle.id }
+            if (idx >= 0) {
+                obstacles.removeAt(idx)
+                if (focusedObstacleId == obstacle.id) focusedObstacleId = null
+                val reward = obstacle.kind.goldBonus
+                addGold(reward)
+                spawnFloatingText(obstacle.gx + 0.5f, obstacle.gy + 0.2f, "+${reward}金", 0xFFFFD166, true)
+                rings.add(RingEffect(nextId(), obstacle.gx + 0.5f, obstacle.gy + 0.5f, 1.6f, 0xFFF5C542, 0.45f, 0.45f))
+                if (obstacle.kind == ObstacleKind.SHRINE_SEAL || obstacle.kind == ObstacleKind.GOLDEN_CHEST || Random.nextFloat() < 0.35f) {
+                    dropMitamaSoul(guaranteedHigh = obstacle.kind == ObstacleKind.SHRINE_SEAL)
+                    onEssenceEarned(12)
+                }
+            }
+        }
+    }
+
+    private fun handleMonsterDeath(monster: Monster, killer: TowerInstance?) {
+        kills++
+        killer?.let { it.kills++ }
+        val soulGoldBonus = killer?.let { computeTowerStats(it).goldBonus } ?: 0f
+        val extraGold = (monster.goldReward * (1f + soulGoldBonus * 0.4f)).roundToInt().coerceAtLeast(monster.goldReward)
+        addGold(extraGold)
+        spawnFloatingText(monster.x, monster.y - 0.1f, "+$extraGold", 0xFFFFE066)
+
+        // SPLITTER affix: spawn 2 small paper spirits on death
+        if (!monster.isSummoned && MonsterAffix.SPLITTER in monster.affixes) {
+            repeat(2) { i ->
+                spawnMonster(
+                    MonsterKind.SWARM,
+                    atProgress = (monster.progress - 0.2f - i * 0.28f).coerceAtLeast(0f),
+                    isSummoned = true,
+                    hpScale = 0.65
+                )
+            }
+        }
+
+        val soulMagnet = 1f + RelicCatalog.totalStacks(relics, RelicId.SOUL_MAGNET) * 0.25f
+        when (monster.kind) {
+            MonsterKind.BOSS -> {
+                dropMitamaSoul(guaranteedHigh = true)
+                dropMitamaSoul(guaranteedHigh = false)
+                onEssenceEarned(32 + wave / 2)
+                onMagatamaEarned(60 + (wave / 10) * 10)
+                onBossDefeated()
+                spawnFloatingText(monster.x, monster.y - 0.45f, "击破${monster.bossType?.displayName ?: "首领"}! +钻石&符灵", 0xFFFF6B6B, true)
+            }
+            MonsterKind.ELITE -> {
+                if (Random.nextFloat() < 0.55f * soulMagnet) {
+                    dropMitamaSoul(guaranteedHigh = wave >= 20)
+                }
+                onEssenceEarned(6)
+            }
+            else -> {
+                if (!monster.isSummoned && Random.nextFloat() < 0.032f * soulMagnet) {
+                    dropMitamaSoul(guaranteedHigh = false)
+                }
+            }
+        }
+    }
+
+    private fun dropMitamaSoul(guaranteedHigh: Boolean) {
+        val soul = MitamaGenerator.generate(wave = wave, guaranteedHigh = guaranteedHigh)
+        droppedSoulsThisRun++
+        onSoulDropped(soul)
+    }
+
+    private fun onWaveCleared() {
+        val clearGold = BalanceFormulas.waveClearGold(wave)
+        addGold(clearGold)
+
+        val interestRelic = RelicCatalog.totalStacks(relics, RelicId.WAVE_INTEREST) * 0.05f
+        val hasFortuneCat = towers.any { computeTowerStats(it).activeFourSet == MitamaSet.FORTUNE_CAT }
+        val fortuneInterest = if (hasFortuneCat) 0.08f else 0f
+        val totalInterestRate = (interestRelic + fortuneInterest).coerceAtMost(0.20f)
+        if (totalInterestRate > 0f) {
+            val interestGold = (gold * totalInterestRate).roundToInt().coerceAtMost(90)
+            if (interestGold > 0) addGold(interestGold)
+        }
+
+        val luckyCats = towers.filter { it.type == TowerType.LUCKY_CAT }
+        if (luckyCats.isNotEmpty()) {
+            val catGold = luckyCats.sumOf { (6 + it.level * 1.4).roundToInt().coerceAtMost(28) }
+            addGold(catGold)
+        }
+
+        onEssenceEarned(4 + (wave / 5))
+        if (wave % 5 == 0) onMagatamaEarned(30)
+        onWaveMilestone(wave, kills)
+        spawnFloatingText(
+            map.cols * 0.5f,
+            map.rows * 0.35f,
+            "第${wave}波击退! +${clearGold}金",
+            0xFFF5C542,
+            true
+        )
+
+        val clearedWave = wave
+        wave += 1
+
+        if (clearedWave % 5 == 0) {
+            pendingRelicChoices = RelicCatalog.pickThree()
+            status = GameStatus.RELIC_PICK
+        } else {
+            status = GameStatus.PREPARING
+            nextWaveTimer = if (autoNextWave) 3.2f else 0f
+        }
+        frameVersion++
+    }
+
+    private fun spawnFloatingText(x: Float, y: Float, text: String, colorHex: Long, isLarge: Boolean = false) {
+        if (floatingTexts.size > 52) floatingTexts.removeAt(0)
+        val life = if (isLarge) 1.35f else 0.78f
+        floatingTexts.add(FloatingText(nextId(), x, y, text, colorHex, life, life, isLarge))
+    }
+
+    private fun updateEffects(dt: Float) {
+        if (bossSkillBannerTimer > 0f) {
+            bossSkillBannerTimer = (bossSkillBannerTimer - dt).coerceAtLeast(0f)
+            if (bossSkillBannerTimer <= 0f) bossSkillBanner = null
+        }
+        val bIt = beams.iterator()
+        while (bIt.hasNext()) {
+            val b = bIt.next()
+            b.life -= dt
+            if (b.life <= 0f) bIt.remove()
+        }
+        val rIt = rings.iterator()
+        while (rIt.hasNext()) {
+            val r = rIt.next()
+            r.life -= dt
+            if (r.life <= 0f) rIt.remove()
+        }
+        val tIt = floatingTexts.iterator()
+        while (tIt.hasNext()) {
+            val t = tIt.next()
+            t.life -= dt
+            t.y -= dt * 0.75f
+            if (t.life <= 0f) tIt.remove()
+        }
+        obstacles.forEach {
+            if (it.hitFlash > 0f) it.hitFlash = (it.hitFlash - dt * 5f).coerceAtLeast(0f)
+        }
+    }
+
+    fun snapshot(): GameSnapshot {
+        val nextBossWave = ((wave - 1) / 10 + 1) * 10
+        val activeBoss = monsters.firstOrNull { it.bossType != null }
+        return GameSnapshot(
+            map = map,
+            wave = wave,
+            status = status,
+            gold = gold,
+            coreHp = coreHp,
+            maxCoreHp = maxCoreHp,
+            speedMultiplier = speedMultiplier,
+            kills = kills,
+            remainingToSpawn = spawnQueue.size,
+            autoNextWave = autoNextWave,
+            nextWaveTimer = nextWaveTimer,
+            towers = towers.toList(),
+            monsters = monsters.toList(),
+            obstacles = obstacles.toList(),
+            projectiles = projectiles.toList(),
+            beams = beams.toList(),
+            rings = rings.toList(),
+            floatingTexts = floatingTexts.toList(),
+            relics = relics.toList(),
+            pendingRelicChoices = pendingRelicChoices,
+            focusedObstacleId = focusedObstacleId,
+            droppedSoulsThisRun = droppedSoulsThisRun,
+            monsterHpMultPreview = BalanceFormulas.twentyWaveDoubleMultiplier(wave),
+            monsterArmorPreview = BalanceFormulas.monsterBaseArmor(wave),
+            waveGoldEarned = waveGoldEarned,
+            totalGoldEarned = totalGoldEarned,
+            activeBoss = activeBoss,
+            bossSkillBanner = bossSkillBanner,
+            bossSkillBannerTimer = bossSkillBannerTimer,
+            unlockedAffixCount = MonsterAffix.unlockedForWave(wave).size,
+            nextBossWave = nextBossWave,
+            nextBossType = BossType.forBossWave(nextBossWave),
+            frameVersion = frameVersion
+        )
+    }
+}

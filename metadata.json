@@ -1,0 +1,6 @@
+{
+  "name": "萝卜保卫战",
+  "description": "横屏超长地图无尽肉鸽塔防，20种可爱防御塔无上限升级，搭配符灵套装、扭蛋抽卡、外观皮肤与7大首领挑战。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

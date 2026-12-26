@@ -1,0 +1,580 @@
+package com.example.game
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.MitamaDatabase
+import com.example.data.MitamaRepository
+import com.example.data.PlayerProfileEntity
+import com.example.data.serializePermBuffs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class HubTab(val label: String) {
+    GACHA("幸运扭蛋"),
+    SKINS("塔的外观"),
+    ACHIEVEMENTS("成就堂")
+}
+
+data class UiControlState(
+    val screen: AppScreen = AppScreen.TITLE,
+    val selectedBuildType: TowerType? = TowerType.KUNAI,
+    val selectedCategory: TowerCategory = TowerCategory.ATTACK,
+    val selectedTowerId: String? = null,
+    val shrineTargetTowerId: String? = null,
+    val selectedSoulId: String? = null,
+    val showRelicSheet: Boolean = false,
+    val showCodexSheet: Boolean = false,
+    val toastMessage: String? = null,
+    val soulFilterSet: MitamaSet? = null,
+    val soulFilterSlot: Int? = null,
+    val hubTab: HubTab = HubTab.GACHA,
+    val hubReturnScreen: AppScreen = AppScreen.TITLE,
+    val gachaResults: List<GachaPullResult> = emptyList()
+)
+
+class GameViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = MitamaRepository(MitamaDatabase.getInstance(application))
+
+    val soulsFlow: StateFlow<List<MitamaSoul>> = repository.soulsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val profileFlow: StateFlow<PlayerProfileEntity> = repository.profileFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, PlayerProfileEntity())
+
+    private val _ui = MutableStateFlow(UiControlState())
+    val ui: StateFlow<UiControlState> = _ui.asStateFlow()
+
+    private val _equippedMap = MutableStateFlow<Map<String, Map<Int, String>>>(emptyMap())
+    val equippedMap: StateFlow<Map<String, Map<Int, String>>> = _equippedMap.asStateFlow()
+
+    val engine: GameEngine = GameEngine(
+        initialMap = MapDefinitions.SAKURA_GARDEN,
+        onSoulDropped = { soul ->
+            viewModelScope.launch {
+                repository.saveSoul(soul)
+                repository.updateProfile { p ->
+                    p.copy(
+                        totalSoulsObtained = p.totalSoulsObtained + 1,
+                        hasEpicOrMythicSoul = p.hasEpicOrMythicSoul ||
+                            soul.rarity == MitamaRarity.EPIC ||
+                            soul.rarity == MitamaRarity.MYTHIC
+                    )
+                }
+                showToast("获得 ${soul.rarity.label}·${soul.set.displayName} (${soul.slotRoman()}号位)")
+            }
+        },
+        onEssenceEarned = { amount ->
+            viewModelScope.launch {
+                repository.updateProfile { it.copy(soulEssence = it.soulEssence + amount) }
+            }
+        },
+        onMagatamaEarned = { amount ->
+            viewModelScope.launch {
+                repository.updateProfile { it.copy(magatama = it.magatama + amount) }
+            }
+        },
+        onBossDefeated = {
+            viewModelScope.launch {
+                repository.updateProfile { it.copy(bossesDefeated = it.bossesDefeated + 1) }
+            }
+        },
+        onWaveMilestone = { wave, kills ->
+            viewModelScope.launch {
+                repository.updateProfile { p ->
+                    p.copy(
+                        bestWave = maxOf(p.bestWave, wave),
+                        totalKills = maxOf(p.totalKills, kills)
+                    )
+                }
+            }
+        },
+        onRunEnded = { wave, kills ->
+            viewModelScope.launch {
+                repository.updateProfile { profile ->
+                    profile.copy(
+                        bestWave = maxOf(profile.bestWave, wave),
+                        totalKills = profile.totalKills + kills,
+                        runsPlayed = profile.runsPlayed + 1
+                    )
+                }
+            }
+        }
+    )
+
+    private val _snapshot = MutableStateFlow(engine.snapshot())
+    val snapshot: StateFlow<GameSnapshot> = _snapshot.asStateFlow()
+
+    init {
+        engine.equippedSoulsProvider = { towerId ->
+            getEquippedSoulsForTower(towerId)
+        }
+        engine.permBuffLevelsProvider = {
+            profileFlow.value.permBuffLevels()
+        }
+        viewModelScope.launch {
+            repository.ensureInitialized(MitamaGenerator.generateStarterSouls())
+        }
+    }
+
+    fun getEquippedSoulsForTower(towerId: String): List<MitamaSoul> {
+        val slots = _equippedMap.value[towerId] ?: return emptyList()
+        val byId = soulsFlow.value.associateBy { it.id }
+        return slots.values.mapNotNull { byId[it] }
+    }
+
+    fun stepFrame(dtSeconds: Float) {
+        if (_ui.value.screen != AppScreen.BATTLE) return
+        engine.tick(dtSeconds)
+        _snapshot.value = engine.snapshot()
+    }
+
+    fun refreshSnapshot() {
+        _snapshot.value = engine.snapshot()
+    }
+
+    fun selectMap(mapId: String) {
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(selectedMapId = mapId) }
+        }
+    }
+
+    fun startNewGame(mapId: String? = null) {
+        val targetId = mapId ?: profileFlow.value.selectedMapId
+        val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == targetId } ?: MapDefinitions.SAKURA_GARDEN
+        _equippedMap.value = emptyMap()
+        engine.reset(mapDef)
+        _ui.update {
+            it.copy(
+                screen = AppScreen.BATTLE,
+                selectedTowerId = null,
+                shrineTargetTowerId = null,
+                selectedBuildType = TowerType.KUNAI,
+                selectedCategory = TowerCategory.ATTACK,
+                showRelicSheet = false,
+                showCodexSheet = false
+            )
+        }
+        refreshSnapshot()
+    }
+
+    fun goToTitle() {
+        _ui.update { it.copy(screen = AppScreen.TITLE, selectedTowerId = null) }
+    }
+
+    fun openShrine(forTowerId: String? = null) {
+        _ui.update {
+            it.copy(
+                screen = AppScreen.SHRINE,
+                shrineTargetTowerId = forTowerId ?: it.selectedTowerId,
+                selectedSoulId = soulsFlow.value.firstOrNull()?.id
+            )
+        }
+    }
+
+    fun closeShrine() {
+        val returnScreen = if (engine.status == GameStatus.GAME_OVER || engine.towers.isEmpty() && engine.wave == 1 && engine.status == GameStatus.PREPARING && _ui.value.shrineTargetTowerId == null) {
+            AppScreen.TITLE
+        } else {
+            AppScreen.BATTLE
+        }
+        _ui.update { it.copy(screen = returnScreen) }
+        refreshSnapshot()
+    }
+
+    fun openHub(tab: HubTab) {
+        val current = _ui.value.screen
+        val backTarget = if (current == AppScreen.HUB) _ui.value.hubReturnScreen else current
+        _ui.update { it.copy(screen = AppScreen.HUB, hubTab = tab, hubReturnScreen = backTarget) }
+    }
+
+    fun selectHubTab(tab: HubTab) {
+        _ui.update { it.copy(hubTab = tab) }
+    }
+
+    fun closeHub() {
+        _ui.update { it.copy(screen = it.hubReturnScreen) }
+        refreshSnapshot()
+    }
+
+    fun selectCategory(category: TowerCategory) {
+        _ui.update { it.copy(selectedCategory = category, selectedTowerId = null) }
+    }
+
+    fun selectBuildType(type: TowerType?) {
+        _ui.update { it.copy(selectedBuildType = type, selectedTowerId = null) }
+    }
+
+    fun handleTileTap(gx: Int, gy: Int) {
+        val existingTower = engine.towers.firstOrNull { it.gx == gx && it.gy == gy }
+        if (existingTower != null) {
+            _ui.update { it.copy(selectedTowerId = existingTower.id) }
+            refreshSnapshot()
+            return
+        }
+
+        val obstacle = engine.obstacles.firstOrNull { it.gx == gx && it.gy == gy }
+        if (obstacle != null) {
+            engine.focusedObstacleId = if (engine.focusedObstacleId == obstacle.id) null else obstacle.id
+            showToast(if (engine.focusedObstacleId != null) "集火清除：${obstacle.kind.label}" else "取消集火")
+            refreshSnapshot()
+            return
+        }
+
+        val buildType = _ui.value.selectedBuildType
+        if (buildType != null && engine.canBuildAt(gx, gy)) {
+            val placed = engine.placeTower(buildType, gx, gy)
+            if (placed != null) {
+                _ui.update { it.copy(selectedTowerId = placed.id) }
+                val count = engine.towers.size
+                if (count > profileFlow.value.maxTowersBuiltRun) {
+                    viewModelScope.launch {
+                        repository.updateProfile { it.copy(maxTowersBuiltRun = maxOf(it.maxTowersBuiltRun, count)) }
+                    }
+                }
+                checkAuraAchievement(placed)
+                refreshSnapshot()
+            } else {
+                showToast("金币不足，需要 ${buildType.cost} 金")
+            }
+        } else {
+            _ui.update { it.copy(selectedTowerId = null) }
+        }
+    }
+
+    private fun checkAuraAchievement(tower: TowerInstance) {
+        val stacks = engine.towers.maxOfOrNull { engine.computeTowerStats(it).stackedAuraSources } ?: 0
+        if (stacks > profileFlow.value.maxAuraStacksEver) {
+            viewModelScope.launch {
+                repository.updateProfile { it.copy(maxAuraStacksEver = maxOf(it.maxAuraStacksEver, stacks)) }
+            }
+        }
+    }
+
+    fun upgradeSelectedTower() {
+        val id = _ui.value.selectedTowerId ?: return
+        if (!engine.upgradeTower(id)) {
+            showToast("金币不足以继续升级")
+        } else {
+            val lv = engine.towers.firstOrNull { it.id == id }?.level ?: 1
+            if (lv > profileFlow.value.maxTowerLevelEver) {
+                viewModelScope.launch {
+                    repository.updateProfile { it.copy(maxTowerLevelEver = maxOf(it.maxTowerLevelEver, lv)) }
+                }
+            }
+        }
+        refreshSnapshot()
+    }
+
+    fun sellSelectedTower() {
+        val id = _ui.value.selectedTowerId ?: return
+        _equippedMap.update { it - id }
+        engine.sellTower(id)
+        _ui.update { it.copy(selectedTowerId = null) }
+        refreshSnapshot()
+    }
+
+    fun cycleSelectedTowerTarget() {
+        val id = _ui.value.selectedTowerId ?: return
+        engine.cycleTargetMode(id)
+        refreshSnapshot()
+    }
+
+    fun startNextWave() {
+        engine.startNextWave()
+        refreshSnapshot()
+    }
+
+    fun togglePause() {
+        engine.togglePause()
+        refreshSnapshot()
+    }
+
+    fun cycleSpeed() {
+        engine.speedMultiplier = when (engine.speedMultiplier) {
+            1 -> 2
+            2 -> 3
+            else -> 1
+        }
+        refreshSnapshot()
+    }
+
+    fun chooseRelic(relic: RoguelikeRelic) {
+        engine.chooseRelic(relic)
+        refreshSnapshot()
+        showToast("获得祝福：${relic.name}")
+    }
+
+    fun toggleRelicSheet(show: Boolean) {
+        _ui.update { it.copy(showRelicSheet = show) }
+    }
+
+    fun toggleCodexSheet(show: Boolean) {
+        _ui.update { it.copy(showCodexSheet = show) }
+    }
+
+    // ---- Gacha / Skins / Achievements Actions ----
+
+    fun performGachaPull(count: Int) {
+        val cost = if (count == 10) GachaPool.TEN_COST else GachaPool.SINGLE_COST
+        val profile = profileFlow.value
+        if (profile.magatama < cost) {
+            showToast("钻石不足，需要 $cost 钻石")
+            return
+        }
+
+        val results = mutableListOf<GachaPullResult>()
+        val newSouls = mutableListOf<MitamaSoul>()
+        val ownedSkins = profile.unlockedSkins().toMutableSet()
+        val buffLevels = profile.permBuffLevels().toMutableMap()
+        var pity = profile.pityCounter
+        var refundMagatama = 0
+        var refundEssence = 0
+        var gotEpic = profile.hasEpicOrMythicSoul
+        val waveRef = maxOf(profile.bestWave, engine.wave)
+
+        repeat(count) {
+            val res = GachaPool.rollOne(waveRef, pity, ownedSkins, buffLevels)
+            results.add(res)
+            if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
+                if (res.isDuplicateRefund) {
+                    refundMagatama += 80
+                    refundEssence += 40
+                } else {
+                    ownedSkins.add(res.skinId)
+                    pity = 0
+                }
+            } else if (res.kind == GachaItemKind.PERM_BUFF && res.buffId != null) {
+                if (res.isDuplicateRefund) {
+                    refundMagatama += 65
+                    refundEssence += 35
+                } else {
+                    buffLevels[res.buffId] = (buffLevels[res.buffId] ?: 0) + 1
+                    pity = 0
+                }
+            } else if (res.kind == GachaItemKind.MITAMA && res.soul != null) {
+                newSouls.add(res.soul)
+                if (res.soul.rarity == MitamaRarity.EPIC || res.soul.rarity == MitamaRarity.MYTHIC) {
+                    gotEpic = true
+                    pity = 0
+                } else {
+                    pity += 1
+                }
+            } else {
+                pity += 1
+            }
+        }
+
+        viewModelScope.launch {
+            repository.saveSouls(newSouls)
+            repository.updateProfile { p ->
+                p.copy(
+                    magatama = p.magatama - cost + refundMagatama,
+                    soulEssence = p.soulEssence + refundEssence,
+                    totalPulls = p.totalPulls + count,
+                    pityCounter = pity,
+                    unlockedSkinsSerialized = ownedSkins.joinToString(",") { it.name },
+                    permBuffsSerialized = serializePermBuffs(buffLevels),
+                    hasEpicOrMythicSoul = gotEpic,
+                    totalSoulsObtained = p.totalSoulsObtained + newSouls.size
+                )
+            }
+            _ui.update { it.copy(gachaResults = results) }
+        }
+    }
+
+    fun clearGachaResults() {
+        _ui.update { it.copy(gachaResults = emptyList()) }
+    }
+
+    fun selectTowerSkin(skinId: TowerSkinId) {
+        if (skinId !in profileFlow.value.unlockedSkins()) {
+            showToast("请先在扭蛋机抽取解锁此外观")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(activeSkinName = skinId.name) }
+            showToast("已装备塔外观：${skinId.displayName}")
+        }
+    }
+
+    fun claimAchievement(id: AchievementId) {
+        val profile = profileFlow.value
+        val claimed = profile.claimedAchievements()
+        if (id in claimed) return
+        if (profile.achievementProgress(id) < id.target) {
+            showToast("尚未达成该成就")
+            return
+        }
+        val nextClaimed = claimed + id
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    magatama = p.magatama + id.rewardMagatama,
+                    soulEssence = p.soulEssence + id.rewardEssence,
+                    claimedAchievementsSerialized = nextClaimed.joinToString(",") { it.name }
+                )
+            }
+            showToast("领取 ${id.displayName}：+${id.rewardMagatama}钻石 +${id.rewardEssence}星尘")
+        }
+    }
+
+    // ---- Mitama Shrine Actions ----
+
+    fun selectSoul(soulId: String?) {
+        _ui.update { it.copy(selectedSoulId = soulId) }
+    }
+
+    fun setSoulFilter(set: MitamaSet?, slot: Int?) {
+        _ui.update { it.copy(soulFilterSet = set, soulFilterSlot = slot) }
+    }
+
+    fun equipSoulToTargetTower(soul: MitamaSoul) {
+        val towerId = _ui.value.shrineTargetTowerId ?: run {
+            showToast("请先在战斗中选中一座防御塔")
+            return
+        }
+        _equippedMap.update { current ->
+            val mutable = current.mapValues { it.value.toMutableMap() }.toMutableMap()
+            mutable.values.forEach { slotMap -> slotMap.entries.removeAll { it.value == soul.id } }
+            val targetSlots = mutable.getOrPut(towerId) { mutableMapOf() }
+            targetSlots[soul.slot] = soul.id
+            mutable
+        }
+        showToast("已装备至${soul.slotRoman()}号位：${soul.set.displayName}")
+        refreshSnapshot()
+    }
+
+    fun unequipSoul(soulId: String) {
+        _equippedMap.update { current ->
+            val mutable = current.mapValues { it.value.toMutableMap() }.toMutableMap()
+            mutable.values.forEach { slotMap -> slotMap.entries.removeAll { it.value == soulId } }
+            mutable
+        }
+        refreshSnapshot()
+    }
+
+    fun autoEquipBestSetForTower(towerId: String) {
+        val tower = engine.towers.firstOrNull { it.id == towerId } ?: return
+        val usedByOthers = _equippedMap.value
+            .filterKeys { it != towerId }
+            .values
+            .flatMap { it.values }
+            .toSet()
+        val available = soulsFlow.value.filter { it.id !in usedByOthers }
+        if (available.isEmpty()) {
+            showToast("没有空闲符灵可供装配")
+            return
+        }
+        val preferredSet = when (tower.type.category) {
+            TowerCategory.AURA -> MitamaSet.NURI
+            TowerCategory.ECONOMY -> MitamaSet.FORTUNE_CAT
+            TowerCategory.CONTROL -> MitamaSet.SNOW_SPIRIT
+            TowerCategory.ATTACK -> MitamaSet.SED_GIRL
+        }
+        val newSlots = mutableMapOf<Int, String>()
+        for (slot in 1..6) {
+            val picked = available
+                .filter { it.slot == slot }
+                .sortedWith(
+                    compareByDescending<MitamaSoul> { it.set == preferredSet }
+                        .thenByDescending { it.rarity.stars }
+                        .thenByDescending { it.level }
+                )
+                .firstOrNull()
+            if (picked != null) newSlots[slot] = picked.id
+        }
+        _equippedMap.update { it + (towerId to newSlots) }
+        showToast("已为 ${tower.type.displayName} 智能装配符灵")
+        refreshSnapshot()
+    }
+
+    fun enhanceSoul(soulId: String) {
+        val soul = soulsFlow.value.firstOrNull { it.id == soulId } ?: return
+        if (soul.level >= 15) {
+            showToast("已达满级 +15")
+            return
+        }
+        val cost = soul.enhanceCost()
+        if (profileFlow.value.soulEssence < cost) {
+            showToast("星尘不足，需要 $cost")
+            return
+        }
+        val enhanced = MitamaGenerator.enhance(soul)
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    soulEssence = p.soulEssence - cost,
+                    maxSoulLevelEver = maxOf(p.maxSoulLevelEver, enhanced.level)
+                )
+            }
+            repository.saveSoul(enhanced)
+            showToast(if (enhanced.level % 3 == 0) "强化 +${enhanced.level} 副属性提升!" else "强化至 +${enhanced.level}")
+            refreshSnapshot()
+        }
+    }
+
+    fun toggleLockSoul(soulId: String) {
+        val soul = soulsFlow.value.firstOrNull { it.id == soulId } ?: return
+        viewModelScope.launch {
+            repository.saveSoul(soul.copy(locked = !soul.locked))
+        }
+    }
+
+    fun forgeRandomSoul(forcedSet: MitamaSet? = null) {
+        val cost = 45
+        if (profileFlow.value.soulEssence < cost) {
+            showToast("星尘不足，锻造需 $cost 星尘")
+            return
+        }
+        val waveRef = maxOf(profileFlow.value.bestWave, engine.wave)
+        val soul = MitamaGenerator.generate(wave = waveRef, forcedSet = forcedSet)
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    soulEssence = p.soulEssence - cost,
+                    totalSoulsObtained = p.totalSoulsObtained + 1,
+                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul ||
+                        soul.rarity == MitamaRarity.EPIC ||
+                        soul.rarity == MitamaRarity.MYTHIC
+                )
+            }
+            repository.saveSoul(soul)
+            _ui.update { it.copy(selectedSoulId = soul.id) }
+            showToast("锻造获得 ${soul.rarity.label}·${soul.set.displayName}")
+        }
+    }
+
+    fun salvageCommonSouls() {
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val toDelete = soulsFlow.value.filter {
+            (it.rarity == MitamaRarity.COMMON || it.rarity == MitamaRarity.FINE) &&
+                !it.locked &&
+                it.id !in equippedIds
+        }
+        if (toDelete.isEmpty()) {
+            showToast("没有可分解的未锁定良/优符灵")
+            return
+        }
+        val refund = toDelete.sumOf { it.rarity.salvageValue + it.level * 4 }
+        viewModelScope.launch {
+            repository.deleteSouls(toDelete.map { it.id })
+            repository.updateProfile { it.copy(soulEssence = it.soulEssence + refund) }
+            showToast("分解 ${toDelete.size} 件符灵，获 $refund 星尘")
+        }
+    }
+
+    fun dismissToast() {
+        _ui.update { it.copy(toastMessage = null) }
+    }
+
+    private fun showToast(msg: String) {
+        _ui.update { it.copy(toastMessage = msg) }
+    }
+}

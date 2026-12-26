@@ -1,0 +1,246 @@
+package com.example.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.example.game.AchievementId
+import com.example.game.MitamaRarity
+import com.example.game.MitamaSet
+import com.example.game.MitamaSoul
+import com.example.game.MitamaStatType
+import com.example.game.MitamaSubStat
+import com.example.game.PermBuffId
+import com.example.game.TowerSkinId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+@Entity(tableName = "mitama_souls")
+data class MitamaEntity(
+    @PrimaryKey val id: String,
+    val setId: String,
+    val slot: Int,
+    val rarityName: String,
+    val level: Int,
+    val mainTypeName: String,
+    val mainBaseValue: Float,
+    val substatsSerialized: String,
+    val locked: Boolean,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "player_profile")
+data class PlayerProfileEntity(
+    @PrimaryKey val id: Int = 1,
+    val soulEssence: Int = 150,
+    val magatama: Int = 600,
+    val bestWave: Int = 0,
+    val totalKills: Int = 0,
+    val bossesDefeated: Int = 0,
+    val runsPlayed: Int = 0,
+    val totalPulls: Int = 0,
+    val pityCounter: Int = 0,
+    val maxTowerLevelEver: Int = 1,
+    val maxTowersBuiltRun: Int = 0,
+    val maxAuraStacksEver: Int = 0,
+    val maxSoulLevelEver: Int = 0,
+    val hasEpicOrMythicSoul: Boolean = false,
+    val totalSoulsObtained: Int = 6,
+    val selectedMapId: String = "sakura_garden",
+    val activeSkinName: String = TowerSkinId.DEFAULT.name,
+    val unlockedSkinsSerialized: String = TowerSkinId.DEFAULT.name,
+    val permBuffsSerialized: String = "",
+    val claimedAchievementsSerialized: String = ""
+) {
+    fun unlockedSkins(): Set<TowerSkinId> =
+        unlockedSkinsSerialized.split(",")
+            .mapNotNull { runCatching { TowerSkinId.valueOf(it) }.getOrNull() }
+            .toSet() + TowerSkinId.DEFAULT
+
+    fun activeSkin(): TowerSkinId =
+        runCatching { TowerSkinId.valueOf(activeSkinName) }.getOrDefault(TowerSkinId.DEFAULT)
+
+    fun permBuffLevels(): Map<PermBuffId, Int> {
+        if (permBuffsSerialized.isBlank()) return emptyMap()
+        return permBuffsSerialized.split(";").mapNotNull { entry ->
+            val p = entry.split(":")
+            if (p.size == 2) {
+                val id = runCatching { PermBuffId.valueOf(p[0]) }.getOrNull()
+                val lv = p[1].toIntOrNull()
+                if (id != null && lv != null && lv > 0) id to lv else null
+            } else null
+        }.toMap()
+    }
+
+    fun claimedAchievements(): Set<AchievementId> {
+        if (claimedAchievementsSerialized.isBlank()) return emptySet()
+        return claimedAchievementsSerialized.split(",")
+            .mapNotNull { runCatching { AchievementId.valueOf(it) }.getOrNull() }
+            .toSet()
+    }
+
+    fun achievementProgress(id: AchievementId): Int = when (id) {
+        AchievementId.WAVE_5, AchievementId.WAVE_20, AchievementId.WAVE_40, AchievementId.WAVE_60 -> bestWave
+        AchievementId.KILL_100, AchievementId.KILL_1000 -> totalKills
+        AchievementId.BOSS_1, AchievementId.BOSS_7 -> bossesDefeated
+        AchievementId.TOWER_BUILD_10 -> maxTowersBuiltRun
+        AchievementId.AURA_STACK_3 -> maxAuraStacksEver
+        AchievementId.TOWER_LV_20 -> maxTowerLevelEver
+        AchievementId.SOUL_EPIC -> if (hasEpicOrMythicSoul) 1 else 0
+        AchievementId.SOUL_PLUS_15 -> maxSoulLevelEver
+        AchievementId.SOUL_COLLECT_20 -> totalSoulsObtained
+        AchievementId.GACHA_1, AchievementId.GACHA_20 -> totalPulls
+    }
+
+    fun unclaimedAchievementCount(): Int {
+        val claimed = claimedAchievements()
+        return AchievementId.entries.count { it !in claimed && achievementProgress(it) >= it.target }
+    }
+}
+
+fun serializePermBuffs(map: Map<PermBuffId, Int>): String =
+    map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key.name}:${it.value}" }
+
+@Dao
+interface MitamaDao {
+    @Query("SELECT * FROM mitama_souls ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<MitamaEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: MitamaEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<MitamaEntity>)
+
+    @Query("DELETE FROM mitama_souls WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM mitama_souls WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<String>)
+
+    @Query("SELECT COUNT(*) FROM mitama_souls")
+    suspend fun count(): Int
+}
+
+@Dao
+interface ProfileDao {
+    @Query("SELECT * FROM player_profile WHERE id = 1")
+    fun observeProfile(): Flow<PlayerProfileEntity?>
+
+    @Query("SELECT * FROM player_profile WHERE id = 1")
+    suspend fun getProfileOnce(): PlayerProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(profile: PlayerProfileEntity)
+}
+
+@Database(
+    entities = [MitamaEntity::class, PlayerProfileEntity::class],
+    version = 2,
+    exportSchema = false
+)
+abstract class MitamaDatabase : RoomDatabase() {
+    abstract fun mitamaDao(): MitamaDao
+    abstract fun profileDao(): ProfileDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: MitamaDatabase? = null
+
+        fun getInstance(context: Context): MitamaDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    MitamaDatabase::class.java,
+                    "mitama_td.db"
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build().also { INSTANCE = it }
+            }
+        }
+    }
+}
+
+fun MitamaSoul.toEntity(): MitamaEntity {
+    val serialized = substats.joinToString(";") { "${it.type.name}:${it.value}" }
+    return MitamaEntity(
+        id = id,
+        setId = set.id,
+        slot = slot,
+        rarityName = rarity.name,
+        level = level,
+        mainTypeName = mainType.name,
+        mainBaseValue = mainBaseValue,
+        substatsSerialized = serialized,
+        locked = locked
+    )
+}
+
+fun MitamaEntity.toDomain(): MitamaSoul {
+    val set = MitamaSet.entries.firstOrNull { it.id == setId } ?: MitamaSet.SED_GIRL
+    val rarity = runCatching { MitamaRarity.valueOf(rarityName) }.getOrDefault(MitamaRarity.COMMON)
+    val mainType = runCatching { MitamaStatType.valueOf(mainTypeName) }.getOrDefault(MitamaStatType.ATK_PCT)
+    val subs = substatsSerialized
+        .split(";")
+        .mapNotNull { part ->
+            val pieces = part.split(":")
+            if (pieces.size == 2) {
+                val t = runCatching { MitamaStatType.valueOf(pieces[0]) }.getOrNull()
+                val v = pieces[1].toFloatOrNull()
+                if (t != null && v != null) MitamaSubStat(t, v) else null
+            } else null
+        }
+    return MitamaSoul(
+        id = id,
+        set = set,
+        slot = slot,
+        rarity = rarity,
+        level = level,
+        mainType = mainType,
+        mainBaseValue = mainBaseValue,
+        substats = subs,
+        equippedTowerId = null,
+        locked = locked
+    )
+}
+
+class MitamaRepository(private val db: MitamaDatabase) {
+    private val mitamaDao = db.mitamaDao()
+    private val profileDao = db.profileDao()
+
+    val soulsFlow: Flow<List<MitamaSoul>> = mitamaDao.observeAll()
+        .map { list -> list.map { it.toDomain() } }
+
+    val profileFlow: Flow<PlayerProfileEntity> = profileDao.observeProfile()
+        .map { it ?: PlayerProfileEntity() }
+
+    suspend fun ensureInitialized(starterSouls: List<MitamaSoul>) {
+        if (profileDao.getProfileOnce() == null) {
+            profileDao.upsert(PlayerProfileEntity())
+        }
+        if (mitamaDao.count() == 0) {
+            mitamaDao.upsertAll(starterSouls.map { it.toEntity() })
+        }
+    }
+
+    suspend fun saveSoul(soul: MitamaSoul) = mitamaDao.upsert(soul.toEntity())
+
+    suspend fun saveSouls(souls: List<MitamaSoul>) {
+        if (souls.isNotEmpty()) mitamaDao.upsertAll(souls.map { it.toEntity() })
+    }
+
+    suspend fun deleteSouls(ids: List<String>) {
+        if (ids.isNotEmpty()) mitamaDao.deleteByIds(ids)
+    }
+
+    suspend fun updateProfile(transform: (PlayerProfileEntity) -> PlayerProfileEntity) {
+        val current = profileDao.getProfileOnce() ?: PlayerProfileEntity()
+        profileDao.upsert(transform(current))
+    }
+}
