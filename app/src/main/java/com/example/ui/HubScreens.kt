@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -203,138 +204,260 @@ fun HubScreen(
 private fun GachaTabContent(profile: PlayerProfileEntity, onPullGacha: (Int) -> Unit) {
     val permBuffs = profile.permBuffLevels()
 
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF131936), Color(0xFF1E2952), Color(0xFF28214F))
+                )
+            )
     ) {
-        // Left: Playful Sunny Emerald-Sky Gacha Machine Card
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(2.dp, ImperialGoldBright),
-            modifier = Modifier.weight(0.95f)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF228B6D), Color(0xFF1A6150), Color(0xFF183629))
-                        )
-                    )
-                    .verticalScroll(rememberScrollState())
-                    .padding(14.dp)
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text("幸运扭蛋机", color = ImperialGoldBright, style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        "抽取高星符灵 · 永久肉鸽祝福 · 限定塔外观",
-                        color = Color(0xFFF3FBF4),
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PoolPill("符灵 52%", Color(0xFF9B5DE5))
-                        PoolPill("祝福 32%", Color(0xFF26A65B))
-                        PoolPill("外观 16%", Color(0xFFF5B727))
-                    }
-                    Spacer(Modifier.height(12.dp))
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("保底进度（10抽必出绝/极/外观）", color = Color(0xFFD6EEDD), style = MaterialTheme.typography.labelSmall)
-                        Text("${profile.pityCounter} / 10", color = ImperialGoldBright, style = MaterialTheme.typography.labelSmall)
-                    }
-                    LinearProgressIndicator(
-                        progress = { (profile.pityCounter / 10f).coerceIn(0f, 1f) },
-                        color = ImperialGoldBright,
-                        trackColor = Color(0xFF163F30),
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(7.dp).clip(RoundedCornerShape(4.dp))
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = { onPullGacha(1) },
-                            border = BorderStroke(1.5.dp, Color(0xFFFFE066)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFFE066)),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp),
-                            modifier = Modifier.weight(1f).height(52.dp).testTag("gacha_pull_1_button")
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("扭蛋 1 次", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                Text("${GachaPool.SINGLE_COST} 钻石", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
-                        }
-                        Button(
-                            onClick = { onPullGacha(10) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Vermilion, contentColor = Color.White),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp),
-                            modifier = Modifier.weight(1.25f).height(52.dp).testTag("gacha_pull_10_button")
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("十连扭蛋 · 9折", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                Text("${GachaPool.TEN_COST} 钻石", style = MaterialTheme.typography.labelSmall, color = ImperialGoldBright, maxLines = 1)
-                            }
-                        }
-                    }
-                    Text(
-                        "累计扭蛋 ${profile.totalPulls} 次 · 重复外观/满级祝福自动返还钻石与星尘",
-                        color = Color(0xFFC2DFCB),
-                        style = MaterialTheme.typography.labelSmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+        // Subtle starry sky & golden astrolabe rings behind the banner (Genshin Wish vibe!)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // Constellation rings
+            drawCircle(
+                color = Color(0xFFEBD29B).copy(alpha = 0.09f),
+                radius = h * 0.62f,
+                center = Offset(w * 0.36f, h * 0.48f),
+                style = Stroke(width = 2f)
+            )
+            drawCircle(
+                color = Color(0xFF8ECAE6).copy(alpha = 0.08f),
+                radius = h * 0.46f,
+                center = Offset(w * 0.36f, h * 0.48f),
+                style = Stroke(width = 1.4f)
+            )
+            // Twinkling stars
+            for (i in 0 until 28) {
+                val sx = ((i * 197 + 43) % 1000) / 1000f * w
+                val sy = ((i * 313 + 71) % 1000) / 1000f * h
+                val sr = if (i % 5 == 0) 3.4f else 1.9f
+                drawCircle(
+                    color = (if (i % 3 == 0) Color(0xFFFFE599) else Color(0xFFCDE9FF)).copy(alpha = 0.55f),
+                    radius = sr,
+                    center = Offset(sx, sy)
+                )
             }
         }
 
-        // Right: Scrollable Permanent Roguelike Buff Levels
-        Column(modifier = Modifier.weight(1.05f)) {
-            Text(
-                "永久肉鸽祝福（扭蛋升级 · 全模式生效）",
-                color = ImperialGoldBright,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-                contentPadding = PaddingValues(bottom = 8.dp),
-                modifier = Modifier.fillMaxSize()
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Left: Iconic Genshin-Style Event Wish Banner Card
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.8.dp, Color(0xFFE5C98E)),
+                color = Color.Transparent,
+                modifier = Modifier.weight(1.22f).fillMaxSize()
             ) {
-                items(PermBuffId.entries, key = { it.name }) { buff ->
-                    val lv = permBuffs[buff] ?: 0
-                    Surface(
-                        color = ShrineNightCard,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, if (lv > 0) Color(buff.accentHex) else Color(0x449AC9A6)),
-                        modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(Color(0xFF283A6B), Color(0xFF3E3572), Color(0xFF1F2B4D))
+                            )
+                        )
+                ) {
+                    // Sweeping golden starlight emblem on banner
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cx = size.width * 0.72f
+                        val cy = size.height * 0.42f
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Color(0x88FFE699), Color(0x3366D9FF), Color.Transparent),
+                                center = Offset(cx, cy),
+                                radius = size.minDimension * 0.62f
+                            ),
+                            radius = size.minDimension * 0.62f,
+                            center = Offset(cx, cy)
+                        )
+                        drawCircle(
+                            color = Color(0xFFFFE49E).copy(alpha = 0.35f),
+                            radius = size.minDimension * 0.36f,
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 2.4f)
+                        )
+                        // Iconic 4-point wish star
+                        val sr = size.minDimension * 0.25f
+                        val star = androidx.compose.ui.graphics.Path().apply {
+                            moveTo(cx, cy - sr)
+                            quadraticTo(cx + sr * 0.14f, cy - sr * 0.14f, cx + sr, cy)
+                            quadraticTo(cx + sr * 0.14f, cy + sr * 0.14f, cx, cy + sr)
+                            quadraticTo(cx - sr * 0.14f, cy + sr * 0.14f, cx - sr, cy)
+                            quadraticTo(cx - sr * 0.14f, cy - sr * 0.14f, cx, cy - sr)
+                            close()
+                        }
+                        drawPath(star, color = Color(0xFFFFF1B8))
+                        drawPath(star, color = Color(0xFFE5A93C), style = Stroke(width = 2.5f))
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
+                        // Top banner tag + pity pill
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color(buff.accentHex)),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                color = Color(0xFFE5A93C),
+                                shape = RoundedCornerShape(4.dp)
                             ) {
-                                Text("L$lv", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "常驻活动祈愿",
+                                    color = Color(0xFF1F160A),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
                             }
-                            Spacer(Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(buff.displayName, color = Color.White, style = MaterialTheme.typography.titleSmall)
-                                Text(buff.descPerLevel, color = Color(0xFFD6EEDD), style = MaterialTheme.typography.labelSmall)
+                            Surface(
+                                color = Color(0xAA10172D),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, Color(0xFFE5C98E).copy(alpha = 0.7f))
+                            ) {
+                                Text(
+                                    "保底 ${profile.pityCounter}/10 · 必出5★",
+                                    color = Color(0xFFFFE49E),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
+                        }
+
+                        // Center Title Block
+                        Column(modifier = Modifier.fillMaxWidth(0.70f)) {
                             Text(
-                                "$lv / ${buff.maxLevel}",
-                                color = if (lv > 0) ImperialGoldBright else Color(0xFF8FB39B),
-                                style = MaterialTheme.typography.labelLarge
+                                "星光果园祈愿",
+                                color = Color(0xFFFFF8E6),
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black, fontSize = 26.sp, letterSpacing = 1.sp)
                             )
+                            Text(
+                                "高星芯片 · 永久肉鸽祝福 · 限量炮塔外观",
+                                color = Color(0xFFD6E4FF),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(top = 8.dp)
+                            ) {
+                                PoolPill("芯片 52%", Color(0xFF9B5DE5))
+                                PoolPill("祝福 32%", Color(0xFF2EC4B6))
+                                PoolPill("外观 16%", Color(0xFFF5B727))
+                            }
+                        }
+
+                        // Bottom Genshin Cream-White / Gold Twin Wish Pills
+                        Column {
+                            LinearProgressIndicator(
+                                progress = { (profile.pityCounter / 10f).coerceIn(0f, 1f) },
+                                color = Color(0xFFFFD86B),
+                                trackColor = Color(0x6610172D),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).height(5.dp).clip(RoundedCornerShape(50))
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    onClick = { onPullGacha(1) },
+                                    color = Color(0xFFF7F2E7),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.5.dp, Color(0xFFD9BE8A)),
+                                    modifier = Modifier.weight(1f).height(48.dp).testTag("gacha_pull_1_button")
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Rounded.Diamond, contentDescription = null, tint = Color(0xFF3A86FF), modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            "祈愿 1 次 · ${GachaPool.SINGLE_COST}",
+                                            color = Color(0xFF3B352C),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    onClick = { onPullGacha(10) },
+                                    color = Color(0xFFF4CE7A),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.5.dp, Color(0xFFFFF4CC)),
+                                    modifier = Modifier.weight(1.22f).height(48.dp).testTag("gacha_pull_10_button")
+                                ) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFF5C3A05), modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            "祈愿 10 次 · ${GachaPool.TEN_COST}",
+                                            color = Color(0xFF3A2404),
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right: Compact Starry Permanent Blessing List
+            Column(modifier = Modifier.weight(0.78f)) {
+                Text(
+                    "永久祈愿祝福 (${profile.totalPulls}抽)",
+                    color = Color(0xFFFFE49E),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(PermBuffId.entries, key = { it.name }) { buff ->
+                        val lv = permBuffs[buff] ?: 0
+                        Surface(
+                            color = Color(0xCC18203F),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (lv > 0) Color(buff.accentHex) else Color(0x44C8D8FF)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color(buff.accentHex)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("L$lv", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.width(7.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(buff.displayName, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    Text(buff.descPerLevel, color = Color(0xFFBBD0F5), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text(
+                                    "$lv/${buff.maxLevel}",
+                                    color = if (lv > 0) Color(0xFFFFE49E) else Color(0xFF7D91B8),
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
                         }
                     }
                 }
@@ -587,57 +710,174 @@ private fun GachaResultsDialog(
         onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            color = ShrineNightSurface,
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(2.dp, ImperialGoldBright),
-            modifier = Modifier.fillMaxWidth(0.84f)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0xF51D2B57), Color(0xFA0D1329)),
+                        radius = 1200f
+                    )
+                )
+                .padding(horizontal = 18.dp, vertical = 14.dp)
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("扭蛋结果 (${results.size}抽)", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.height(8.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(if (results.size > 1) 2 else 1),
-                    modifier = Modifier.fillMaxWidth().height(if (results.size > 4) 210.dp else 110.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    items(results) { r ->
+                    Text(
+                        "✦ 祈愿获得 · ${results.size} 连",
+                        color = Color(0xFFFFE599),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                    )
+                    Text(
+                        "金光=绝/极/外观 · 紫光=珍/祝福",
+                        color = Color(0xFFBBD0F5),
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+
+                // Iconic Genshin vertical wish cards laid out side-by-side!
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    results.forEach { r ->
+                        val isGold = r.kind == GachaItemKind.TOWER_SKIN ||
+                            (r.soul?.rarity?.stars ?: 0) >= 5
+                        val isPurple = !isGold && (r.kind == GachaItemKind.PERM_BUFF || (r.soul?.rarity?.stars ?: 0) == 4)
+                        val glowCol = when {
+                            isGold -> Color(0xFFFFD86B)
+                            isPurple -> Color(0xFFC77DFF)
+                            else -> Color(0xFF72D5FF)
+                        }
+                        val cardBg = when {
+                            isGold -> listOf(Color(0xFF5A4016), Color(0xFF281B0A))
+                            isPurple -> listOf(Color(0xFF3E2260), Color(0xFF1A102D))
+                            else -> listOf(Color(0xFF1B3A5C), Color(0xFF0E1D33))
+                        }
                         Surface(
-                            color = ShrineNightCard,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.5.dp, Color(r.rarityColorHex))
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(if (isGold) 2.2.dp else 1.4.dp, glowCol),
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .then(if (results.size == 1) Modifier.width(160.dp) else Modifier.weight(1f))
+                                .height(if (results.size == 1) 216.dp else 196.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Brush.verticalGradient(cardBg))
+                                    .padding(horizontal = 4.dp, vertical = 10.dp)
                             ) {
-                                Surface(color = Color(r.kind.colorHex), shape = RoundedCornerShape(6.dp)) {
-                                    Text(r.kind.label, color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-                                }
-                                Spacer(Modifier.width(6.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(r.title, color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(r.subtitle, color = Color(0xFFD6EEDD), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Surface(color = glowCol.copy(alpha = 0.22f), shape = RoundedCornerShape(4.dp)) {
+                                        Text(
+                                            r.kind.label,
+                                            color = glowCol,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            when (r.kind) {
+                                                GachaItemKind.TOWER_SKIN -> Icons.Rounded.Palette
+                                                GachaItemKind.PERM_BUFF -> Icons.Rounded.AutoAwesome
+                                                GachaItemKind.MITAMA -> Icons.Rounded.Diamond
+                                            },
+                                            contentDescription = null,
+                                            tint = glowCol,
+                                            modifier = Modifier.size(if (results.size == 1) 42.dp else 26.dp)
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            r.title,
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = if (results.size == 1) 14.sp else 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (results.size <= 3) {
+                                            Text(
+                                                r.subtitle,
+                                                color = Color(0xFFD6E4FF),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 2,
+                                                modifier = Modifier.padding(top = 3.dp)
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.Center) {
+                                        val starCnt = when {
+                                            isGold -> 5
+                                            isPurple -> 4
+                                            else -> 3
+                                        }
+                                        repeat(starCnt) {
+                                            Icon(
+                                                Icons.Rounded.Star,
+                                                contentDescription = null,
+                                                tint = glowCol,
+                                                modifier = Modifier.size(if (results.size == 1) 16.dp else 10.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).height(48.dp)) {
-                        Text("收下", color = Color.White)
-                    }
-                    Button(
-                        onClick = onPullAgain,
-                        colors = ButtonDefaults.buttonColors(containerColor = Vermilion),
-                        modifier = Modifier.weight(1.2f).height(48.dp)
+
+                // Bottom classic cream/gold buttons
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        onClick = onDismiss,
+                        color = Color(0xFFF7F2E7),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.5.dp, Color(0xFFD9BE8A)),
+                        modifier = Modifier.width(150.dp).height(48.dp)
                     ) {
-                        Text(if (results.size >= 10) "再来十连" else "再抽一次")
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("收下", color = Color(0xFF3B352C), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
+                        }
+                    }
+                    Surface(
+                        onClick = onPullAgain,
+                        color = Color(0xFFF4CE7A),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.5.dp, Color(0xFFFFF4CC)),
+                        modifier = Modifier.width(170.dp).height(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                if (results.size >= 10) "再次十连" else "再抽一次",
+                                color = Color(0xFF3A2404),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
+                            )
+                        }
                     }
                 }
             }

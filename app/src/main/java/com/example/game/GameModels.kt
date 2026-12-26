@@ -8,10 +8,10 @@ import com.example.ui.theme.RarityMythic
 import com.example.ui.theme.RarityRare
 
 enum class TowerCategory(val label: String) {
-    ATTACK("输出"),
+    ATTACK("攻击"),
     CONTROL("控制"),
     AURA("光环"),
-    ECONOMY("奇策")
+    ECONOMY("赚钱")
 }
 
 enum class TargetMode(val label: String) {
@@ -58,107 +58,107 @@ enum class TowerType(
     val isPulse: Boolean = false
 ) {
     KUNAI(
-        1, "飞镖塔", "飞镖", TowerCategory.ATTACK, 35,
-        18.0, 2.1f, 3.3f, 0xFF3F5164, 0xFFFFD84D,
-        "疾射单体飞镖，造价低廉"
+        1, "瓶子炮", "瓶", TowerCategory.ATTACK, 35,
+        18.0, 2.1f, 3.3f, 0xFF3A7D5C, 0xFFFFD84D,
+        "快速发射小炮弹，便宜实用"
     ),
     TALISMAN(
-        2, "追踪星", "飞星", TowerCategory.ATTACK, 50,
+        2, "星星塔", "星", TowerCategory.ATTACK, 50,
         16.0, 2.6f, 3.6f, 0xFFFF5C8A, 0xFFFFE5EE,
-        "自动追踪飞星连发，必中稳定", isHoming = true
+        "发射追踪星星，必中稳定输出", isHoming = true
     ),
     FLAME_CANNON(
-        3, "炎火炮", "炎炮", TowerCategory.ATTACK, 75,
+        3, "汽油瓶", "火", TowerCategory.ATTACK, 75,
         34.0, 0.95f, 3.1f, 0xFFD9532F, 0xFFFFCA3A,
-        "范围爆裂并施加灼烧", splashRadiusTiles = 1.45f, burnDpsRatio = 0.28f
+        "范围爆炸并持续灼烧敌人", splashRadiusTiles = 1.45f, burnDpsRatio = 0.28f
     ),
     FROST_ORB(
-        4, "寒霜塔", "寒霜", TowerCategory.CONTROL, 65,
-        17.0, 1.25f, 3.4f, 0xFF3B8EA5, 0xFFBCE7F0,
-        "范围减速40%，延长输出窗口", splashRadiusTiles = 1.6f, slowPercent = 0.40f, slowDuration = 2.6f
+        4, "便便塔", "慢", TowerCategory.CONTROL, 65,
+        17.0, 1.25f, 3.4f, 0xFF8B5E3C, 0xFFFFDFB0,
+        "范围减速40%，让怪兽走得更慢", splashRadiusTiles = 1.6f, slowPercent = 0.40f, slowDuration = 2.6f
     ),
     POISON_LANTERN(
-        5, "毒雾灯", "毒灯", TowerCategory.CONTROL, 70,
+        5, "毒针塔", "毒", TowerCategory.CONTROL, 70,
         13.0, 1.4f, 3.2f, 0xFF558B2F, 0xFFC5E1A5,
-        "范围剧毒持续侵蚀，可叠加", splashRadiusTiles = 1.35f, poisonDpsRatio = 0.42f
+        "范围持续中毒掉血，伤害可叠加", splashRadiusTiles = 1.35f, poisonDpsRatio = 0.42f
     ),
     ARMOR_BREAKER(
-        6, "破甲弩", "破甲", TowerCategory.CONTROL, 80,
-        30.0, 1.2f, 3.8f, 0xFF6D4C41, 0xFFFFB74D,
-        "击碎目标护甲并附带穿透", armorShredRatio = 0.30f, basePierce = 0.25f
+        6, "鱼刺塔", "刺", TowerCategory.CONTROL, 80,
+        30.0, 1.2f, 3.8f, 0xFF456D85, 0xFFFFD166,
+        "击碎目标护甲并附带25%穿透", armorShredRatio = 0.30f, basePierce = 0.25f
     ),
     GALE_FAN(
-        7, "旋风轮", "旋风", TowerCategory.ATTACK, 85,
-        26.0, 1.15f, 2.8f, 0xFF2D7A5E, 0xFFA8E6CF,
-        "自身周围风刃齐发，清群强力", isPulse = true, splashRadiusTiles = 2.8f
+        7, "太阳花", "日", TowerCategory.ATTACK, 85,
+        26.0, 1.15f, 2.8f, 0xFFE67E22, 0xFFFFF3A8,
+        "向四周喷射光环伤害，清群神器", isPulse = true, splashRadiusTiles = 2.8f
     ),
     LIGHTNING_PILLAR(
-        8, "雷鸣柱", "雷柱", TowerCategory.ATTACK, 95,
+        8, "闪电球", "电", TowerCategory.ATTACK, 95,
         32.0, 1.15f, 3.7f, 0xFF5B4B9E, 0xFFFFE066,
-        "链式闪电弹射4名敌人", chainCount = 4
+        "连锁闪电弹射4名怪兽", chainCount = 4
     ),
     FOXFIRE(
-        9, "灵火塔", "灵火", TowerCategory.ATTACK, 100,
+        9, "多重箭", "箭", TowerCategory.ATTACK, 100,
         24.0, 1.3f, 3.9f, 0xFF2A9D8F, 0xFF9BF6FF,
-        "同时发射3道追踪火球", multiTargets = 3, isHoming = true
+        "同时发射3发追踪箭矢", multiTargets = 3, isHoming = true
     ),
     SNIPER_SHRINE(
-        10, "狙击炮", "狙击", TowerCategory.ATTACK, 115,
+        10, "飞机炮", "机", TowerCategory.ATTACK, 115,
         92.0, 0.55f, 6.2f, 0xFF264653, 0xFFF4A261,
-        "超远射程重击，高破甲暴击", basePierce = 0.35f
+        "超远射程重击，35%破甲暴击", basePierce = 0.35f
     ),
     BLIZZARD(
-        11, "冰晶塔", "冰晶", TowerCategory.CONTROL, 120,
-        28.0, 1.0f, 3.6f, 0xFF457B9D, 0xFFEAF6FF,
-        "范围冰封控场，22%几率冻结", splashRadiusTiles = 1.7f, slowPercent = 0.50f, slowDuration = 2.8f, freezeChance = 0.22f
+        11, "冰冻星", "冰", TowerCategory.CONTROL, 120,
+        28.0, 1.0f, 3.6f, 0xFF2B8CBE, 0xFFEAF6FF,
+        "大范围减速50%，22%几率冰冻", splashRadiusTiles = 1.7f, slowPercent = 0.50f, slowDuration = 2.8f, freezeChance = 0.22f
     ),
     QUAKE_DRUM(
-        12, "震地鼓", "震鼓", TowerCategory.CONTROL, 110,
+        12, "大摆锤", "锤", TowerCategory.CONTROL, 110,
         36.0, 0.7f, 2.6f, 0xFF8D5524, 0xFFFFD166,
-        "周期震击周围并几率眩晕", isPulse = true, splashRadiusTiles = 2.6f, stunChance = 0.28f, stunDuration = 1.1f
+        "震击周围敌人，28%几率眩晕", isPulse = true, splashRadiusTiles = 2.6f, stunChance = 0.28f, stunDuration = 1.1f
     ),
     SOLAR_BEAM(
-        13, "激光塔", "激光", TowerCategory.ATTACK, 130,
+        13, "手电筒", "光", TowerCategory.ATTACK, 130,
         44.0, 2.0f, 4.2f, 0xFFD99B26, 0xFFFFF3B0,
-        "持续锁定照射，伤害渐增", isLaser = true, basePierce = 0.20f
+        "持续激光锁定照射，伤害渐增", isLaser = true, basePierce = 0.20f
     ),
     METEOR_MORTAR(
-        14, "陨石臼", "陨石", TowerCategory.ATTACK, 145,
-        115.0, 0.45f, 5.4f, 0xFF7B2D26, 0xFFFF8C42,
-        "超远重磅爆裂范围打击", splashRadiusTiles = 2.0f, burnDpsRatio = 0.20f
+        14, "火箭炮", "炮", TowerCategory.ATTACK, 145,
+        115.0, 0.45f, 5.4f, 0xFFB83227, 0xFFFFCA3A,
+        "超远大范围爆裂重击并灼烧", splashRadiusTiles = 2.0f, burnDpsRatio = 0.20f
     ),
     LUCKY_CAT(
-        15, "金猪罐", "金猪", TowerCategory.ECONOMY, 125,
+        15, "金元宝", "金", TowerCategory.ECONOMY, 125,
         15.0, 0.9f, 3.4f, 0xFFE09F3E, 0xFFFFF3D6,
-        "命中额外掉落金币，每波产息", goldPerHit = 1
+        "命中额外掉金币，每波产利息", goldPerHit = 1
     ),
     WAR_DRUM_AURA(
-        16, "战鼓台", "攻光环", TowerCategory.AURA, 110,
+        16, "攻击鼓", "攻", TowerCategory.AURA, 110,
         0.0, 0f, 3.1f, 0xFFFF6B35, 0xFFFFD166,
-        "可叠加：范围内友塔攻击+18%", auraAtkBonus = 0.18f
+        "光环可叠加：周围炮塔攻击+18%", auraAtkBonus = 0.18f
     ),
     HASTE_BANNER_AURA(
-        17, "风车塔", "速光环", TowerCategory.AURA, 115,
+        17, "加速风", "速", TowerCategory.AURA, 115,
         0.0, 0f, 3.1f, 0xFF1E847F, 0xFFB7F0E4,
-        "可叠加：范围内友塔攻速+15%", auraSpdBonus = 0.15f
+        "光环可叠加：周围炮塔攻速+15%", auraSpdBonus = 0.15f
     ),
     CRIT_MIRROR_AURA(
-        18, "棱镜塔", "暴光环", TowerCategory.AURA, 135,
+        18, "暴击镜", "暴", TowerCategory.AURA, 135,
         0.0, 0f, 3.0f, 0xFF7F4F9E, 0xFFE9D8FD,
-        "可叠加：暴击+10% 暴伤+25% 破甲+12%",
+        "光环可叠加：暴击+10% 暴伤+25% 破甲+12%",
         auraCritRateBonus = 0.10f, auraCritDmgBonus = 0.25f, auraPierceBonus = 0.12f
     ),
     RANGE_LANTERN_AURA(
-        19, "全能碑", "全光环", TowerCategory.AURA, 160,
+        19, "全能灯", "全", TowerCategory.AURA, 160,
         0.0, 0f, 3.4f, 0xFFF5B727, 0xFFFFF0A5,
-        "可叠加：射程+12% 攻击+10% 攻速+8%",
+        "光环可叠加：射程+12% 攻击+10% 攻速+8%",
         auraAtkBonus = 0.10f, auraSpdBonus = 0.08f, auraRangeBonus = 0.12f
     ),
     SUSANOO(
-        20, "穹顶雷", "穹雷", TowerCategory.ATTACK, 240,
+        20, "超级炮", "超", TowerCategory.ATTACK, 240,
         145.0, 1.05f, 4.4f, 0xFF2B2D42, 0xFF64DFDF,
-        "高压真伤雷暴，无视高额护甲", chainCount = 3, isTrueDamage = true, basePierce = 0.60f
-    )
+        "真伤连锁雷暴，无视60%高额护甲", chainCount = 3, isTrueDamage = true, basePierce = 0.60f
+    );
 }
 
 enum class MitamaRarity(
@@ -197,16 +197,16 @@ enum class MitamaSet(
     val twoPieceDesc: String,
     val fourPieceDesc: String
 ) {
-    SED_GIRL("seductress", "尖刺", 0xFFFF3E6C, "暴击+12%", "暴击时追加目标当前生命4%真实伤害"),
-    SHADOW("shadow", "破军", 0xFFFF8C24, "暴击+12%", "对生命高于70%敌人伤害+32%"),
-    WATCHER("watcher", "追猎", 0xFF7B2CBF, "攻击+15%", "对生命低于35%敌人伤害+42%"),
-    FORTUNE_CAT("fortune", "聚财", 0xFFF5B727, "攻速+10%", "每波结束额外获得8%金币利息"),
-    CLAWS("claws", "裂甲", 0xFF3A86FF, "破甲+15%", "攻击额外无视目标28%护甲"),
-    KYOUKOTSU("kyoukotsu", "积金", 0xFFE63946, "攻击+15%", "每持有100金币伤害+8%(最高+48%)"),
-    SNOW_SPIRIT("snow", "霜语", 0xFF4EA8DE, "命中+15%", "攻击有14%几率冰冻敌人1.0秒"),
-    SCARLET("scarlet", "连射", 0xFF26A65B, "攻击+15%", "攻击有20%几率立刻追加一次打击"),
-    NURI("nuri", "共鸣", 0xFFC58C00, "光环+15%", "光环塔辐射增益额外提升35%"),
-    TOMB_GUARD("tomb", "逆境", 0xFF5A189A, "暴伤+22%", "每损失1点萝卜生命暴伤+4%")
+    SED_GIRL("seductress", "暴击真伤", 0xFFFF3E6C, "暴击+12%", "暴击时追加目标当前生命4%真实伤害"),
+    SHADOW("shadow", "满血重击", 0xFFFF8C24, "暴击+12%", "对生命高于70%敌人伤害+32%"),
+    WATCHER("watcher", "残血斩杀", 0xFF7B2CBF, "攻击+15%", "对生命低于35%敌人伤害+42%"),
+    FORTUNE_CAT("fortune", "波次生息", 0xFFF5B727, "攻速+10%", "每波结束额外获得8%金币利息"),
+    CLAWS("claws", "无视护甲", 0xFF3A86FF, "破甲+15%", "攻击额外无视目标28%护甲"),
+    KYOUKOTSU("kyoukotsu", "富贵增伤", 0xFFE63946, "攻击+15%", "每持有100金币伤害+8%(最高+48%)"),
+    SNOW_SPIRIT("snow", "几率冰冻", 0xFF4EA8DE, "命中+15%", "攻击有14%几率冰冻敌人1.0秒"),
+    SCARLET("scarlet", "概率连射", 0xFF26A65B, "攻击+15%", "攻击有20%几率立刻追加一次打击"),
+    NURI("nuri", "光环增强", 0xFFC58C00, "光环+15%", "光环塔辐射增益额外提升35%"),
+    TOMB_GUARD("tomb", "低血暴伤", 0xFF5A189A, "暴伤+22%", "每损失1点萝卜生命暴伤+4%")
 }
 
 data class MitamaSubStat(
@@ -233,15 +233,7 @@ data class MitamaSoul(
         return 12 + level * 7 + (rarity.stars * 3)
     }
 
-    fun slotRoman(): String = when (slot) {
-        1 -> "壹"
-        2 -> "贰"
-        3 -> "叁"
-        4 -> "肆"
-        5 -> "伍"
-        6 -> "陆"
-        else -> "$slot"
-    }
+    fun slotRoman(): String = slot.toString()
 
     fun formatStat(type: MitamaStatType, value: Float): String {
         return if (type.isPercent) {
@@ -363,7 +355,7 @@ enum class ObstacleKind(val label: String, val baseHp: Double, val goldBonus: In
     BAMBOO_CLUMP("小树丛", 130.0, 28, 0xFF3D9957),
     STONE_LANTERN("彩灯柱", 190.0, 42, 0xFFC0A078),
     GOLDEN_CHEST("黄金宝箱", 260.0, 68, 0xFFF5B727),
-    SHRINE_SEAL("符灵水晶", 340.0, 55, 0xFF9B5DE5)
+    SHRINE_SEAL("紫晶矿", 340.0, 55, 0xFF9B5DE5)
 }
 
 data class MapObstacle(

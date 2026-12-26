@@ -108,15 +108,15 @@ enum class AchievementId(
     TOWER_BUILD_10("筑城大师", "单局同时建造 10 座防御塔", 10, 80, 30, 0xFF26A65B),
     AURA_STACK_3("光环共鸣", "单座防御塔叠加 ≥3 层光环", 3, 120, 50, 0xFFF5B727),
     TOWER_LV_20("登峰造极", "单座防御塔升级至 Lv.20", 20, 160, 70, 0xFFFFD84D),
-    SOUL_EPIC("符灵初醒", "获得 1 件绝/极品质符灵", 1, 100, 40, 0xFFFF8C24),
-    SOUL_PLUS_15("完美强化", "将任意符灵强化至 +15", 15, 220, 95, 0xFFFF3E6C),
-    SOUL_COLLECT_20("符灵收藏家", "累计持有或曾获 20 件符灵", 20, 140, 60, 0xFF8A4DB8),
+    SOUL_EPIC("芯片觉醒", "获得 1 件绝/极品质芯片", 1, 100, 40, 0xFFFF8C24),
+    SOUL_PLUS_15("完美强化", "将任意芯片强化至 +15", 15, 220, 95, 0xFFFF3E6C),
+    SOUL_COLLECT_20("芯片收藏家", "累计持有或曾获 20 件芯片", 20, 140, 60, 0xFF8A4DB8),
     GACHA_1("初次扭蛋", "在扭蛋机累计抽卡 1 次", 1, 60, 25, 0xFFD5A6FF),
     GACHA_20("欧皇驾到", "在扭蛋机累计抽卡 20 次", 20, 240, 100, 0xFFFFB703)
 }
 
 enum class GachaItemKind(val label: String, val colorHex: Long) {
-    MITAMA("符灵", 0xFF8A4DB8),
+    MITAMA("芯片", 0xFF8A4DB8),
     PERM_BUFF("永久祝福", 0xFF26A65B),
     TOWER_SKIN("塔外观", 0xFFF5B727)
 }

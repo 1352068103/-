@@ -14,7 +14,7 @@ object RelicCatalog {
         RoguelikeRelic(RelicId.RADISH_HEAL, "营养露水", "萝卜核心恢复 6 点生命且上限 +2", 0xFF26A65B),
         RoguelikeRelic(RelicId.EXTRA_BOUNTY, "双倍悬赏", "击杀怪物金币掉落 +18%", 0xFFFF8C24),
         RoguelikeRelic(RelicId.FREEZE_TOUCH, "冰霜微粒", "所有攻击有 6% 几率冰冻目标 0.7s", 0xFF4EA8DE),
-        RoguelikeRelic(RelicId.SOUL_MAGNET, "符灵磁铁", "符灵掉落率 +25% 且立刻获得 35 星尘", 0xFF8A4DB8),
+        RoguelikeRelic(RelicId.SOUL_MAGNET, "芯片磁铁", "芯片掉落率 +25% 且立刻获得 35 星尘", 0xFF8A4DB8),
         RoguelikeRelic(RelicId.TRUE_SPARK, "穿透激光", "全体攻击附带 10% 护甲无视真伤", 0xFF2B2D42),
         RoguelikeRelic(RelicId.LONG_REACH, "超远雷达", "全体防御塔射程 +12%", 0xFF264653),
         RoguelikeRelic(RelicId.CHAIN_PLUS, "闪电链+", "链式闪电弹射次数 +1", 0xFF00B4D8),

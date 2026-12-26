@@ -67,6 +67,7 @@ class GameEngine(
 
     var equippedSoulsProvider: (String) -> List<MitamaSoul> = { emptyList() }
     var permBuffLevelsProvider: () -> Map<PermBuffId, Int> = { emptyMap() }
+    var onSfx: (GameSfx) -> Unit = {}
 
     init {
         reset(initialMap)
@@ -145,6 +146,7 @@ class GameEngine(
         val start = map.path.first()
         if (isBossWave) {
             val boss = BossType.forBossWave(wave)
+            onSfx(GameSfx.BOSS_WARN)
             showBossBanner("${boss.displayName} · ${boss.title} 降临!", 3.2f)
             spawnFloatingText(
                 start.first + 0.5f,
@@ -154,6 +156,7 @@ class GameEngine(
                 isLarge = true
             )
         } else {
+            onSfx(GameSfx.WAVE_START)
             spawnFloatingText(
                 start.first + 0.5f,
                 start.second + 0.1f,
@@ -203,6 +206,7 @@ class GameEngine(
         )
         towers.add(tower)
         rings.add(RingEffect(nextId(), gx + 0.5f, gy + 0.5f, 1.3f, type.accentHex, 0.35f, 0.35f))
+        onSfx(GameSfx.BUILD)
         frameVersion++
         return tower
     }
@@ -224,6 +228,7 @@ class GameEngine(
         tower.pulseAnim = 1f
         rings.add(RingEffect(nextId(), tower.gx + 0.5f, tower.gy + 0.5f, 1.5f, 0xFFF5C542, 0.42f, 0.42f))
         spawnFloatingText(tower.gx + 0.5f, tower.gy + 0.1f, "Lv.${tower.level}", 0xFFF5C542, true)
+        onSfx(GameSfx.UPGRADE)
         frameVersion++
         return true
     }
@@ -618,6 +623,7 @@ class GameEngine(
                 val extraSoul = if (MonsterAffix.SOUL_STEAL in m.affixes) 1 else 0
                 val dmg = (m.bossType?.coreDamage ?: m.kind.coreDamage) + extraSoul
                 coreHp = (coreHp - dmg).coerceAtLeast(0)
+                onSfx(GameSfx.CORE_HIT)
                 val end = path.last()
                 spawnFloatingText(end.first + 0.5f, end.second + 0.2f, "-$dmg", 0xFFFF3B30, true)
                 rings.add(RingEffect(nextId(), end.first + 0.5f, end.second + 0.5f, 1.8f, 0xFFFF3B30, 0.45f, 0.45f))
@@ -828,6 +834,13 @@ class GameEngine(
             dmg *= (1f + tower.laserRamp)
         }
 
+        val fireSfx = when {
+            tower.type.isLaser || tower.type.chainCount > 0 -> GameSfx.SHOOT_ZAP
+            tower.type.splashRadiusTiles >= 1.4f || tower.type == TowerType.METEOR_MORTAR || tower.type == TowerType.QUAKE_DRUM -> GameSfx.SHOOT_BOOM
+            else -> GameSfx.SHOOT_POP
+        }
+        onSfx(fireSfx)
+
         when {
             tower.type.isPulse -> {
                 val r = tower.type.splashRadiusTiles * splashAmp
@@ -1030,6 +1043,7 @@ class GameEngine(
 
         monster.hp -= finalDmg
         monster.hitFlash = 1f
+        if (isCrit) onSfx(GameSfx.HIT_CRIT)
 
         // REFLECT_CURSE affix: slows nearby towers slightly on hit
         if (MonsterAffix.REFLECT_CURSE in monster.affixes && Random.nextFloat() < 0.22f) {
@@ -1123,6 +1137,7 @@ class GameEngine(
         val soulGoldBonus = killer?.let { computeTowerStats(it).goldBonus } ?: 0f
         val extraGold = (monster.goldReward * (1f + soulGoldBonus * 0.4f)).roundToInt().coerceAtLeast(monster.goldReward)
         addGold(extraGold)
+        onSfx(if (monster.kind == MonsterKind.BOSS) GameSfx.BOSS_WARN else GameSfx.MONSTER_KO)
         spawnFloatingText(monster.x, monster.y - 0.1f, "+$extraGold", 0xFFFFE066)
 
         // SPLITTER affix: spawn 2 small paper spirits on death
@@ -1145,7 +1160,7 @@ class GameEngine(
                 onEssenceEarned(32 + wave / 2)
                 onMagatamaEarned(60 + (wave / 10) * 10)
                 onBossDefeated()
-                spawnFloatingText(monster.x, monster.y - 0.45f, "击破${monster.bossType?.displayName ?: "首领"}! +钻石&符灵", 0xFFFF6B6B, true)
+                spawnFloatingText(monster.x, monster.y - 0.45f, "击破${monster.bossType?.displayName ?: "首领"}! +钻石&芯片", 0xFFFF6B6B, true)
             }
             MonsterKind.ELITE -> {
                 if (Random.nextFloat() < 0.55f * soulMagnet) {

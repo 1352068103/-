@@ -35,12 +35,15 @@ data class UiControlState(
     val soulFilterSlot: Int? = null,
     val hubTab: HubTab = HubTab.GACHA,
     val hubReturnScreen: AppScreen = AppScreen.TITLE,
-    val gachaResults: List<GachaPullResult> = emptyList()
+    val gachaResults: List<GachaPullResult> = emptyList(),
+    val bgmEnabled: Boolean = true,
+    val sfxEnabled: Boolean = true
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = MitamaRepository(MitamaDatabase.getInstance(application))
+    val audioEngine = GameAudioEngine(application)
 
     val soulsFlow: StateFlow<List<MitamaSoul>> = repository.soulsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -118,6 +121,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         engine.permBuffLevelsProvider = {
             profileFlow.value.permBuffLevels()
         }
+        engine.onSfx = { sfx -> audioEngine.play(sfx) }
         viewModelScope.launch {
             repository.ensureInitialized(MitamaGenerator.generateStarterSouls())
         }
@@ -328,6 +332,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showToast("钻石不足，需要 $cost 钻石")
             return
         }
+        audioEngine.play(GameSfx.GACHA_WISH)
 
         val results = mutableListOf<GachaPullResult>()
         val newSouls = mutableListOf<MitamaSoul>()
@@ -469,7 +474,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             .toSet()
         val available = soulsFlow.value.filter { it.id !in usedByOthers }
         if (available.isEmpty()) {
-            showToast("没有空闲符灵可供装配")
+            showToast("没有空闲芯片可供装配")
             return
         }
         val preferredSet = when (tower.type.category) {
@@ -491,7 +496,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (picked != null) newSlots[slot] = picked.id
         }
         _equippedMap.update { it + (towerId to newSlots) }
-        showToast("已为 ${tower.type.displayName} 智能装配符灵")
+        showToast("已为 ${tower.type.displayName} 智能装配芯片")
         refreshSnapshot()
     }
 
@@ -559,19 +564,42 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 it.id !in equippedIds
         }
         if (toDelete.isEmpty()) {
-            showToast("没有可分解的未锁定良/优符灵")
+            showToast("没有可分解的未锁定良/优芯片")
             return
         }
         val refund = toDelete.sumOf { it.rarity.salvageValue + it.level * 4 }
         viewModelScope.launch {
             repository.deleteSouls(toDelete.map { it.id })
             repository.updateProfile { it.copy(soulEssence = it.soulEssence + refund) }
-            showToast("分解 ${toDelete.size} 件符灵，获 $refund 星尘")
+            showToast("分解 ${toDelete.size} 件芯片，获 $refund 星尘")
         }
     }
 
     fun dismissToast() {
         _ui.update { it.copy(toastMessage = null) }
+    }
+
+    fun playClick() {
+        audioEngine.play(GameSfx.UI_CLICK)
+    }
+
+    fun toggleBgm() {
+        val next = !_ui.value.bgmEnabled
+        audioEngine.setBgmEnabled(next)
+        _ui.update { it.copy(bgmEnabled = next) }
+        playClick()
+    }
+
+    fun toggleSfx() {
+        val next = !_ui.value.sfxEnabled
+        audioEngine.setSfxEnabled(next)
+        _ui.update { it.copy(sfxEnabled = next) }
+        if (next) audioEngine.play(GameSfx.UI_CLICK)
+    }
+
+    override fun onCleared() {
+        audioEngine.release()
+        super.onCleared()
     }
 
     private fun showToast(msg: String) {

@@ -110,7 +110,7 @@ object BalanceFormulas {
     /**
      * Damage mitigation formula from armor after shred & armor pierce.
      * Effective armor uses hyperbolic curve so damage is never completely 0,
-     * yet high-wave armor strongly rewards 破甲弩 / 裂甲 / 棱镜塔 / 穹顶雷!
+     * yet high-wave armor strongly rewards 鱼刺塔 / 裂甲 / 暴击镜 / 超级炮!
      */
     fun applyArmor(
         rawDamage: Double,

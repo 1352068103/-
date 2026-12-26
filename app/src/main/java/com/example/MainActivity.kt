@@ -1,10 +1,14 @@
 package com.example
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,11 +39,38 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        hideSystemBars()
         setContent {
             MitamaTDTheme {
                 MitamaTDApp(viewModel)
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.audioEngine.onAppResume()
+    }
+
+    override fun onPause() {
+        viewModel.audioEngine.onAppPause()
+        super.onPause()
+    }
+
+    private fun hideSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 
@@ -83,11 +114,16 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     AppScreen.TITLE -> TitleScreen(
                         profile = profile,
                         soulCount = souls.size,
-                        onSelectMap = viewModel::selectMap,
-                        onStartGame = { viewModel.startNewGame(it) },
-                        onOpenShrine = { viewModel.openShrine(null) },
-                        onOpenHub = viewModel::openHub,
-                        onOpenCodex = { viewModel.toggleCodexSheet(true) }
+                        bgmEnabled = ui.bgmEnabled,
+                        sfxEnabled = ui.sfxEnabled,
+                        onToggleBgm = viewModel::toggleBgm,
+                        onToggleSfx = viewModel::toggleSfx,
+                        onPlayClick = viewModel::playClick,
+                        onSelectMap = { viewModel.playClick(); viewModel.selectMap(it) },
+                        onStartGame = { viewModel.playClick(); viewModel.startNewGame(it) },
+                        onOpenShrine = { viewModel.playClick(); viewModel.openShrine(null) },
+                        onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
+                        onOpenCodex = { viewModel.playClick(); viewModel.toggleCodexSheet(true) }
                     )
 
                     AppScreen.BATTLE -> {
@@ -102,25 +138,29 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             ui = ui,
                             equippedMap = equippedMap,
                             equippedSoulsForSelected = selectedTowerSouls,
-                            onTileTap = viewModel::handleTileTap,
-                            onSelectCategory = viewModel::selectCategory,
-                            onSelectBuildType = viewModel::selectBuildType,
-                            onUpgradeTower = viewModel::upgradeSelectedTower,
-                            onSellTower = viewModel::sellSelectedTower,
-                            onCycleTarget = viewModel::cycleSelectedTowerTarget,
+                            onTileTap = { x, y -> viewModel.playClick(); viewModel.handleTileTap(x, y) },
+                            onSelectCategory = { viewModel.playClick(); viewModel.selectCategory(it) },
+                            onSelectBuildType = { viewModel.playClick(); viewModel.selectBuildType(it) },
+                            onUpgradeTower = { viewModel.playClick(); viewModel.upgradeSelectedTower() },
+                            onSellTower = { viewModel.playClick(); viewModel.sellSelectedTower() },
+                            onCycleTarget = { viewModel.playClick(); viewModel.cycleSelectedTowerTarget() },
                             onOpenShrineForTower = { towerId ->
+                                viewModel.playClick()
                                 viewModel.openShrine(towerId.ifEmpty { null })
                             },
-                            onAutoEquipTower = viewModel::autoEquipBestSetForTower,
-                            onStartNextWave = viewModel::startNextWave,
-                            onTogglePause = viewModel::togglePause,
-                            onCycleSpeed = viewModel::cycleSpeed,
-                            onChooseRelic = viewModel::chooseRelic,
-                            onToggleRelicSheet = viewModel::toggleRelicSheet,
-                            onToggleCodexSheet = viewModel::toggleCodexSheet,
-                            onOpenHub = viewModel::openHub,
-                            onRestart = { viewModel.startNewGame(snapshot.map.id) },
-                            onExitToTitle = viewModel::goToTitle
+                            onAutoEquipTower = { viewModel.playClick(); viewModel.autoEquipBestSetForTower(it) },
+                            onStartNextWave = { viewModel.playClick(); viewModel.startNextWave() },
+                            onTogglePause = { viewModel.playClick(); viewModel.togglePause() },
+                            onCycleSpeed = { viewModel.playClick(); viewModel.cycleSpeed() },
+                            onToggleBgm = viewModel::toggleBgm,
+                            onToggleSfx = viewModel::toggleSfx,
+                            onPlayClick = viewModel::playClick,
+                            onChooseRelic = { viewModel.playClick(); viewModel.chooseRelic(it) },
+                            onToggleRelicSheet = { viewModel.playClick(); viewModel.toggleRelicSheet(it) },
+                            onToggleCodexSheet = { viewModel.playClick(); viewModel.toggleCodexSheet(it) },
+                            onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
+                            onRestart = { viewModel.playClick(); viewModel.startNewGame(snapshot.map.id) },
+                            onExitToTitle = { viewModel.playClick(); viewModel.goToTitle() }
                         )
                     }
 

@@ -141,9 +141,9 @@ fun MitamaShrineScreen(
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = Color.White)
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("符灵工坊", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
+                    Text("芯片工坊", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        targetTower?.let { "正在装配：${it.type.displayName} Lv.${it.level}" } ?: "总符灵库 (${souls.size} 件)",
+                        targetTower?.let { "正在装配：${it.type.displayName} Lv.${it.level}" } ?: "总芯片库 (${souls.size} 件)",
                         color = Color(0xFFF3FBF4),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1
@@ -170,7 +170,7 @@ fun MitamaShrineScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.height(48.dp).testTag("forge_soul_button")
                 ) {
-                    Text("锻造符灵 45尘", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("锻造芯片 45尘", style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onSalvageCommon,
@@ -215,7 +215,7 @@ fun MitamaShrineScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("六号位符灵槽", color = Color(0xFFF3FBF4), style = MaterialTheme.typography.labelLarge)
+                            Text("6格芯片槽（2件/4件触发套装）", color = Color(0xFFF3FBF4), style = MaterialTheme.typography.labelLarge)
                             if (targetTower != null) {
                                 Text(
                                     "一键智能装配",
@@ -227,7 +227,7 @@ fun MitamaShrineScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            val romans = listOf("壹", "贰", "叁", "肆", "伍", "陆")
+                            val romans = listOf("1号", "2号", "3号", "4号", "5号", "6号")
                             for (slot in 1..6) {
                                 val eq = targetSlots[slot]?.let { byId[it] }
                                 val filtered = ui.soulFilterSlot == slot
@@ -338,7 +338,7 @@ fun MitamaShrineScreen(
                                 IconButton(onClick = { onToggleLock(selectedSoul.id) }) {
                                     Icon(
                                         if (selectedSoul.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                        contentDescription = "锁定符灵",
+                                        contentDescription = "锁定芯片",
                                         tint = if (selectedSoul.locked) ImperialGoldBright else Color(0xFFA8CEB4)
                                     )
                                 }
@@ -498,7 +498,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                 ) {
                     Text("果园图鉴", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        listOf("20种防御塔", "20种词条", "7大首领").forEachIndexed { i, title ->
+                        listOf("20种炮塔", "芯片套装", "20种词条", "7大首领").forEachIndexed { i, title ->
                             Surface(
                                 onClick = { tab = i },
                                 color = if (tab == i) Vermilion else ShrineNightCard,
@@ -530,9 +530,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                         0 -> items(TowerType.entries, key = { it.id }) { t ->
                             Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(t.accentHex).copy(alpha = 0.5f))) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(Color(t.colorHex)), contentAlignment = Alignment.Center) {
-                                        Text("${t.id}", color = Color(t.accentHex), fontWeight = FontWeight.Bold)
-                                    }
+                                    TowerArtBadge(type = t, size = 36.dp)
                                     Spacer(Modifier.width(10.dp))
                                     Column {
                                         Text("${t.displayName} [${t.category.label}] · ${t.cost}金", color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -541,7 +539,21 @@ fun CodexDialog(onDismiss: () -> Unit) {
                                 }
                             }
                         }
-                        1 -> items(MonsterAffix.entries, key = { it.id }) { af ->
+                        1 -> items(MitamaSet.entries, key = { it.id }) { s ->
+                            Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(s.colorHex).copy(alpha = 0.7f))) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(s.colorHex)), contentAlignment = Alignment.Center) {
+                                        Text(s.displayName.take(2), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text(s.displayName, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                        Text("2件：${s.twoPieceDesc}  ·  4件：${s.fourPieceDesc}", color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                        2 -> items(MonsterAffix.entries, key = { it.id }) { af ->
                             Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(af.colorHex).copy(alpha = 0.6f))) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(af.colorHex)), contentAlignment = Alignment.Center) {
