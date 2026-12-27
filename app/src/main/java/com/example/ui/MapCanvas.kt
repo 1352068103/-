@@ -88,6 +88,7 @@ fun GameMapCanvas(
     pendingBuildTile: Pair<Int, Int>? = null,
     equippedMap: Map<String, Map<Int, String>>,
     activeSkin: TowerSkinId,
+    activeCarrotOutfit: com.example.game.CarrotOutfit = com.example.game.CarrotOutfitCatalog.DEFAULT,
     resetSignal: Int,
     onTileTap: (Int, Int) -> Unit,
     onTileLongPress: (Int, Int) -> Unit = { _, _ -> },
@@ -500,7 +501,8 @@ fun GameMapCanvas(
                 hp = snapshot.coreHp,
                 maxHp = snapshot.maxCoreHp,
                 tick = frameTick,
-                carrotSprite = carrotSprite
+                carrotSprite = carrotSprite,
+                activeOutfit = activeCarrotOutfit
             )
             if (snapshot.lawnmowersLeft > 0) {
                 drawLawnmowerFancy(

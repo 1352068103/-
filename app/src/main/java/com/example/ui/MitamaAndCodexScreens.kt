@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -33,23 +34,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Upgrade
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,8 +61,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.PlayerProfileEntity
@@ -74,14 +78,29 @@ import com.example.game.RoguelikeRelic
 import com.example.game.TowerInstance
 import com.example.game.TowerType
 import com.example.game.UiControlState
+import com.example.ui.theme.ChocoInk
+import com.example.ui.theme.ChocoMuted
+import com.example.ui.theme.ChocoOutline
+import com.example.ui.theme.CreamBorder
+import com.example.ui.theme.CreamCard
+import com.example.ui.theme.CreamPanel
 import com.example.ui.theme.ImperialGold
 import com.example.ui.theme.ImperialGoldBright
-import com.example.ui.theme.InkDark
 import com.example.ui.theme.Jade
-import com.example.ui.theme.ShrineNight
-import com.example.ui.theme.ShrineNightCard
-import com.example.ui.theme.ShrineNightSurface
-import com.example.ui.theme.Vermilion
+import com.example.ui.theme.JellyBlue
+import com.example.ui.theme.JellyBlueDark
+import com.example.ui.theme.JellyGreen
+import com.example.ui.theme.JellyGreenDark
+import com.example.ui.theme.JellyOrange
+import com.example.ui.theme.JellyOrangeDark
+import com.example.ui.theme.JellyPink
+import com.example.ui.theme.JellyPinkDark
+import com.example.ui.theme.JellyPurple
+import com.example.ui.theme.JellyPurpleDark
+import com.example.ui.theme.JellyRed
+import com.example.ui.theme.JellyRedDark
+import com.example.ui.theme.JellyYellow
+import com.example.ui.theme.JellyYellowDark
 
 @Composable
 fun MitamaShrineScreen(
@@ -93,361 +112,942 @@ fun MitamaShrineScreen(
     onBack: () -> Unit,
     onSelectSoul: (String?) -> Unit,
     onFilterChange: (MitamaSet?, Int?) -> Unit,
-    onEquipSoul: (MitamaSoul) -> Unit,
+    onEquipSoul: (MitamaSoul, Int?) -> Unit,
     onUnequipSoul: (String) -> Unit,
     onEnhanceSoul: (String) -> Unit,
     onToggleLock: (String) -> Unit,
     onForgeRandom: (MitamaSet?) -> Unit,
+    onSalvageSingle: (String) -> Unit,
     onSalvageCommon: () -> Unit,
+    onSalvageRare: () -> Unit,
+    onCraftEquipment: (String, String) -> Unit = { _, _ -> },
+    onCraftByRecipe: (MitamaSet) -> Unit = {},
+    onAutoCraftAll: () -> Unit = {},
+    onToggleAutoCraft: () -> Unit = {},
+    onOpenShop: () -> Unit,
     onAutoEquipTarget: (String) -> Unit
 ) {
     BackHandler { onBack() }
 
-    val targetSlots = targetTower?.let { equippedMap[it.id] } ?: emptyMap()
     val byId = remember(souls) { souls.associateBy { it.id } }
-    val targetEquippedSouls = targetSlots.values.mapNotNull { byId[it] }
-    val activeBonus = remember(targetEquippedSouls) { MitamaGenerator.computeBonus(targetEquippedSouls) }
-    val selectedSoul = souls.firstOrNull { it.id == ui.selectedSoulId } ?: souls.firstOrNull()
-
-    val filteredSouls = remember(souls, ui.soulFilterSet, ui.soulFilterSlot) {
-        souls.filter {
-            (ui.soulFilterSet == null || it.set == ui.soulFilterSet) &&
-                (ui.soulFilterSlot == null || it.slot == ui.soulFilterSlot)
-        }.sortedWith(compareByDescending<MitamaSoul> { it.rarity.stars }.thenByDescending { it.level })
+    val equippedIds = remember(equippedMap) {
+        equippedMap.values.flatMap { it.values }.toSet()
+    }
+    val targetSlots = targetTower?.let { equippedMap[it.id] } ?: emptyMap()
+    val targetEquippedSouls = remember(targetSlots, byId) {
+        targetSlots.entries.sortedBy { it.key }.mapNotNull { byId[it.value] }.take(3)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ShrineNight)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-    ) {
-        // Sunny Emerald-Gold Header Bar
-        Box(
+    // Filter mode: 0=全部, 1=散件, 2=成装, 3=光明, 4=配方
+    var filterTab by remember { mutableIntStateOf(0) }
+    var focusedSlot by remember(targetTower?.id) { mutableStateOf<Int?>(null) }
+
+    val freeComponents = remember(souls, equippedIds) {
+        souls.filter { it.set.isComponent && !it.locked && it.id !in equippedIds }
+    }
+    val craftablePairs = freeComponents.size / 2
+
+    val selectedSoul = souls.firstOrNull { it.id == ui.selectedSoulId } ?: souls.firstOrNull()
+
+    val filteredSouls = remember(souls, filterTab, ui.soulFilterSet) {
+        souls.filter { soul ->
+            val setOk = ui.soulFilterSet == null || soul.set == ui.soulFilterSet
+            val tabOk = when (filterTab) {
+                1 -> soul.set.isComponent
+                2 -> !soul.set.isComponent
+                3 -> soul.isRadiant
+                else -> true
+            }
+            setOk && tabOk
+        }.sortedWith(
+            compareByDescending<MitamaSoul> { it.isRadiant }
+                .thenByDescending { !it.set.isComponent }
+                .thenBy { it.set.displayName }
+        )
+    }
+
+    CarrotScreenBackdrop {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF1F6E47), Color(0xFF26A65B), Color(0xFF4CA84E))
-                    )
-                )
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
+            // Bright Storybook Cream Header Bar
+            Surface(
+                color = CreamPanel,
+                border = BorderStroke(2.dp, ChocoOutline),
+                shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
+                shadowElevation = 4.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = onBack,
+                        color = JellyYellow,
+                        shape = CircleShape,
+                        border = BorderStroke(2.dp, ChocoOutline),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("shrine_back_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "返回",
+                                tint = ChocoInk,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "装备工坊",
+                            color = ChocoInk,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                            maxLines = 1
+                        )
+                        Text(
+                            targetTower?.let { "正在装配：${it.type.displayName} Lv.${it.level} (${targetEquippedSouls.size}/3格)" }
+                                ?: "背包 ${souls.size} 件 · 二合一合成成装",
+                            color = ChocoMuted,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    CarrotResourcePill(
+                        icon = Icons.Rounded.AutoAwesome,
+                        value = "${profile.soulEssence}尘",
+                        label = "星尘",
+                        iconTint = JellyPurple,
+                        compact = true
+                    )
+                    CarrotResourcePill(
+                        icon = Icons.Rounded.Star,
+                        value = "${profile.runeDust}金",
+                        label = "金晶",
+                        iconTint = JellyYellowDark,
+                        compact = true
+                    )
+
+                    CarrotJellyButton(
+                        onClick = onOpenShop,
+                        topColor = JellyYellow,
+                        bottomColor = JellyYellowDark,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("open_shop_from_shrine_button")
+                    ) {
+                        Icon(Icons.Rounded.Storefront, contentDescription = null, tint = ChocoInk, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text("换光明装", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                    }
+
+                    CarrotJellyButton(
+                        onClick = { onForgeRandom(null) },
+                        topColor = JellyOrange,
+                        bottomColor = JellyOrangeDark,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("forge_soul_button")
+                    ) {
+                        Text("抽散件 35尘", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                    }
+
+                    CarrotJellyButton(
+                        onClick = onSalvageCommon,
+                        topColor = JellyGreen,
+                        bottomColor = JellyGreenDark,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("salvage_souls_button")
+                    ) {
+                        Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("拆散件", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                    }
+
+                    CarrotJellyButton(
+                        onClick = onSalvageRare,
+                        topColor = JellyPurple,
+                        bottomColor = JellyPurpleDark,
+                        cornerRadius = 14.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("salvage_rare_souls_button")
+                    ) {
+                        Text("拆成装", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                    }
+                }
+            }
+
+            // 2-Column Landscape Body
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .weight(1f)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("shrine_back_button")) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回", tint = Color.White)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("芯片工坊", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        targetTower?.let { "正在装配：${it.type.displayName} Lv.${it.level}" } ?: "总芯片库 (${souls.size} 件)",
-                        color = Color(0xFFF3FBF4),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
-                    )
-                }
-                Surface(
-                    color = Color(0xCC183629),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, Color(0xFFE0B8FF))
+                // LEFT COLUMN: 3-Slot Equipment Rack + 2-into-1 Craft Bench + Selected Item Detail
+                Column(
+                    modifier = Modifier
+                        .weight(0.96f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color(0xFFE0B8FF), modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("${profile.soulEssence} 星尘", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                Button(
-                    onClick = { onForgeRandom(ui.soulFilterSet) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Vermilion),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.height(48.dp).testTag("forge_soul_button")
-                ) {
-                    Text("锻造芯片 45尘", style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
-                OutlinedButton(
-                    onClick = onSalvageCommon,
-                    border = BorderStroke(1.dp, ImperialGoldBright),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0x66183629)),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.height(48.dp).testTag("salvage_souls_button")
-                ) {
-                    Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = ImperialGoldBright, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("分解良/优", color = ImperialGoldBright, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                }
-            }
-        }
-
-        // 2-Column Landscape Body: Left (6-slot ring + Selected Detail) | Right (Filters + Inventory)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Left Column: 6-Slot Ring + Selected Charm Detail Card
-            Column(
-                modifier = Modifier
-                    .weight(0.95f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Surface(
-                    color = ShrineNightSurface,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Color(0x559AC9A6)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("6格芯片槽（2件/4件触发套装）", color = Color(0xFFF3FBF4), style = MaterialTheme.typography.labelLarge)
-                            if (targetTower != null) {
-                                Text(
-                                    "一键智能装配",
-                                    color = Color(0xFF7CF0A8),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.clickable { onAutoEquipTarget(targetTower.id) }.padding(4.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            val romans = listOf("1号", "2号", "3号", "4号", "5号", "6号")
-                            for (slot in 1..6) {
-                                val eq = targetSlots[slot]?.let { byId[it] }
-                                val filtered = ui.soulFilterSlot == slot
-                                Surface(
-                                    onClick = { onFilterChange(ui.soulFilterSet, if (filtered) null else slot) },
-                                    color = if (eq != null) Color(eq.set.colorHex).copy(alpha = 0.28f) else ShrineNightCard,
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(
-                                        if (filtered) 2.dp else 1.dp,
-                                        when {
-                                            filtered -> ImperialGoldBright
-                                            eq != null -> eq.rarity.color
-                                            else -> Color(0x449AC9A6)
-                                        }
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 5.dp, horizontal = 2.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(romans[slot - 1], color = if (eq != null) Color.White else Color(0xFFC2DFCB), style = MaterialTheme.typography.labelMedium)
-                                        Text(
-                                            eq?.let { "${it.set.displayName.take(2)}+${it.level}" } ?: "空",
-                                            color = eq?.rarity?.color ?: Color(0xFF8FB39B),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (activeBonus.activeFourSet != null || activeBonus.activeTwoSets.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                activeBonus.activeFourSet?.let { s ->
-                                    Surface(color = Color(s.colorHex), shape = RoundedCornerShape(6.dp)) {
-                                        Text("4件 ${s.displayName}: ${s.fourPieceDesc}", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
-                                    }
-                                }
-                                activeBonus.activeTwoSets.forEach { s ->
-                                    Surface(color = Color(s.colorHex).copy(alpha = 0.65f), shape = RoundedCornerShape(6.dp)) {
-                                        Text("2件 ${s.displayName}: ${s.twoPieceDesc}", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Selected Soul Detail Card (+15 Enhance / Equip)
-                if (selectedSoul != null) {
-                    val isEquippedOnTarget = targetSlots[selectedSoul.slot] == selectedSoul.id
-                    val equippedElsewhere = equippedMap.entries.firstOrNull { (tid, slots) ->
-                        tid != targetTower?.id && slots.values.contains(selectedSoul.id)
-                    } != null
-
-                    Surface(
-                        color = ShrineNightCard,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.5.dp, selectedSoul.rarity.color),
+                    // 1. 3-Slot Equipment Rack
+                    CarrotCreamCard(
+                        containerColor = CreamPanel,
+                        borderColor = ChocoOutline,
+                        borderWidth = 2.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(color = selectedSoul.rarity.color, shape = RoundedCornerShape(5.dp)) {
-                                            Text(selectedSoul.rarity.label, color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
-                                        }
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            "${selectedSoul.set.displayName} · ${selectedSoul.slotRoman()}号位 +${selectedSoul.level}",
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    Text(
-                                        "主属性：${selectedSoul.formatStat(selectedSoul.mainType, selectedSoul.mainValue)}",
-                                        color = ImperialGoldBright,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(top = 3.dp)
-                                    )
-                                    Text(
-                                        selectedSoul.substats.joinToString("  ·  ") { selectedSoul.formatStat(it.type, it.value) },
-                                        color = Color(0xFFD6EEDD),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                    Text(
-                                        "2件: ${selectedSoul.set.twoPieceDesc} | 4件: ${selectedSoul.set.fourPieceDesc}",
-                                        color = Color(0xFFA8CEB4),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                                IconButton(onClick = { onToggleLock(selectedSoul.id) }) {
-                                    Icon(
-                                        if (selectedSoul.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                        contentDescription = "锁定芯片",
-                                        tint = if (selectedSoul.locked) ImperialGoldBright else Color(0xFFA8CEB4)
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { onEnhanceSoul(selectedSoul.id) },
-                                    enabled = selectedSoul.level < 15,
-                                    colors = ButtonDefaults.buttonColors(containerColor = ImperialGold, contentColor = InkDark),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("enhance_soul_button")
-                                ) {
-                                    Icon(Icons.Rounded.Upgrade, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(if (selectedSoul.level >= 15) "已满级 +15" else "强化 (${selectedSoul.enhanceCost()}尘)", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                }
+                                Text(
+                                    when {
+                                        targetTower == null -> "装备槽位（进入战斗放塔后可穿戴）"
+                                        focusedSlot != null -> "点右侧装备穿到第${focusedSlot}格"
+                                        else -> "点格子可直接穿/换（最多3件）"
+                                    },
+                                    color = if (focusedSlot != null) JellyOrangeDark else ChocoInk,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 if (targetTower != null) {
-                                    Button(
-                                        onClick = { if (isEquippedOnTarget) onUnequipSoul(selectedSoul.id) else onEquipSoul(selectedSoul) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = if (isEquippedOnTarget) Color(0xFF3A5C4B) else Jade),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.weight(1f).height(48.dp).testTag("equip_soul_button")
+                                    Surface(
+                                        onClick = { onAutoEquipTarget(targetTower.id) },
+                                        color = JellyGreen,
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.5.dp, ChocoOutline),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("auto_equip_shrine_button")
                                     ) {
                                         Text(
-                                            when {
-                                                isEquippedOnTarget -> "卸下"
-                                                equippedElsewhere -> "转移装配"
-                                                else -> "装配到塔"
-                                            },
-                                            style = MaterialTheme.typography.labelLarge,
-                                            maxLines = 1
+                                            "一键快装",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            }
 
-            // Right Column: Set Filter Chips + Scrollable Inventory List
-            Column(modifier = Modifier.weight(1.05f).fillMaxHeight()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    FilterChipPill("全部套装", ui.soulFilterSet == null, Color(0xFF6CC05F)) { onFilterChange(null, ui.soulFilterSlot) }
-                    MitamaSet.entries.forEach { set ->
-                        FilterChipPill(set.displayName, ui.soulFilterSet == set, Color(set.colorHex)) {
-                            onFilterChange(if (ui.soulFilterSet == set) null else set, ui.soulFilterSlot)
-                        }
-                    }
-                }
-
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(bottom = 10.dp)
-                ) {
-                    items(filteredSouls, key = { it.id }) { soul ->
-                        val isSelected = selectedSoul?.id == soul.id
-                        val eqTower = equippedMap.entries.firstOrNull { it.value.values.contains(soul.id) } != null
-                        Surface(
-                            onClick = { onSelectSoul(soul.id) },
-                            color = if (isSelected) Color(0xFF346E52) else ShrineNightCard,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(
-                                if (isSelected) 2.dp else 1.dp,
-                                if (isSelected) ImperialGoldBright else soul.rarity.color.copy(alpha = 0.7f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(modifier = Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(soul.set.colorHex))
-                                        .border(2.dp, soul.rarity.color, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(soul.slotRoman(), color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.width(9.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${soul.set.displayName} · ${soul.rarity.label}", color = soul.rarity.color, style = MaterialTheme.typography.titleSmall)
-                                        Spacer(Modifier.width(5.dp))
-                                        Text("+${soul.level}", color = ImperialGoldBright, style = MaterialTheme.typography.labelMedium)
-                                        if (eqTower) {
-                                            Spacer(Modifier.width(5.dp))
-                                            Surface(color = Jade, shape = RoundedCornerShape(4.dp)) {
-                                                Text("已装", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                for (slot in 1..3) {
+                                    val eq = targetSlots[slot]?.let { byId[it] }
+                                    val isFocused = targetTower != null && focusedSlot == slot
+                                    val isSelectedItemEquippedHere = eq != null && selectedSoul?.id == eq.id
+                                    val isSelectedWornOnTarget = selectedSoul != null && targetSlots.values.contains(selectedSoul.id)
+                                    val canTapToEquipSelected = targetTower != null && selectedSoul != null && !isSelectedWornOnTarget
+                                    val borderCol = when {
+                                        isFocused -> JellyOrangeDark
+                                        isSelectedItemEquippedHere -> JellyGreenDark
+                                        eq?.isRadiant == true -> JellyYellowDark
+                                        eq != null -> Color(eq.set.colorHex)
+                                        canTapToEquipSelected -> JellyGreen
+                                        else -> CreamBorder
+                                    }
+                                    val bgCol = when {
+                                        isFocused -> Color(0xFFFFEBD2)
+                                        eq?.isRadiant == true -> Color(0xFFFFF4C2)
+                                        eq != null -> Color(eq.set.colorHex).copy(alpha = 0.14f)
+                                        canTapToEquipSelected -> Color(0xFFE9FBE9)
+                                        else -> Color(0xFFFFFDF7)
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            if (targetTower == null) {
+                                                if (eq != null) onSelectSoul(eq.id)
+                                            } else if (eq == null) {
+                                                if (selectedSoul != null && !targetSlots.values.contains(selectedSoul.id)) {
+                                                    onEquipSoul(selectedSoul, slot)
+                                                    focusedSlot = null
+                                                } else {
+                                                    focusedSlot = slot
+                                                }
+                                            } else {
+                                                if (selectedSoul != null && !targetSlots.values.contains(selectedSoul.id)) {
+                                                    // Swap/equip the selected unequipped/other-tower item directly into this tapped slot
+                                                    onEquipSoul(selectedSoul, slot)
+                                                    focusedSlot = null
+                                                } else if (selectedSoul?.id == eq.id) {
+                                                    // Already selected this equipped item: unequip it cleanly
+                                                    onUnequipSoul(eq.id)
+                                                    focusedSlot = slot
+                                                } else {
+                                                    // Inspect this occupied slot's item
+                                                    onSelectSoul(eq.id)
+                                                    focusedSlot = null
+                                                }
+                                            }
+                                        },
+                                        color = bgCol,
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(
+                                            if (isFocused || isSelectedItemEquippedHere || eq?.isRadiant == true) 2.5.dp else 1.8.dp,
+                                            borderCol
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(66.dp)
+                                            .testTag("equip_slot_$slot")
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize()) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                if (eq != null) {
+                                                    Text(eq.set.emoji, fontSize = 20.sp)
+                                                    Text(
+                                                        eq.set.displayName,
+                                                        color = ChocoInk,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        "${slot}格",
+                                                        color = if (isFocused) JellyOrangeDark else if (canTapToEquipSelected) JellyGreenDark else ChocoMuted,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black)
+                                                    )
+                                                    Text(
+                                                        when {
+                                                            isFocused -> "待穿戴"
+                                                            canTapToEquipSelected -> "点此穿"
+                                                            else -> "空槽位"
+                                                        },
+                                                        color = if (isFocused) JellyOrangeDark else if (canTapToEquipSelected) JellyGreenDark else ChocoMuted.copy(alpha = 0.65f),
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                                    )
+                                                }
+                                            }
+                                            if (eq != null && targetTower != null) {
+                                                Text(
+                                                    if (canTapToEquipSelected) "换" else "×",
+                                                    color = if (canTapToEquipSelected) JellyOrangeDark else ChocoMuted,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(top = 3.dp, end = 5.dp)
+                                                )
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Minimalist Auto-Craft & One-Tap Fuse Bar
+                    CarrotCreamCard(
+                        containerColor = Color(0xFFFFF5DF),
+                        borderColor = if (ui.autoCraftEnabled) JellyGreenDark else CreamBorder,
+                        borderWidth = 2.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = JellyOrangeDark, modifier = Modifier.size(16.dp))
                                     Text(
-                                        soul.formatStat(soul.mainType, soul.mainValue),
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.bodySmall
+                                        "极简合成",
+                                        color = ChocoInk,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
                                     )
                                 }
-                                Row {
-                                    repeat(soul.rarity.stars.coerceAtMost(6)) {
-                                        Icon(Icons.Rounded.Star, contentDescription = null, tint = ImperialGoldBright, modifier = Modifier.size(11.dp))
+                                Text(
+                                    if (craftablePairs > 0) "可立即合成 $craftablePairs 件成装" else "新散件凑满 2 件自动合",
+                                    color = if (craftablePairs > 0) JellyOrangeDark else ChocoMuted,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
+                            }
+
+                            CarrotJellyButton(
+                                onClick = onToggleAutoCraft,
+                                topColor = if (ui.autoCraftEnabled) JellyGreen else Color(0xFFE7DDD0),
+                                bottomColor = if (ui.autoCraftEnabled) JellyGreenDark else Color(0xFFCBBFAF),
+                                cornerRadius = 12.dp,
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("toggle_auto_craft_button")
+                            ) {
+                                Text(
+                                    if (ui.autoCraftEnabled) "自动:开" else "自动:关",
+                                    color = if (ui.autoCraftEnabled) Color.White else ChocoInk,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    maxLines = 1
+                                )
+                            }
+
+                            CarrotJellyButton(
+                                onClick = onAutoCraftAll,
+                                enabled = craftablePairs > 0,
+                                topColor = JellyOrange,
+                                bottomColor = JellyOrangeDark,
+                                cornerRadius = 12.dp,
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("auto_craft_all_button")
+                            ) {
+                                Text(
+                                    if (craftablePairs > 0) "一键合×$craftablePairs" else "一键合成",
+                                    color = if (craftablePairs > 0) Color.White else ChocoMuted,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. Selected Equipment Detail Card
+                    if (selectedSoul != null) {
+                        val isEquippedOnTarget = targetSlots.values.contains(selectedSoul.id)
+                        val equippedElsewhere = equippedMap.entries.any { (tid, slots) ->
+                            tid != targetTower?.id && slots.values.contains(selectedSoul.id)
+                        }
+                        val canSalvage = !selectedSoul.locked && !isEquippedOnTarget && !equippedElsewhere
+                        val canUpgradeRadiant = !selectedSoul.set.isComponent && !selectedSoul.isRadiant
+
+                        val accentColor = when {
+                            selectedSoul.isRadiant -> JellyYellowDark
+                            else -> Color(selectedSoul.set.colorHex)
+                        }
+
+                        CarrotCreamCard(
+                            containerColor = CreamCard,
+                            borderColor = if (selectedSoul.isRadiant) JellyYellowDark else accentColor,
+                            borderWidth = 2.2.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(accentColor.copy(alpha = 0.16f))
+                                            .border(2.dp, accentColor, RoundedCornerShape(14.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(selectedSoul.set.emoji, fontSize = 24.sp)
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Surface(
+                                                color = when {
+                                                    selectedSoul.isRadiant -> JellyYellow
+                                                    selectedSoul.set.isComponent -> JellyGreen
+                                                    else -> JellyBlue
+                                                },
+                                                shape = RoundedCornerShape(50),
+                                                border = BorderStroke(1.dp, ChocoOutline)
+                                            ) {
+                                                Text(
+                                                    selectedSoul.tierLabel,
+                                                    color = if (selectedSoul.isRadiant) ChocoInk else Color.White,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Text(
+                                                selectedSoul.set.displayName,
+                                                color = ChocoInk,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Text(
+                                            selectedSoul.summaryLine(),
+                                            color = JellyOrangeDark,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Black),
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                        Text(
+                                            if (selectedSoul.set.isComponent) {
+                                                selectedSoul.set.fourPieceDesc
+                                            } else {
+                                                "${selectedSoul.set.fourPieceDesc} · 配方：${selectedSoul.set.recipeLabel()}"
+                                            },
+                                            color = ChocoMuted,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = { onToggleLock(selectedSoul.id) },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            if (selectedSoul.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                            contentDescription = "锁定装备",
+                                            tint = if (selectedSoul.locked) JellyOrangeDark else ChocoMuted
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (canUpgradeRadiant) {
+                                        CarrotJellyButton(
+                                            onClick = { onEnhanceSoul(selectedSoul.id) },
+                                            topColor = JellyYellow,
+                                            bottomColor = JellyYellowDark,
+                                            cornerRadius = 12.dp,
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            modifier = Modifier
+                                                .weight(1.1f)
+                                                .height(48.dp)
+                                                .testTag("enhance_soul_button")
+                                        ) {
+                                            Icon(Icons.Rounded.Upgrade, contentDescription = null, tint = ChocoInk, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(2.dp))
+                                            Text(
+                                                "升光明(100尘)",
+                                                color = ChocoInk,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    } else {
+                                        CarrotJellyButton(
+                                            onClick = onAutoCraftAll,
+                                            enabled = selectedSoul.set.isComponent && craftablePairs > 0,
+                                            topColor = JellyOrange,
+                                            bottomColor = JellyOrangeDark,
+                                            cornerRadius = 12.dp,
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            modifier = Modifier
+                                                .weight(1.1f)
+                                                .height(48.dp)
+                                                .testTag("enhance_soul_button")
+                                        ) {
+                                            Text(
+                                                when {
+                                                    selectedSoul.isRadiant -> "已达光明顶阶"
+                                                    craftablePairs > 0 -> "一键合成"
+                                                    else -> "凑2件自动合"
+                                                },
+                                                color = if (selectedSoul.set.isComponent && craftablePairs > 0) Color.White else ChocoMuted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+
+                                    CarrotJellyButton(
+                                        onClick = { onSalvageSingle(selectedSoul.id) },
+                                        enabled = canSalvage,
+                                        topColor = JellyRed,
+                                        bottomColor = JellyRedDark,
+                                        cornerRadius = 12.dp,
+                                        contentPadding = PaddingValues(horizontal = 8.dp),
+                                        modifier = Modifier
+                                            .height(48.dp)
+                                            .testTag("salvage_single_soul_button")
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.DeleteSweep,
+                                            contentDescription = "分解装备",
+                                            tint = if (canSalvage) Color.White else ChocoMuted,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Text(
+                                            "分解",
+                                            color = if (canSalvage) Color.White else ChocoMuted,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    if (targetTower != null) {
+                                        CarrotJellyButton(
+                                            onClick = {
+                                                if (isEquippedOnTarget) {
+                                                    onUnequipSoul(selectedSoul.id)
+                                                } else {
+                                                    onEquipSoul(selectedSoul, focusedSlot)
+                                                    focusedSlot = null
+                                                }
+                                            },
+                                            topColor = if (isEquippedOnTarget) JellyPink else JellyGreen,
+                                            bottomColor = if (isEquippedOnTarget) JellyPinkDark else JellyGreenDark,
+                                            cornerRadius = 12.dp,
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            modifier = Modifier
+                                                .weight(0.95f)
+                                                .height(48.dp)
+                                                .testTag("equip_soul_button")
+                                        ) {
+                                            Text(
+                                                when {
+                                                    isEquippedOnTarget -> "卸下"
+                                                    equippedElsewhere -> "转移"
+                                                    focusedSlot != null -> "穿${focusedSlot}格"
+                                                    else -> "穿戴"
+                                                },
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // RIGHT COLUMN: Category Filter Pills + Inventory OR Recipe Book
+                Column(
+                    modifier = Modifier
+                        .weight(1.04f)
+                        .fillMaxHeight()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val tabs = listOf("全部", "散件", "成装", "光明", "合成表")
+                        tabs.forEachIndexed { idx, label ->
+                            val active = filterTab == idx
+                            val topCol = when (idx) {
+                                1 -> JellyGreen
+                                2 -> JellyBlue
+                                3 -> JellyYellow
+                                4 -> JellyOrange
+                                else -> JellyPink
+                            }
+                            val botCol = when (idx) {
+                                1 -> JellyGreenDark
+                                2 -> JellyBlueDark
+                                3 -> JellyYellowDark
+                                4 -> JellyOrangeDark
+                                else -> JellyPinkDark
+                            }
+                            Surface(
+                                onClick = {
+                                    filterTab = idx
+                                    if (ui.soulFilterSet != null) onFilterChange(null, null)
+                                },
+                                color = if (active) topCol else CreamCard,
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(if (active) 2.dp else 1.5.dp, if (active) ChocoOutline else botCol.copy(alpha = 0.65f)),
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Text(
+                                    label,
+                                    color = when {
+                                        active && idx == 3 -> ChocoInk
+                                        active -> Color.White
+                                        else -> ChocoInk
+                                    },
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    if (filterTab == 4) {
+                        // Recipe Book: All 16 simple Chinese completed items with one-tap crafting
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(bottom = 10.dp)
+                        ) {
+                            items(MitamaSet.COMPLETED, key = { it.id }) { recipe ->
+                                val canCraft = canCraftRecipe(recipe, freeComponents)
+                                val accent = Color(recipe.colorHex)
+                                CarrotCreamCard(
+                                    containerColor = if (canCraft) Color(0xFFFFF8E1) else CreamCard,
+                                    borderColor = if (canCraft) JellyOrangeDark else accent.copy(alpha = 0.5f),
+                                    borderWidth = if (canCraft) 2.dp else 1.5.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(accent.copy(alpha = 0.16f))
+                                                .border(1.8.dp, accent, RoundedCornerShape(12.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(recipe.emoji, fontSize = 21.sp)
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                recipe.displayName,
+                                                color = ChocoInk,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black)
+                                            )
+                                            Text(
+                                                recipe.recipeLabel(),
+                                                color = JellyOrangeDark,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1
+                                            )
+                                            Text(
+                                                recipe.fourPieceDesc,
+                                                color = ChocoMuted,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        CarrotJellyButton(
+                                            onClick = { onCraftByRecipe(recipe) },
+                                            enabled = canCraft,
+                                            topColor = JellyOrange,
+                                            bottomColor = JellyOrangeDark,
+                                            cornerRadius = 12.dp,
+                                            contentPadding = PaddingValues(horizontal = 10.dp),
+                                            modifier = Modifier.height(48.dp)
+                                        ) {
+                                            Text(
+                                                if (canCraft) "一键合成" else "缺散件",
+                                                color = if (canCraft) Color.White else ChocoMuted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Inventory List
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(bottom = 10.dp)
+                        ) {
+                            if (filteredSouls.isEmpty()) {
+                                item {
+                                    CarrotCreamCard(
+                                        containerColor = CreamPanel,
+                                        borderColor = CreamBorder,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            "当前分类暂无装备，快去「抽散件」或「合成表」打造吧！",
+                                            color = ChocoMuted,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(24.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            items(filteredSouls, key = { it.id }) { soul ->
+                                val isSelected = selectedSoul?.id == soul.id
+                                val isEquipped = soul.id in equippedIds
+                                val accent = if (soul.isRadiant) JellyYellowDark else Color(soul.set.colorHex)
+
+                                CarrotCreamCard(
+                                    onClick = { onSelectSoul(soul.id) },
+                                    containerColor = when {
+                                        isSelected -> Color(0xFFFFF3C7)
+                                        soul.isRadiant -> Color(0xFFFFFAE5)
+                                        else -> CreamCard
+                                    },
+                                    borderColor = when {
+                                        isSelected -> ChocoOutline
+                                        soul.isRadiant -> JellyYellowDark
+                                        else -> accent.copy(alpha = 0.65f)
+                                    },
+                                    borderWidth = if (isSelected) 2.2.dp else 1.5.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(accent.copy(alpha = 0.16f))
+                                                .border(2.dp, accent, RoundedCornerShape(12.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(soul.set.emoji, fontSize = 21.sp)
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    soul.set.displayName,
+                                                    color = ChocoInk,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                                                    maxLines = 1
+                                                )
+                                                Surface(
+                                                    color = when {
+                                                        soul.isRadiant -> JellyYellow
+                                                        soul.set.isComponent -> JellyGreen
+                                                        else -> JellyBlue
+                                                    },
+                                                    shape = RoundedCornerShape(50)
+                                                ) {
+                                                    Text(
+                                                        soul.tierLabel,
+                                                        color = if (soul.isRadiant) ChocoInk else Color.White,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                                if (isEquipped) {
+                                                    Surface(color = Jade, shape = RoundedCornerShape(50)) {
+                                                        Text(
+                                                            "已装",
+                                                            color = Color.White,
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                soul.summaryLine(),
+                                                color = ChocoMuted,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        val isEquippedOnTargetRow = targetSlots.values.contains(soul.id)
+                                        val isEquippedElsewhereRow = isEquipped && !isEquippedOnTargetRow
+                                        if (soul.isRadiant && targetTower == null) {
+                                            Icon(
+                                                Icons.Rounded.AutoAwesome,
+                                                contentDescription = "光明",
+                                                tint = JellyYellowDark,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        if (targetTower != null) {
+                                            Surface(
+                                                onClick = {
+                                                    onSelectSoul(soul.id)
+                                                    if (isEquippedOnTargetRow) {
+                                                        onUnequipSoul(soul.id)
+                                                    } else {
+                                                        onEquipSoul(soul, focusedSlot)
+                                                        focusedSlot = null
+                                                    }
+                                                },
+                                                color = when {
+                                                    isEquippedOnTargetRow -> JellyPink
+                                                    isEquippedElsewhereRow -> JellyBlue
+                                                    else -> JellyGreen
+                                                },
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = BorderStroke(1.6.dp, ChocoOutline),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .height(48.dp)
+                                                    .testTag("quick_equip_${soul.id}")
+                                            ) {
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier.padding(horizontal = 11.dp)
+                                                ) {
+                                                    Text(
+                                                        when {
+                                                            isEquippedOnTargetRow -> "卸下"
+                                                            isEquippedElsewhereRow -> "转移"
+                                                            focusedSlot != null -> "穿${focusedSlot}格"
+                                                            else -> "穿戴"
+                                                        },
+                                                        color = Color.White,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -459,20 +1059,17 @@ fun MitamaShrineScreen(
     }
 }
 
-@Composable
-private fun FilterChipPill(label: String, active: Boolean, color: Color, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        color = if (active) color else ShrineNightCard,
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, color.copy(alpha = if (active) 1f else 0.5f))
-    ) {
-        Text(
-            label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-        )
+private fun canCraftRecipe(recipe: MitamaSet, freeComponents: List<MitamaSoul>): Boolean {
+    if (recipe == MitamaSet.SPATULA_CROWN) {
+        val hasSpatula = freeComponents.any { it.set == MitamaSet.COMP_SPATULA }
+        return hasSpatula && freeComponents.size >= 2
+    }
+    val ra = recipe.recipeA ?: return false
+    val rb = recipe.recipeB ?: return false
+    return if (ra == rb) {
+        freeComponents.count { it.set.id == ra } >= 2
+    } else {
+        freeComponents.any { it.set.id == ra } && freeComponents.any { it.set.id == rb }
     }
 }
 
@@ -484,13 +1081,14 @@ fun CodexDialog(onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            color = ShrineNightSurface,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.5.dp, ImperialGoldBright),
+            color = CreamPanel,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(2.5.dp, ChocoOutline),
+            shadowElevation = 8.dp,
             modifier = Modifier
-                .fillMaxWidth(0.84f)
-                .fillMaxHeight(0.86f)
-                .widthIn(max = 720.dp)
+                .fillMaxWidth(0.86f)
+                .fillMaxHeight(0.88f)
+                .widthIn(max = 740.dp)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(
@@ -498,88 +1096,180 @@ fun CodexDialog(onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("果园图鉴", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        listOf("${TowerType.entries.size}种炮塔", "芯片套装", "${MonsterAffix.entries.size}种词条", "怪兽与首领").forEachIndexed { i, title ->
+                    Text(
+                        "果园图鉴",
+                        color = ChocoInk,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        listOf("${TowerType.entries.size}种炮塔", "装备合成", "${MonsterAffix.entries.size}种词条", "怪兽首领").forEachIndexed { i, title ->
+                            val active = tab == i
                             Surface(
                                 onClick = { tab = i },
-                                color = if (tab == i) Vermilion else ShrineNightCard,
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, if (tab == i) ImperialGoldBright else Color(0x449AC9A6)),
-                                modifier = Modifier.weight(1f).height(40.dp)
+                                color = if (active) JellyOrange else CreamCard,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(if (active) 2.dp else 1.4.dp, if (active) ChocoOutline else CreamBorder),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         title,
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (active) Color.White else ChocoInk,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                         maxLines = 1
                                     )
                                 }
                             }
                         }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = Color.White)
+                    Surface(
+                        onClick = onDismiss,
+                        color = JellyRed,
+                        shape = CircleShape,
+                        border = BorderStroke(2.dp, ChocoOutline),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
+                Spacer(Modifier.height(6.dp))
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(vertical = 4.dp)
                 ) {
                     when (tab) {
                         0 -> items(TowerType.entries, key = { it.id }) { t ->
-                            Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(t.accentHex).copy(alpha = 0.5f))) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TowerArtBadge(type = t, size = 38.dp)
+                            CarrotCreamCard(
+                                containerColor = CreamCard,
+                                borderColor = Color(t.accentHex).copy(alpha = 0.7f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TowerArtBadge(type = t, size = 40.dp)
                                     Spacer(Modifier.width(10.dp))
                                     Column {
-                                        Text("${t.displayName} [${t.category.label}] · ${t.cost}金", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                        Text(t.desc, color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "${t.displayName} [${t.category.label}] · ${t.cost}金",
+                                            color = ChocoInk,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                                        )
+                                        Text(t.desc, color = ChocoMuted, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
                         }
-                        1 -> items(MitamaSet.entries, key = { it.id }) { s ->
-                            Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(s.colorHex).copy(alpha = 0.7f))) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(s.colorHex)), contentAlignment = Alignment.Center) {
-                                        Text(s.displayName.take(2), color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        1 -> items(MitamaSet.COMPLETED, key = { it.id }) { s ->
+                            CarrotCreamCard(
+                                containerColor = CreamCard,
+                                borderColor = Color(s.colorHex).copy(alpha = 0.8f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color(s.colorHex).copy(alpha = 0.16f))
+                                            .border(1.8.dp, Color(s.colorHex), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(s.emoji, fontSize = 20.sp)
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Column {
-                                        Text(s.displayName, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                        Text("2件：${s.twoPieceDesc}  ·  4件：${s.fourPieceDesc}", color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "${s.displayName}  (${s.recipeLabel()})",
+                                            color = ChocoInk,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black)
+                                        )
+                                        Text(
+                                            "${s.twoPieceDesc} · ${s.fourPieceDesc}",
+                                            color = ChocoMuted,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
                                     }
                                 }
                             }
                         }
                         2 -> items(MonsterAffix.entries, key = { it.id }) { af ->
-                            Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(af.colorHex).copy(alpha = 0.6f))) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(af.colorHex)), contentAlignment = Alignment.Center) {
-                                        Text(af.shortTag, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            CarrotCreamCard(
+                                containerColor = CreamCard,
+                                borderColor = Color(af.colorHex).copy(alpha = 0.7f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(af.colorHex)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(af.shortTag, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black)
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Column {
-                                        Text("${af.label} · 第${af.minWave}波起解锁", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                        Text(af.desc, color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "${af.label} · 第${af.minWave}波起解锁",
+                                            color = ChocoInk,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                                        )
+                                        Text(af.desc, color = ChocoMuted, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
                         }
                         else -> {
                             items(MonsterKind.entries.filter { it != MonsterKind.BOSS }, key = { it.name }) { k ->
-                                Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(k.accentHex).copy(alpha = 0.6f))) {
-                                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CarrotCreamCard(
+                                    containerColor = CreamCard,
+                                    borderColor = Color(k.accentHex).copy(alpha = 0.7f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         CodexMonsterArtBadge(kind = k, boss = null, accentHex = k.accentHex)
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("${k.label} · 掉金×${k.goldMult}", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                "${k.label} · 掉金×${k.goldMult}",
+                                                color = ChocoInk,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                                            )
                                             Text(
                                                 "血量×${k.hpMult} · 护甲×${k.armorMult} · 移速×${k.speedMult}",
-                                                color = Color(0xFFE5D4B8),
+                                                color = ChocoMuted,
                                                 style = MaterialTheme.typography.bodySmall
                                             )
                                         }
@@ -587,14 +1277,38 @@ fun CodexDialog(onDismiss: () -> Unit) {
                                 }
                             }
                             items(BossType.entries, key = { it.order }) { b ->
-                                Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.5.dp, Color(b.accentHex))) {
-                                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CarrotCreamCard(
+                                    containerColor = Color(0xFFFFF8E8),
+                                    borderColor = Color(b.accentHex),
+                                    borderWidth = 2.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         CodexMonsterArtBadge(kind = MonsterKind.BOSS, boss = b, accentHex = b.accentHex)
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text("第${b.order * 10}波轮换 · ${b.displayName} (${b.title})", color = Color(b.accentHex), style = MaterialTheme.typography.titleMedium)
-                                            Text("专属技能【${b.skillName}】CD ${b.skillCooldown}s", color = ImperialGoldBright, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp))
-                                            Text(b.skillDesc, color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                                            Text(
+                                                "第${b.order * 10}波轮换 · ${b.displayName} (${b.title})",
+                                                color = ChocoInk,
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                                            )
+                                            Text(
+                                                "专属技能【${b.skillName}】CD ${b.skillCooldown}s · 绕场3圈",
+                                                color = JellyOrangeDark,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
+                                            Text(
+                                                b.skillDesc,
+                                                color = ChocoMuted,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -617,10 +1331,14 @@ private fun CodexMonsterArtBadge(kind: MonsterKind, boss: BossType?, accentHex: 
             .background(
                 Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF5DE), accent.copy(alpha = 0.25f)))
             )
-            .border(1.2.dp, accent.copy(alpha = 0.72f), RoundedCornerShape(12.dp)),
+            .border(1.4.dp, accent.copy(alpha = 0.78f), RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(3.dp)
+        ) {
             drawCodexMonsterBadgeArt(size.width * 0.5f, size.height * 0.5f, size.minDimension, kind, boss)
         }
     }
@@ -630,24 +1348,69 @@ private fun CodexMonsterArtBadge(kind: MonsterKind, boss: BossType?, accentHex: 
 fun RelicsListDialog(relics: List<RoguelikeRelic>, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            color = ShrineNightSurface,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.5.dp, Color(0xFFD5A6FF)),
+            color = CreamPanel,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(2.5.dp, ChocoOutline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("已获肉鸽祝福", color = Color(0xFFD5A6FF), style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = Color.White) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "已获肉鸽祝福",
+                        color = ChocoInk,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
+                    )
+                    Surface(
+                        onClick = onDismiss,
+                        color = JellyRed,
+                        shape = CircleShape,
+                        border = BorderStroke(2.dp, ChocoOutline),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                    }
                 }
-                LazyColumn(modifier = Modifier.fillMaxWidth().height(320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Spacer(Modifier.height(6.dp))
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     items(relics, key = { it.id.name }) { r ->
-                        Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(r.accentHex))) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("×${r.stacks}", color = ImperialGoldBright, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(34.dp))
+                        CarrotCreamCard(
+                            containerColor = CreamCard,
+                            borderColor = Color(r.accentHex),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    color = ImperialGoldBright,
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.5.dp, ChocoOutline)
+                                ) {
+                                    Text(
+                                        "×${r.stacks}",
+                                        color = ChocoInk,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
                                 Column {
-                                    Text(r.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                    Text(r.desc, color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall)
+                                    Text(r.name, color = ChocoInk, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black))
+                                    Text(r.desc, color = ChocoMuted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }

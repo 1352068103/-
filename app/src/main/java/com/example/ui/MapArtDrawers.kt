@@ -42,7 +42,7 @@ private val towerBadgePaint = android.graphics.Paint().apply {
     isFakeBoldText = true
 }
 
-private enum class EmojiMood {
+internal enum class EmojiMood {
     SPARKLE_HAPPY, // 🥺✨ Big sparkling eyes & sweet smile
     BEAMING_SUN,   // 😄 Happy arched eyes & wide cheerful grin
     COOL_SHADES,   // 😎 Glossy sunglasses & confident smirk
@@ -263,62 +263,65 @@ internal fun DrawScope.drawCuteCarrotCore(
     hp: Int,
     maxHp: Int,
     tick: Long,
-    carrotSprite: ImageBitmap? = null
+    carrotSprite: ImageBitmap? = null,
+    activeOutfit: com.example.game.CarrotOutfit = com.example.game.CarrotOutfitCatalog.DEFAULT
 ) {
-    val bob = sin(tick * 0.09).toFloat() * tilePx * 0.045f
+    val bob = sin(tick * 0.09).toFloat() * tilePx * 0.048f
+    // Larger radiant sunny pedestal halo so the big Carrot Hero truly pops!
     drawCircle(
-        color = Color(0x66FFE670),
-        radius = tilePx * 0.70f,
-        center = Offset(cx, cy - tilePx * 0.02f)
-    )
-    drawOval(
-        color = SoftShadow,
-        topLeft = Offset(cx - tilePx * 0.34f, cy + tilePx * 0.24f),
-        size = Size(tilePx * 0.68f, tilePx * 0.22f)
+        brush = Brush.radialGradient(
+            listOf(Color(0x88FFE97D), Color(0x33FFD166), Color.Transparent),
+            center = Offset(cx, cy - tilePx * 0.12f),
+            radius = tilePx * 1.12f
+        ),
+        radius = tilePx * 1.12f,
+        center = Offset(cx, cy - tilePx * 0.12f)
     )
 
-    if (carrotSprite != null) {
-        val breathe = 1f + sin(tick * 0.09).toFloat() * 0.05f
-        val drawW = (tilePx * 1.18f * breathe).toInt().coerceAtLeast(16)
-        val drawH = (tilePx * 1.18f / breathe).toInt().coerceAtLeast(16)
+    if (activeOutfit.id != com.example.game.CarrotOutfitCatalog.DEFAULT_ID) {
+        drawDressedCarrot(
+            cx = cx,
+            cy = cy - tilePx * 0.22f,
+            scalePx = tilePx * 1.82f,
+            outfit = activeOutfit,
+            tick = tick,
+            showShadow = true,
+            showPropBadge = true
+        )
+    } else if (carrotSprite != null) {
+        drawOval(
+            color = SoftShadow,
+            topLeft = Offset(cx - tilePx * 0.50f, cy + tilePx * 0.28f),
+            size = Size(tilePx * 1.00f, tilePx * 0.30f)
+        )
+        val breathe = 1f + sin(tick * 0.09).toFloat() * 0.045f
+        val drawW = (tilePx * 1.86f * breathe).toInt().coerceAtLeast(24)
+        val drawH = (tilePx * 1.86f / breathe).toInt().coerceAtLeast(24)
         drawImage(
             image = carrotSprite,
-            dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cy - drawH * 0.56f + bob).toInt()),
+            dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cy - drawH * 0.62f + bob).toInt()),
             dstSize = IntSize(drawW, drawH)
         )
-        drawCandyGloss(cx - tilePx * 0.06f, cy - tilePx * 0.04f + bob, tilePx * 0.36f, alpha = 0.55f)
+        drawCandyGloss(cx - tilePx * 0.10f, cy - tilePx * 0.18f + bob, tilePx * 0.50f, alpha = 0.50f)
     } else {
-        val leafBase = Offset(cx, cy - tilePx * 0.26f + bob)
-        listOf(-28f to 0.16f, 0f to 0.21f, 28f to 0.16f).forEach { (deg, len) ->
-            rotate(deg, leafBase) {
-                drawEmojiOval(
-                    cx = leafBase.x,
-                    cy = leafBase.y - tilePx * len * 0.75f,
-                    rx = tilePx * 0.10f,
-                    ry = tilePx * len * 0.88f,
-                    baseColor = Color(0xFF33B85D),
-                    lightColor = Color(0xFFA7F386)
-                )
-            }
-        }
-        drawEmojiOval(
+        drawDressedCarrot(
             cx = cx,
-            cy = cy + tilePx * 0.04f + bob,
-            rx = tilePx * 0.33f,
-            ry = tilePx * 0.34f,
-            baseColor = Color(0xFFFF881C),
-            lightColor = Color(0xFFFFD670),
-            rimTint = Color(0xFFC94A00)
+            cy = cy - tilePx * 0.22f,
+            scalePx = tilePx * 1.82f,
+            outfit = activeOutfit,
+            tick = tick,
+            showShadow = true,
+            showPropBadge = false
         )
-        drawEmojiFace(cx, cy + tilePx * 0.02f + bob, tilePx * 0.92f, EmojiMood.SPARKLE_HAPPY, tick)
     }
 
-    val barW = tilePx * 1.00f
-    val barH = (tilePx * 0.21f).coerceAtLeast(9f)
+    val barW = tilePx * 1.24f
+    val barH = (tilePx * 0.24f).coerceAtLeast(10f)
     val ratio = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val barTop = cy + tilePx * 0.52f
     drawGlossyHpBar(
         cx = cx,
-        topY = cy + tilePx * 0.42f,
+        topY = barTop,
         width = barW,
         height = barH,
         ratio = ratio,
@@ -326,8 +329,8 @@ internal fun DrawScope.drawCuteCarrotCore(
         forceAmber = false
     )
     val hx = cx - barW / 2f - 1f
-    val hy = cy + tilePx * 0.42f + barH * 0.5f
-    val hr = barH * 0.45f
+    val hy = barTop + barH * 0.5f
+    val hr = barH * 0.48f
     drawEmojiSphere(hx, hy, hr, Color(0xFFFF4D5E), Color(0xFFFFB5B8))
 }
 
@@ -569,6 +572,22 @@ internal fun DrawScope.drawTowerFancy(
         towerBadgePaint.textSize = (tilePx * 0.22f).coerceIn(13f, 30f)
         drawContext.canvas.nativeCanvas.drawText("$soulCount", badgeCx, badgeCy + tilePx * 0.07f, towerBadgePaint)
     }
+    // Evolution star badge & pulsing "进化!" ring at Lv.5 / Lv.10
+    if (tower.evolutions.isNotEmpty()) {
+        val starStr = "★".repeat(tower.evolutions.size.coerceAtMost(2))
+        towerBadgePaint.color = android.graphics.Color.rgb(255, 214, 51)
+        towerBadgePaint.textSize = (tilePx * 0.25f).coerceIn(13f, 30f)
+        drawContext.canvas.nativeCanvas.drawText(starStr, cx, cy - tilePx * 0.42f, towerBadgePaint)
+    }
+    if (tower.canEvolveNow()) {
+        val evoPulse = (sin(tick * 0.22) * 0.5 + 0.5).toFloat()
+        drawCircle(
+            color = Color(0xFFFF7A00).copy(alpha = 0.45f + evoPulse * 0.45f),
+            radius = tilePx * (0.48f + evoPulse * 0.08f),
+            center = Offset(cx, cy),
+            style = Stroke(width = 3.2f)
+        )
+    }
 }
 
 /** Shared by both the live Game Map AND HUD/Codex badges — Fluent/Apple 3D Glossy Emoji style! */
@@ -784,10 +803,14 @@ internal fun DrawScope.drawMonsterFancy(
         size = Size(r * 1.76f * shadowScale, r * 0.42f * shadowScale)
     )
 
-    // Boss menacing aura ring
+    // Boss menacing aura ring OR Golden Treasure Bunny aura!
     if (boss != null) {
         val pulse = (sin(tick * 0.14) * 0.5 + 0.5).toFloat()
         drawCircle(color = Color(boss.ringHex).copy(alpha = 0.68f), radius = r * (1.28f + 0.14f * pulse), center = Offset(cx, cyHop), style = Stroke(width = 3.2f))
+    } else if (m.isTreasure) {
+        val pulse = (sin(tick * 0.26) * 0.5 + 0.5).toFloat()
+        drawCircle(color = Color(0xFFFFD84D).copy(alpha = 0.40f + 0.35f * pulse), radius = r * (1.36f + 0.20f * pulse), center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFEC4899).copy(alpha = 0.85f), radius = r * (1.22f + 0.12f * pulse), center = Offset(cx, cyHop), style = Stroke(width = 3.0f))
     }
 
     val isHit = m.hitFlash > 0.22f
@@ -799,6 +822,10 @@ internal fun DrawScope.drawMonsterFancy(
             drawBoss3dEmoji(cx, cyHop, r, boss, tick, isHit, isFrozen)
         } else {
             drawMonsterKind3dEmoji(cx, cyHop, r, m.kind, tick, isHit, isFrozen)
+        }
+        if (m.isTreasure) {
+            towerBadgePaint.textSize = (tilePx * 0.42f).coerceIn(18f, 38f)
+            drawContext.canvas.nativeCanvas.drawText("🎁", cx, cyHop - r * 0.88f, towerBadgePaint)
         }
 
         val mood = when {
@@ -829,36 +856,85 @@ internal fun DrawScope.drawMonsterFancy(
         }
     }
 
-    // Shield bubble
+    // Typed Shield Bubbles (Physical=Silver, Magic=Cyan, True=AmberGold)
+    if (m.physShield > 0.0) {
+        drawCircle(color = Color(0xFF94A3B8).copy(alpha = 0.14f), radius = r * 1.13f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFE2E8F0), radius = r * 1.13f, center = Offset(cx, cyHop), style = Stroke(width = 2.2f))
+    }
+    if (m.magicShield > 0.0) {
+        drawCircle(color = Color(0xFF38BDF8).copy(alpha = 0.16f), radius = r * 1.21f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFF7DD3FC), radius = r * 1.21f, center = Offset(cx, cyHop), style = Stroke(width = 2.2f))
+    }
+    if (m.trueShield > 0.0) {
+        drawCircle(color = Color(0xFFF59E0B).copy(alpha = 0.16f), radius = r * 1.29f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFFDE68A), radius = r * 1.29f, center = Offset(cx, cyHop), style = Stroke(width = 2.4f))
+    }
+    if (m.hitShield > 0) {
+        drawCircle(color = Color(0xFF9333EA).copy(alpha = 0.20f), radius = r * 1.34f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFE9D5FF), radius = r * 1.34f, center = Offset(cx, cyHop), style = Stroke(width = 3.0f))
+        val hx = cx
+        val hy = cyHop + r * 0.96f
+        val hr = (r * 0.34f).coerceAtLeast(10f)
+        drawCircle(color = Color(0xFF581C87), radius = hr, center = Offset(hx, hy))
+        drawCircle(color = Color(0xFFE9D5FF), radius = hr, center = Offset(hx, hy), style = Stroke(width = 1.6f))
+        towerBadgePaint.color = android.graphics.Color.WHITE
+        towerBadgePaint.textSize = (hr * 1.15f).coerceIn(11f, 20f)
+        drawContext.canvas.nativeCanvas.drawText("${m.hitShield}", hx, hy + hr * 0.40f, towerBadgePaint)
+    }
     if (m.shield > 0.0) {
-        drawCircle(color = Color(0xFF38BDF8).copy(alpha = 0.20f), radius = r * 1.18f, center = Offset(cx, cyHop))
-        drawCircle(color = Color(0xFFA5F3FC), radius = r * 1.18f, center = Offset(cx, cyHop), style = Stroke(width = 2.6f))
-        drawCandyGloss(cx, cyHop, r * 1.14f, alpha = 0.55f)
+        drawCandyGloss(cx, cyHop, r * 1.14f, alpha = 0.45f)
     }
 
-    // Status indicators (3D emoji-sized droplets)
-    if (m.burnTimer > 0f) drawEmojiSphere(cx - r * 0.56f, cyHop - r * 0.58f, r * 0.17f, Color(0xFFFF6B35), Color(0xFFFFE066))
-    if (m.poisonTimer > 0f) drawEmojiSphere(cx + r * 0.56f, cyHop - r * 0.58f, r * 0.17f, Color(0xFF84CC16), Color(0xFFECFCCB))
+    // Status indicators (3D emoji-sized droplets with stack counts)
+    if (m.burnTimer > 0f && m.burnStacks > 0) {
+        val bx = cx - r * 0.58f
+        val by = cyHop - r * 0.58f
+        val sr = r * 0.22f
+        drawEmojiSphere(bx, by, sr, Color(0xFFFF6B35), Color(0xFFFFE066))
+        if (m.burnStacks > 1) {
+            towerBadgePaint.color = android.graphics.Color.WHITE
+            towerBadgePaint.textSize = (sr * 1.5f).coerceIn(11f, 22f)
+            drawContext.canvas.nativeCanvas.drawText("${m.burnStacks}", bx, by + sr * 0.52f, towerBadgePaint)
+        }
+    }
+    if (m.poisonTimer > 0f && m.poisonStacks > 0) {
+        val px = cx + r * 0.58f
+        val py = cyHop - r * 0.58f
+        val sr = r * 0.22f
+        drawEmojiSphere(px, py, sr, Color(0xFF65A30D), Color(0xFFD9F99D))
+        if (m.poisonStacks > 1) {
+            towerBadgePaint.color = android.graphics.Color.WHITE
+            towerBadgePaint.textSize = (sr * 1.5f).coerceIn(11f, 22f)
+            drawContext.canvas.nativeCanvas.drawText("${m.poisonStacks}", px, py + sr * 0.52f, towerBadgePaint)
+        }
+    }
     if (m.armorShred > 0.05f) drawEmojiSphere(cx, cyHop + r * 0.72f, r * 0.14f, Color(0xFFFFB703), Color.White)
 
-    // Glossy cartoon HP & Shield bar pill
+    // Glossy cartoon HP & stacked typed Shield bars (Physical / Magic / True)
     val bw = r * (if (boss != null) 2.50f else 2.25f)
     val bh = if (boss != null) 10.5f else 7.5f
     val hpRatio = (m.hp / m.maxHp).toFloat().coerceIn(0f, 1f)
     val barTop = cyHop - r - bh - 6f
     drawGlossyHpBar(cx = cx, topY = barTop, width = bw, height = bh, ratio = hpRatio, isBoss = boss != null, forceAmber = false)
-    if (m.shield > 0.0 && m.maxShield > 0.0) {
-        val sr = (m.shield / m.maxShield).toFloat().coerceIn(0f, 1f)
-        val sbH = 4.6f
-        val sbTop = barTop - sbH - 1.5f
-        drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - bw / 2f, sbTop), size = Size(bw, sbH), cornerRadius = CornerRadius(sbH / 2f, sbH / 2f))
-        drawRoundRect(
-            brush = Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFFA5F3FC))),
-            topLeft = Offset(cx - bw / 2f + 1f, sbTop + 1f),
-            size = Size(((bw - 2f) * sr).coerceAtLeast(0f), (sbH - 2f).coerceAtLeast(1.5f)),
-            cornerRadius = CornerRadius(sbH / 2f, sbH / 2f)
-        )
+
+    var nextShieldTop = barTop
+    val sbH = if (boss != null) 4.4f else 3.8f
+    fun drawTypedShieldBar(cur: Double, maxVal: Double, c1: Color, c2: Color) {
+        if (cur > 0.0 && maxVal > 0.0) {
+            val sr = (cur / maxVal).toFloat().coerceIn(0f, 1f)
+            nextShieldTop -= (sbH + 1.2f)
+            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - bw / 2f, nextShieldTop), size = Size(bw, sbH), cornerRadius = CornerRadius(sbH / 2f, sbH / 2f))
+            drawRoundRect(
+                brush = Brush.horizontalGradient(listOf(c1, c2)),
+                topLeft = Offset(cx - bw / 2f + 1f, nextShieldTop + 1f),
+                size = Size(((bw - 2f) * sr).coerceAtLeast(0f), (sbH - 2f).coerceAtLeast(1.2f)),
+                cornerRadius = CornerRadius(sbH / 2f, sbH / 2f)
+            )
+        }
     }
+    drawTypedShieldBar(m.physShield, m.maxPhysShield, Color(0xFF94A3B8), Color(0xFFF1F5F9))
+    drawTypedShieldBar(m.magicShield, m.maxMagicShield, Color(0xFF0EA5E9), Color(0xFFBAE6FD))
+    drawTypedShieldBar(m.trueShield, m.maxTrueShield, Color(0xFFF59E0B), Color(0xFFFEF08A))
 
     if (m.affixes.isNotEmpty() && boss == null) {
         val startX = cx - (m.affixes.size - 1) * 4.5f
@@ -1038,7 +1114,7 @@ private fun DrawScope.drawEmojiSphere(
     }
 }
 
-private fun DrawScope.drawEmojiOval(
+internal fun DrawScope.drawEmojiOval(
     cx: Float,
     cy: Float,
     rx: Float,
@@ -1124,7 +1200,7 @@ private fun DrawScope.drawCandyGloss(
 }
 
 /** Expressive Apple/Fluent-Emoji-style face renderer used by both Towers and Monsters! */
-private fun DrawScope.drawEmojiFace(
+internal fun DrawScope.drawEmojiFace(
     cx: Float,
     eyeY: Float,
     s: Float,

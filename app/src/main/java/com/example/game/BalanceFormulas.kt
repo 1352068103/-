@@ -40,6 +40,13 @@ object BalanceFormulas {
         return earlyBase * tierDouble
     }
 
+    fun monsterBaseMagicResist(wave: Int): Double {
+        val w = (wave - 1).coerceAtLeast(0)
+        val tierDouble = twentyWaveDoubleMultiplier(wave)
+        val earlyBase = 14.0 + w * 2.4
+        return earlyBase * tierDouble
+    }
+
     fun monsterCountForWave(wave: Int): Int {
         val isBoss = wave % 10 == 0
         if (isBoss) return 16 + (wave / 5).coerceAtMost(28)
@@ -122,6 +129,19 @@ object BalanceFormulas {
         val effArmor = (armor * (1.0 - armorShred.coerceIn(0f, 0.75f)) * (1.0 - pierce.coerceIn(0f, 0.9f)))
             .coerceAtLeast(0.0)
         val mitigation = 100.0 / (100.0 + effArmor)
+        return (rawDamage * mitigation).coerceAtLeast(1.0)
+    }
+
+    /**
+     * Magic damage mitigation from monster magic resist after magic/armor pierce.
+     */
+    fun applyMagicResist(
+        rawDamage: Double,
+        magicResist: Double,
+        pierce: Float = 0f
+    ): Double {
+        val effMr = (magicResist * (1.0 - pierce.coerceIn(0f, 0.85f))).coerceAtLeast(0.0)
+        val mitigation = 100.0 / (100.0 + effMr)
         return (rawDamage * mitigation).coerceAtLeast(1.0)
     }
 

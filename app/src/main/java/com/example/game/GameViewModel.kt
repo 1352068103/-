@@ -8,6 +8,8 @@ import com.example.data.MitamaRepository
 import com.example.data.PlayerProfileEntity
 import com.example.data.serializeMapBestWaves
 import com.example.data.serializePermBuffs
+import com.example.data.serializeCarrotOutfitDuplicates
+import com.example.data.serializeSkinDuplicates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,10 +17,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 enum class HubTab(val label: String) {
     STORY("主线剧情"),
     GACHA("幸运扭蛋"),
+    SHOP("兑换商店"),
     SKINS("塔的外观"),
     ACHIEVEMENTS("成就堂")
 }
@@ -39,9 +43,14 @@ data class UiControlState(
     val hubTab: HubTab = HubTab.GACHA,
     val hubReturnScreen: AppScreen = AppScreen.TITLE,
     val gachaResults: List<GachaPullResult> = emptyList(),
+    val gachaResultsTitle: String? = null,
+    val gachaResultsShowPullAgain: Boolean = true,
+    val gachaResultsIsOutfitPool: Boolean = false,
     val bgmEnabled: Boolean = true,
     val sfxEnabled: Boolean = true,
-    val showStoryIntro: Boolean = false
+    val showStoryIntro: Boolean = false,
+    val autoCraftEnabled: Boolean = true,
+    val evolutionDialogTowerId: String? = null
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -65,16 +74,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         initialMap = MapDefinitions.SAKURA_GARDEN,
         onSoulDropped = { soul ->
             viewModelScope.launch {
-                repository.saveSoul(soul)
+                val fused = saveWithOptionalAutoCraft(listOf(soul))
+                val totalNew = if (fused.isNotEmpty()) fused.size else 1
                 repository.updateProfile { p ->
                     p.copy(
-                        totalSoulsObtained = p.totalSoulsObtained + 1,
+                        totalSoulsObtained = p.totalSoulsObtained + totalNew,
                         hasEpicOrMythicSoul = p.hasEpicOrMythicSoul ||
                             soul.rarity == MitamaRarity.EPIC ||
-                            soul.rarity == MitamaRarity.MYTHIC
+                            soul.rarity == MitamaRarity.MYTHIC ||
+                            fused.any { !it.set.isComponent }
                     )
                 }
-                showToast("获得 ${soul.rarity.label}·${soul.set.displayName} (${soul.slotRoman()}号位)")
+                if (fused.isNotEmpty()) {
+                    val last = fused.last()
+                    val tag = if (last.isRadiant) "光明!" else "自动合成!"
+                    showToast("$tag ${last.set.emoji}${last.set.displayName}")
+                } else {
+                    showToast("获得 ${soul.set.emoji}${soul.set.displayName}")
+                }
             }
         },
         onEssenceEarned = { amount ->
@@ -90,6 +107,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         onBossDefeated = {
             viewModelScope.launch {
                 repository.updateProfile { it.copy(bossesDefeated = it.bossesDefeated + 1) }
+                grantFreePulls(
+                    count = 3,
+                    showPopup = false,
+                    toastPrefix = "👑 首领奖励！免费3抽"
+                )
             }
         },
         onWaveMilestone = { wave, kills ->
@@ -102,6 +124,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         bestWave = maxOf(p.bestWave, wave),
                         totalKills = maxOf(p.totalKills, kills),
                         mapBestWavesSerialized = serializeMapBestWaves(mapWaves)
+                    )
+                }
+                if (wave > 0 && wave % 20 == 0) {
+                    val radiantItem = MitamaGenerator.generate(
+                        wave = wave,
+                        forcedSet = MitamaSet.COMPLETED.random(),
+                        forcedRarity = MitamaRarity.MYTHIC
+                    )
+                    grantFreePulls(
+                        count = 10,
+                        bonusItem = radiantItem,
+                        showPopup = true,
+                        popupTitle = "🎁 第${wave}波大奖！光明成装 + 免费十连",
+                        toastPrefix = "🎁 第${wave}波大奖！"
                     )
                 }
             }
@@ -119,6 +155,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         mapBestWavesSerialized = serializeMapBestWaves(mapWaves)
                     )
                 }
+            }
+        },
+        onKillMilestone = { kills ->
+            viewModelScope.launch {
+                grantFreePulls(
+                    count = 5,
+                    showPopup = false,
+                    toastPrefix = "🎉 ${kills}杀奖励！免费5抽"
+                )
+            }
+        },
+        onTreasureBunnyDefeated = {
+            viewModelScope.launch {
+                grantFreePulls(
+                    count = 1,
+                    showPopup = false,
+                    toastPrefix = "🎁 击破宝箱兔！免费1抽"
+                )
             }
         }
     )
@@ -226,10 +280,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun openShrine(forTowerId: String? = null) {
         audioEngine.setTrack(BgmTrack.LOBBY)
         _ui.update {
+            val resolvedTowerId = forTowerId
+                ?: it.selectedTowerId
+                ?: if (engine.status != GameStatus.GAME_OVER) engine.towers.firstOrNull()?.id else null
+            val equippedIds = _equippedMap.value.values.flatMap { m -> m.values }.toSet()
+            val defaultSoulId = soulsFlow.value.firstOrNull { s -> s.id !in equippedIds }?.id
+                ?: soulsFlow.value.firstOrNull()?.id
             it.copy(
                 screen = AppScreen.SHRINE,
-                shrineTargetTowerId = forTowerId ?: it.selectedTowerId,
-                selectedSoulId = soulsFlow.value.firstOrNull()?.id
+                shrineTargetTowerId = resolvedTowerId,
+                selectedSoulId = defaultSoulId
             )
         }
     }
@@ -377,13 +437,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!engine.upgradeTower(id)) {
             showToast("金币不足以继续升级")
         } else {
-            val lv = engine.towers.firstOrNull { it.id == id }?.level ?: 1
+            val tower = engine.towers.firstOrNull { it.id == id }
+            val lv = tower?.level ?: 1
             if (lv > profileFlow.value.maxTowerLevelEver) {
                 viewModelScope.launch {
                     repository.updateProfile { it.copy(maxTowerLevelEver = maxOf(it.maxTowerLevelEver, lv)) }
                 }
             }
+            if (tower != null && tower.canEvolveNow()) {
+                _ui.update { it.copy(evolutionDialogTowerId = tower.id) }
+            }
         }
+        refreshSnapshot()
+    }
+
+    fun openEvolutionDialog(towerId: String) {
+        _ui.update { it.copy(evolutionDialogTowerId = towerId) }
+    }
+
+    fun dismissEvolutionDialog() {
+        _ui.update { it.copy(evolutionDialogTowerId = null) }
+    }
+
+    fun pickTowerEvolution(towerId: String, evo: TowerEvolution) {
+        if (engine.evolveTower(towerId, evo)) {
+            audioEngine.play(GameSfx.GACHA_WISH)
+            showToast("🎉 进化成功：${evo.emoji} ${evo.displayName}!")
+        }
+        _ui.update { it.copy(evolutionDialogTowerId = null) }
         refreshSnapshot()
     }
 
@@ -415,6 +496,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             showToast("能量豆大招已激活！攻速×2.6 攻击×1.65 持续7秒")
         } else {
             showToast("能量豆不足（击杀精英/首领或开宝箱掉落）")
+        }
+    }
+
+    fun activateCarrotStorm() {
+        if (engine.activateCarrotStorm()) {
+            refreshSnapshot()
+            showToast("萝卜神雷释放！全屏破盾+眩晕")
+        } else {
+            showToast("神雷尚未充能完成（击杀怪兽蓄力）")
         }
     }
 
@@ -465,6 +555,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val results = mutableListOf<GachaPullResult>()
         val newSouls = mutableListOf<MitamaSoul>()
         val ownedSkins = profile.unlockedSkins().toMutableSet()
+        val skinDups = profile.skinDuplicates().toMutableMap()
         val buffLevels = profile.permBuffLevels().toMutableMap()
         var pity = profile.pityCounter
         var refundMagatama = 0
@@ -477,8 +568,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             results.add(res)
             if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
                 if (res.isDuplicateRefund) {
-                    refundMagatama += 80
-                    refundEssence += 40
+                    // Store duplicate cosmetic so player can inspect & decompose it for Gold Dust!
+                    skinDups[res.skinId] = (skinDups[res.skinId] ?: 0) + 1
                 } else {
                     ownedSkins.add(res.skinId)
                     pity = 0
@@ -505,7 +596,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         viewModelScope.launch {
-            repository.saveSouls(newSouls)
+            val fused = saveWithOptionalAutoCraft(newSouls)
             repository.updateProfile { p ->
                 p.copy(
                     magatama = p.magatama - cost + refundMagatama,
@@ -513,17 +604,244 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     totalPulls = p.totalPulls + count,
                     pityCounter = pity,
                     unlockedSkinsSerialized = ownedSkins.joinToString(",") { it.name },
+                    skinDuplicatesSerialized = serializeSkinDuplicates(skinDups),
                     permBuffsSerialized = serializePermBuffs(buffLevels),
-                    hasEpicOrMythicSoul = gotEpic,
+                    hasEpicOrMythicSoul = gotEpic || fused.isNotEmpty(),
                     totalSoulsObtained = p.totalSoulsObtained + newSouls.size
                 )
             }
-            _ui.update { it.copy(gachaResults = results) }
+            if (fused.isNotEmpty()) {
+                val names = fused.take(3).joinToString("、") { "${it.set.emoji}${it.set.displayName}" }
+                showToast("自动合成 ${fused.size} 件成装：$names")
+            }
+            _ui.update {
+                it.copy(
+                    gachaResults = results,
+                    gachaResultsTitle = null,
+                    gachaResultsShowPullAgain = true
+                )
+            }
+        }
+    }
+
+    private suspend fun grantFreePulls(
+        count: Int,
+        bonusItem: MitamaSoul? = null,
+        showPopup: Boolean,
+        popupTitle: String? = null,
+        toastPrefix: String
+    ) {
+        val profile = profileFlow.value
+        val results = mutableListOf<GachaPullResult>()
+        val newSouls = mutableListOf<MitamaSoul>()
+        val ownedSkins = profile.unlockedSkins().toMutableSet()
+        val skinDups = profile.skinDuplicates().toMutableMap()
+        val buffLevels = profile.permBuffLevels().toMutableMap()
+        var pity = profile.pityCounter
+        var refundMagatama = 0
+        var refundEssence = 0
+        var gotEpic = profile.hasEpicOrMythicSoul
+        val waveRef = maxOf(profile.bestWave, engine.wave)
+
+        if (bonusItem != null) {
+            newSouls.add(bonusItem)
+            gotEpic = true
+            results.add(
+                GachaPullResult(
+                    kind = GachaItemKind.MITAMA,
+                    title = "${bonusItem.tierLabel}·${bonusItem.set.displayName}",
+                    subtitle = bonusItem.summaryLine(),
+                    rarityColorHex = 0xFFFF3B6B,
+                    soul = bonusItem
+                )
+            )
+        }
+
+        repeat(count) {
+            val res = GachaPool.rollOne(waveRef, pity, ownedSkins, buffLevels)
+            results.add(res)
+            if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
+                if (res.isDuplicateRefund) {
+                    skinDups[res.skinId] = (skinDups[res.skinId] ?: 0) + 1
+                } else {
+                    ownedSkins.add(res.skinId)
+                    pity = 0
+                }
+            } else if (res.kind == GachaItemKind.PERM_BUFF && res.buffId != null) {
+                if (res.isDuplicateRefund) {
+                    refundMagatama += 65
+                    refundEssence += 35
+                } else {
+                    buffLevels[res.buffId] = (buffLevels[res.buffId] ?: 0) + 1
+                    pity = 0
+                }
+            } else if (res.kind == GachaItemKind.MITAMA && res.soul != null) {
+                newSouls.add(res.soul)
+                if (res.soul.rarity == MitamaRarity.EPIC || res.soul.rarity == MitamaRarity.MYTHIC) {
+                    gotEpic = true
+                    pity = 0
+                } else {
+                    pity += 1
+                }
+            } else {
+                pity += 1
+            }
+        }
+
+        audioEngine.play(GameSfx.GACHA_WISH)
+        val fused = saveWithOptionalAutoCraft(newSouls)
+        repository.updateProfile { p ->
+            p.copy(
+                magatama = p.magatama + refundMagatama,
+                soulEssence = p.soulEssence + refundEssence,
+                totalPulls = p.totalPulls + count,
+                pityCounter = pity,
+                unlockedSkinsSerialized = ownedSkins.joinToString(",") { it.name },
+                skinDuplicatesSerialized = serializeSkinDuplicates(skinDups),
+                permBuffsSerialized = serializePermBuffs(buffLevels),
+                hasEpicOrMythicSoul = gotEpic || fused.isNotEmpty(),
+                totalSoulsObtained = p.totalSoulsObtained + newSouls.size
+            )
+        }
+        if (showPopup) {
+            _ui.update {
+                it.copy(
+                    gachaResults = results,
+                    gachaResultsTitle = popupTitle,
+                    gachaResultsShowPullAgain = false
+                )
+            }
+            if (bonusItem != null) {
+                showToast("$toastPrefix 送${bonusItem.set.emoji}${bonusItem.set.displayName}+十连!")
+            }
+        } else {
+            val highCount = results.count { it.kind == GachaItemKind.TOWER_SKIN || (it.soul?.rarity?.stars ?: 0) >= 5 }
+            val hiTip = if (highCount > 0) "（出${highCount}金!）" else ""
+            val craftTip = if (fused.isNotEmpty()) "·合成${fused.size}件" else ""
+            showToast("$toastPrefix 已入袋$hiTip$craftTip")
+        }
+    }
+
+    fun performCarrotOutfitPull(count: Int) {
+        val cost = if (count == 10) CarrotOutfitGachaPool.TEN_COST else CarrotOutfitGachaPool.SINGLE_COST
+        val profile = profileFlow.value
+        if (profile.magatama < cost) {
+            showToast("钻石不足，换装${if (count == 10) "十连" else "单抽"}需 $cost 钻石")
+            return
+        }
+        audioEngine.play(GameSfx.GACHA_WISH)
+
+        val owned = profile.unlockedCarrotOutfitIds().toMutableSet()
+        val dups = profile.carrotOutfitDuplicates().toMutableMap()
+        var pity = profile.outfitPityCounter
+        val results = mutableListOf<GachaPullResult>()
+        var newCount = 0
+
+        repeat(count) {
+            val res = CarrotOutfitGachaPool.rollOne(pity, owned)
+            results.add(res)
+            val id = res.carrotOutfitId ?: return@repeat
+            val outfit = CarrotOutfitCatalog.findById(id)
+            if (res.isDuplicateRefund) {
+                dups[id] = (dups[id] ?: 0) + 1
+            } else {
+                owned.add(id)
+                newCount++
+            }
+            pity = if (outfit.rarity == TowerSkinRarity.EPIC || outfit.rarity == TowerSkinRarity.MYTHIC) 0 else pity + 1
+        }
+
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    magatama = p.magatama - cost,
+                    totalPulls = p.totalPulls + count,
+                    outfitPityCounter = pity,
+                    unlockedCarrotOutfitsSerialized = owned.joinToString(","),
+                    carrotOutfitDuplicatesSerialized = serializeCarrotOutfitDuplicates(dups)
+                )
+            }
+            _ui.update {
+                it.copy(
+                    gachaResults = results,
+                    gachaResultsTitle = "👗 萝卜换装 · ${count}连（新获${newCount}件）",
+                    gachaResultsShowPullAgain = true,
+                    gachaResultsIsOutfitPool = true
+                )
+            }
+        }
+    }
+
+    fun selectCarrotOutfit(outfitId: String) {
+        val outfit = CarrotOutfitCatalog.findById(outfitId)
+        if (outfitId != CarrotOutfitCatalog.DEFAULT_ID && outfitId !in profileFlow.value.unlockedCarrotOutfitIds()) {
+            showToast("请先去「萝卜换装池」抽取【${outfit.name}】")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(activeCarrotOutfitId = outfit.id) }
+            showToast("已给大萝卜穿上 ${outfit.propEmoji}${outfit.name}!")
+        }
+    }
+
+    fun salvageDuplicateCarrotOutfit(outfitId: String) {
+        val profile = profileFlow.value
+        val dups = profile.carrotOutfitDuplicates().toMutableMap()
+        val count = dups[outfitId] ?: 0
+        if (count <= 0) return
+        val outfit = CarrotOutfitCatalog.findById(outfitId)
+        if (count == 1) dups.remove(outfitId) else dups[outfitId] = count - 1
+        val dustGain = outfit.rarity.salvageDust
+        val diamondGain = outfit.rarity.salvageDiamonds
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust + dustGain,
+                    magatama = p.magatama + diamondGain,
+                    carrotOutfitDuplicatesSerialized = serializeCarrotOutfitDuplicates(dups)
+                )
+            }
+            showToast("分解重复【${outfit.name}】：+${dustGain}金晶 +${diamondGain}钻石")
+        }
+    }
+
+    fun salvageAllDuplicateCarrotOutfits() {
+        val profile = profileFlow.value
+        val dups = profile.carrotOutfitDuplicates()
+        if (dups.isEmpty()) {
+            showToast("暂无重复萝卜装扮可分解")
+            return
+        }
+        var total = 0
+        var dustGain = 0
+        var diaGain = 0
+        dups.forEach { (id, cnt) ->
+            val outfit = CarrotOutfitCatalog.findById(id)
+            total += cnt
+            dustGain += outfit.rarity.salvageDust * cnt
+            diaGain += outfit.rarity.salvageDiamonds * cnt
+        }
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust + dustGain,
+                    magatama = p.magatama + diaGain,
+                    carrotOutfitDuplicatesSerialized = ""
+                )
+            }
+            showToast("分解 $total 件重复装扮：+${dustGain}金晶 +${diaGain}钻石")
         }
     }
 
     fun clearGachaResults() {
-        _ui.update { it.copy(gachaResults = emptyList()) }
+        _ui.update {
+            it.copy(
+                gachaResults = emptyList(),
+                gachaResultsTitle = null,
+                gachaResultsShowPullAgain = true,
+                gachaResultsIsOutfitPool = false
+            )
+        }
     }
 
     fun selectTowerSkin(skinId: TowerSkinId) {
@@ -572,7 +890,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
-            if (bonusChip != null) repository.saveSoul(bonusChip)
+            val fused = if (bonusChip != null) saveWithOptionalAutoCraft(listOf(bonusChip)) else emptyList()
             repository.updateProfile { p ->
                 p.copy(
                     magatama = p.magatama + tier.rewardDiamonds,
@@ -582,7 +900,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || (bonusChip != null)
                 )
             }
-            val chipTip = bonusChip?.let { " + ${it.rarity.label}·${it.set.displayName}" } ?: ""
+            val chipTip = when {
+                fused.isNotEmpty() -> " · 自动合成 ${fused.first().set.emoji}${fused.first().set.displayName}"
+                bonusChip != null -> " + ${bonusChip.set.emoji}${bonusChip.set.displayName}"
+                else -> ""
+            }
             showToast("领取【${tier.label}】：+${tier.rewardDiamonds}钻石 +${tier.rewardEssence}星尘$chipTip")
         }
     }
@@ -597,19 +919,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _ui.update { it.copy(soulFilterSet = set, soulFilterSlot = slot) }
     }
 
-    fun equipSoulToTargetTower(soul: MitamaSoul) {
-        val towerId = _ui.value.shrineTargetTowerId ?: run {
-            showToast("请先在战斗中选中一座防御塔")
-            return
-        }
+    fun equipSoulToTargetTower(soul: MitamaSoul, preferredSlot: Int? = null) {
+        val towerId = _ui.value.shrineTargetTowerId
+            ?: engine.towers.firstOrNull()?.id?.also { autoId ->
+                _ui.update { it.copy(shrineTargetTowerId = autoId) }
+            }
+            ?: run {
+                showToast("请先在战斗中放置一座防御塔")
+                return
+            }
+        var assignedSlot = 1
         _equippedMap.update { current ->
             val mutable = current.mapValues { it.value.toMutableMap() }.toMutableMap()
             mutable.values.forEach { slotMap -> slotMap.entries.removeAll { it.value == soul.id } }
             val targetSlots = mutable.getOrPut(towerId) { mutableMapOf() }
-            targetSlots[soul.slot] = soul.id
+            assignedSlot = when {
+                preferredSlot != null && preferredSlot in 1..3 -> preferredSlot
+                else -> (1..3).firstOrNull { !targetSlots.containsKey(it) } ?: 3
+            }
+            targetSlots[assignedSlot] = soul.id
             mutable
         }
-        showToast("已装备至${soul.slotRoman()}号位：${soul.set.displayName}")
+        rebuildEquippedSoulsCache()
+        _ui.update { it.copy(selectedSoulId = soul.id) }
+        showToast("已装备至第${assignedSlot}格：${soul.set.emoji}${soul.set.displayName}")
         refreshSnapshot()
     }
 
@@ -619,7 +952,161 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             mutable.values.forEach { slotMap -> slotMap.entries.removeAll { it.value == soulId } }
             mutable
         }
+        rebuildEquippedSoulsCache()
         refreshSnapshot()
+    }
+
+    fun craftEquipment(idA: String, idB: String) {
+        if (idA == idB) return
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val a = soulsFlow.value.firstOrNull { it.id == idA } ?: return
+        val b = soulsFlow.value.firstOrNull { it.id == idB } ?: return
+        if (!a.set.isComponent || !b.set.isComponent) {
+            showToast("只有两件基础散件才能二合一合成!")
+            return
+        }
+        if (a.locked || b.locked) {
+            showToast("请先解锁参与合成的散件")
+            return
+        }
+        if (a.id in equippedIds || b.id in equippedIds) {
+            showToast("请先从防御塔卸下散件再合成")
+            return
+        }
+        val crafted = MitamaGenerator.craft(a, b) ?: return
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.deleteSouls(listOf(a.id, b.id))
+            repository.saveSoul(crafted)
+            repository.updateProfile { p ->
+                p.copy(
+                    totalSoulsObtained = p.totalSoulsObtained + 1,
+                    hasEpicOrMythicSoul = true
+                )
+            }
+            _ui.update { it.copy(selectedSoulId = crafted.id) }
+            val prefix = if (crafted.isRadiant) "光明!" else "合成成功!"
+            showToast("$prefix 获得 ${crafted.set.emoji}${crafted.set.displayName}")
+        }
+    }
+
+    fun craftByRecipe(target: MitamaSet) {
+        if (target.isComponent) return
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val freeComponents = soulsFlow.value.filter { it.set.isComponent && !it.locked && it.id !in equippedIds }
+        val pair: Pair<MitamaSoul, MitamaSoul>? = if (target == MitamaSet.SPATULA_CROWN) {
+            val spat = freeComponents.firstOrNull { it.set == MitamaSet.COMP_SPATULA }
+            val other = freeComponents.firstOrNull { it.id != spat?.id }
+            if (spat != null && other != null) spat to other else null
+        } else {
+            val ra = target.recipeA
+            val rb = target.recipeB
+            if (ra == null || rb == null) null
+            else if (ra == rb) {
+                val matches = freeComponents.filter { it.set.id == ra }
+                if (matches.size >= 2) matches[0] to matches[1] else null
+            } else {
+                val first = freeComponents.firstOrNull { it.set.id == ra }
+                val second = freeComponents.firstOrNull { it.set.id == rb && it.id != first?.id }
+                if (first != null && second != null) first to second else null
+            }
+        }
+        if (pair == null) {
+            showToast("背包空闲散件不足，无法合成【${target.displayName}】")
+            return
+        }
+        craftEquipment(pair.first.id, pair.second.id)
+    }
+
+    fun toggleAutoCraft() {
+        val next = !_ui.value.autoCraftEnabled
+        _ui.update { it.copy(autoCraftEnabled = next) }
+        if (next) {
+            val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+            val freeCnt = soulsFlow.value.count { it.set.isComponent && !it.locked && it.id !in equippedIds }
+            if (freeCnt >= 2) {
+                autoCraftAll(silentIfEmpty = true)
+            } else {
+                showToast("已开启自动合成（凑满2件散件自动合）")
+            }
+        } else {
+            showToast("已关闭自动合成")
+        }
+    }
+
+    fun autoCraftAll(silentIfEmpty: Boolean = false) {
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val pool = soulsFlow.value
+            .filter { it.set.isComponent && !it.locked && it.id !in equippedIds }
+            .sortedByDescending { it.set == MitamaSet.COMP_SPATULA }
+            .toMutableList()
+        if (pool.size < 2) {
+            if (!silentIfEmpty) showToast("至少需要 2 件空闲散件才能合成")
+            return
+        }
+        val toDelete = mutableListOf<String>()
+        val created = mutableListOf<MitamaSoul>()
+        while (pool.size >= 2) {
+            val a = pool.removeAt(0)
+            val b = pool.removeAt(0)
+            val crafted = MitamaGenerator.craft(a, b) ?: continue
+            toDelete.add(a.id)
+            toDelete.add(b.id)
+            created.add(crafted)
+        }
+        if (created.isEmpty()) return
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.deleteSouls(toDelete)
+            repository.saveSouls(created)
+            repository.updateProfile { p ->
+                p.copy(
+                    totalSoulsObtained = p.totalSoulsObtained + created.size,
+                    hasEpicOrMythicSoul = true
+                )
+            }
+            _ui.update { it.copy(selectedSoulId = created.last().id) }
+            val radiantCnt = created.count { it.isRadiant }
+            val names = created.take(3).joinToString("、") { "${it.set.emoji}${it.set.displayName}" }
+            val radTip = if (radiantCnt > 0) "（含${radiantCnt}件光明!）" else ""
+            showToast("合成 ${created.size} 件$radTip：$names")
+        }
+    }
+
+    /**
+     * Saves incoming equipment and, when autoCraftEnabled is ON, immediately fuses
+     * any 2 free unlocked basic components into completed items (zero extra clicks!).
+     */
+    private suspend fun saveWithOptionalAutoCraft(incoming: List<MitamaSoul>): List<MitamaSoul> {
+        if (incoming.isEmpty()) return emptyList()
+        if (!_ui.value.autoCraftEnabled) {
+            repository.saveSouls(incoming)
+            return emptyList()
+        }
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val existingIds = soulsFlow.value.map { it.id }.toSet()
+        val freeComponents = (soulsFlow.value + incoming)
+            .filter { it.set.isComponent && !it.locked && it.id !in equippedIds }
+            .sortedByDescending { it.set == MitamaSet.COMP_SPATULA }
+            .toMutableList()
+
+        val consumedExistingIds = mutableListOf<String>()
+        val consumedIncomingIds = mutableSetOf<String>()
+        val created = mutableListOf<MitamaSoul>()
+
+        while (freeComponents.size >= 2) {
+            val a = freeComponents.removeAt(0)
+            val b = freeComponents.removeAt(0)
+            val crafted = MitamaGenerator.craft(a, b) ?: continue
+            if (a.id in existingIds) consumedExistingIds.add(a.id) else consumedIncomingIds.add(a.id)
+            if (b.id in existingIds) consumedExistingIds.add(b.id) else consumedIncomingIds.add(b.id)
+            created.add(crafted)
+        }
+
+        val toSave = incoming.filter { it.id !in consumedIncomingIds } + created
+        if (consumedExistingIds.isNotEmpty()) repository.deleteSouls(consumedExistingIds)
+        if (toSave.isNotEmpty()) repository.saveSouls(toSave)
+        return created
     }
 
     fun autoEquipBestSetForTower(towerId: String) {
@@ -631,52 +1118,56 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             .toSet()
         val available = soulsFlow.value.filter { it.id !in usedByOthers }
         if (available.isEmpty()) {
-            showToast("没有空闲芯片可供装配")
+            showToast("没有空闲装备可供装配")
             return
         }
-        val preferredSet = when (tower.type.category) {
-            TowerCategory.SUPPORT -> if (tower.type == TowerType.LUCKY_CAT) MitamaSet.FORTUNE_CAT else MitamaSet.NURI
-            TowerCategory.CONTROL -> MitamaSet.SNOW_SPIRIT
-            TowerCategory.ATTACK -> MitamaSet.SED_GIRL
+        val preferred = when (tower.type.category) {
+            TowerCategory.SUPPORT -> setOf(MitamaSet.SUNFIRE_AURA, MitamaSet.SPATULA_CROWN, MitamaSet.BLOOD_GOLD, MitamaSet.RABADON)
+            TowerCategory.CONTROL -> setOf(MitamaSet.FROZEN_HEART, MitamaSet.MORELLO, MitamaSet.BLUE_BUFF, MitamaSet.SHOJIN)
+            TowerCategory.ATTACK -> setOf(MitamaSet.INFINITY_EDGE, MitamaSet.GUINSOO, MitamaSet.GIANT_SLAYER, MitamaSet.JEWELED_GAUNTLET, MitamaSet.LAST_WHISPER, MitamaSet.HURRICANE, MitamaSet.STATIKK_SHIV)
         }
+        val picked = available
+            .sortedWith(
+                compareByDescending<MitamaSoul> { it.isRadiant }
+                    .thenByDescending { !it.set.isComponent }
+                    .thenByDescending { it.set in preferred }
+                    .thenByDescending { it.rarity.stars }
+            )
+            .take(3)
         val newSlots = mutableMapOf<Int, String>()
-        for (slot in 1..6) {
-            val picked = available
-                .filter { it.slot == slot }
-                .sortedWith(
-                    compareByDescending<MitamaSoul> { it.set == preferredSet }
-                        .thenByDescending { it.rarity.stars }
-                        .thenByDescending { it.level }
-                )
-                .firstOrNull()
-            if (picked != null) newSlots[slot] = picked.id
-        }
+        picked.forEachIndexed { idx, item -> newSlots[idx + 1] = item.id }
         _equippedMap.update { it + (towerId to newSlots) }
-        showToast("已为 ${tower.type.displayName} 智能装配芯片")
+        rebuildEquippedSoulsCache()
+        showToast("已为 ${tower.type.displayName} 快装 ${picked.size} 件装备")
         refreshSnapshot()
     }
 
     fun enhanceSoul(soulId: String) {
         val soul = soulsFlow.value.firstOrNull { it.id == soulId } ?: return
-        if (soul.level >= 15) {
-            showToast("已达满级 +15")
+        if (soul.set.isComponent) {
+            showToast("基础散件请先二合一合成成装!")
+            return
+        }
+        if (soul.isRadiant) {
+            showToast("已是光明至臻装备!")
             return
         }
         val cost = soul.enhanceCost()
         if (profileFlow.value.soulEssence < cost) {
-            showToast("星尘不足，需要 $cost")
+            showToast("星尘不足，升级光明需 $cost 星尘")
             return
         }
         val enhanced = MitamaGenerator.enhance(soul)
+        audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
             repository.updateProfile { p ->
                 p.copy(
                     soulEssence = p.soulEssence - cost,
-                    maxSoulLevelEver = maxOf(p.maxSoulLevelEver, enhanced.level)
+                    maxSoulLevelEver = maxOf(p.maxSoulLevelEver, 15)
                 )
             }
             repository.saveSoul(enhanced)
-            showToast(if (enhanced.level % 3 == 0) "强化 +${enhanced.level} 副属性提升!" else "强化至 +${enhanced.level}")
+            showToast("升级成功！${enhanced.set.emoji}${enhanced.set.displayName} 已晋升光明!")
             refreshSnapshot()
         }
     }
@@ -689,45 +1180,274 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun forgeRandomSoul(forcedSet: MitamaSet? = null) {
-        val cost = 45
+        val cost = 35
         if (profileFlow.value.soulEssence < cost) {
-            showToast("星尘不足，锻造需 $cost 星尘")
+            showToast("星尘不足，抽取散件需 $cost 星尘")
             return
         }
         val waveRef = maxOf(profileFlow.value.bestWave, engine.wave)
-        val soul = MitamaGenerator.generate(wave = waveRef, forcedSet = forcedSet)
+        val pick = forcedSet?.takeIf { it.isComponent } ?: MitamaSet.COMPONENTS.random()
+        val soul = MitamaGenerator.generate(wave = waveRef, forcedSet = pick)
         viewModelScope.launch {
+            val fused = saveWithOptionalAutoCraft(listOf(soul))
             repository.updateProfile { p ->
                 p.copy(
                     soulEssence = p.soulEssence - cost,
                     totalSoulsObtained = p.totalSoulsObtained + 1,
-                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul ||
-                        soul.rarity == MitamaRarity.EPIC ||
-                        soul.rarity == MitamaRarity.MYTHIC
+                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || fused.isNotEmpty()
                 )
             }
-            repository.saveSoul(soul)
-            _ui.update { it.copy(selectedSoulId = soul.id) }
-            showToast("锻造获得 ${soul.rarity.label}·${soul.set.displayName}")
+            if (fused.isNotEmpty()) {
+                val crafted = fused.last()
+                _ui.update { it.copy(selectedSoulId = crafted.id) }
+                audioEngine.play(GameSfx.GACHA_WISH)
+                val prefix = if (crafted.isRadiant) "光明!" else "自动合成!"
+                showToast("$prefix 获得 ${crafted.set.emoji}${crafted.set.displayName}")
+            } else {
+                _ui.update { it.copy(selectedSoulId = soul.id) }
+                showToast("获得散件 ${soul.set.emoji}${soul.set.displayName}")
+            }
+        }
+    }
+
+    fun salvageSingleSoul(soulId: String) {
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val soul = soulsFlow.value.firstOrNull { it.id == soulId } ?: return
+        if (soul.locked) {
+            showToast("请先解锁该装备再分解")
+            return
+        }
+        if (soul.id in equippedIds) {
+            showToast("请先从防御塔卸下再分解")
+            return
+        }
+        val essRefund = if (soul.set.isComponent) 14 else if (soul.isRadiant) 90 else 45
+        val dustRefund = if (soul.set.isComponent) 8 else if (soul.isRadiant) 85 else 35
+        viewModelScope.launch {
+            repository.deleteSouls(listOf(soul.id))
+            repository.updateProfile {
+                it.copy(
+                    soulEssence = it.soulEssence + essRefund,
+                    runeDust = it.runeDust + dustRefund
+                )
+            }
+            _ui.update {
+                if (it.selectedSoulId == soul.id) it.copy(selectedSoulId = null) else it
+            }
+            showToast("分解 ${soul.set.emoji}${soul.set.displayName}：+${essRefund}星尘 +${dustRefund}金晶")
         }
     }
 
     fun salvageCommonSouls() {
         val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
         val toDelete = soulsFlow.value.filter {
-            (it.rarity == MitamaRarity.COMMON || it.rarity == MitamaRarity.FINE) &&
-                !it.locked &&
-                it.id !in equippedIds
+            it.set.isComponent && !it.locked && it.id !in equippedIds
         }
         if (toDelete.isEmpty()) {
-            showToast("没有可分解的未锁定良/优芯片")
+            showToast("没有可分解的空闲散件")
             return
         }
-        val refund = toDelete.sumOf { it.rarity.salvageValue + it.level * 4 }
+        val essRefund = toDelete.size * 14
+        val dustRefund = toDelete.size * 8
         viewModelScope.launch {
             repository.deleteSouls(toDelete.map { it.id })
-            repository.updateProfile { it.copy(soulEssence = it.soulEssence + refund) }
-            showToast("分解 ${toDelete.size} 件芯片，获 $refund 星尘")
+            repository.updateProfile {
+                it.copy(
+                    soulEssence = it.soulEssence + essRefund,
+                    runeDust = it.runeDust + dustRefund
+                )
+            }
+            showToast("分解 ${toDelete.size} 件散件：+${essRefund}星尘 +${dustRefund}金晶")
+        }
+    }
+
+    fun salvageRareSouls() {
+        val equippedIds = _equippedMap.value.values.flatMap { it.values }.toSet()
+        val toDelete = soulsFlow.value.filter {
+            !it.set.isComponent && !it.isRadiant && !it.locked && it.id !in equippedIds
+        }
+        if (toDelete.isEmpty()) {
+            showToast("没有可分解的空闲普通成装")
+            return
+        }
+        val essRefund = toDelete.size * 45
+        val dustRefund = toDelete.size * 35
+        viewModelScope.launch {
+            repository.deleteSouls(toDelete.map { it.id })
+            repository.updateProfile {
+                it.copy(
+                    soulEssence = it.soulEssence + essRefund,
+                    runeDust = it.runeDust + dustRefund
+                )
+            }
+            showToast("分解 ${toDelete.size} 件成装：+${essRefund}星尘 +${dustRefund}金晶")
+        }
+    }
+
+    fun salvageDuplicateSkin(skinId: TowerSkinId) {
+        val profile = profileFlow.value
+        val dups = profile.skinDuplicates().toMutableMap()
+        val count = dups[skinId] ?: 0
+        if (count <= 0) {
+            showToast("没有可分解的重复【${skinId.displayName}】")
+            return
+        }
+        if (count == 1) dups.remove(skinId) else dups[skinId] = count - 1
+        val dustGain = skinId.rarity.salvageDust
+        val diamondGain = skinId.rarity.salvageDiamonds
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust + dustGain,
+                    magatama = p.magatama + diamondGain,
+                    skinDuplicatesSerialized = serializeSkinDuplicates(dups)
+                )
+            }
+            showToast("分解重复【${skinId.displayName}】：+${dustGain}金晶 +${diamondGain}钻石")
+        }
+    }
+
+    fun salvageAllDuplicateSkins() {
+        val profile = profileFlow.value
+        val dups = profile.skinDuplicates()
+        if (dups.isEmpty()) {
+            showToast("暂无重复外观可分解")
+            return
+        }
+        var totalCount = 0
+        var dustGain = 0
+        var diamondGain = 0
+        dups.forEach { (skin, cnt) ->
+            totalCount += cnt
+            dustGain += skin.rarity.salvageDust * cnt
+            diamondGain += skin.rarity.salvageDiamonds * cnt
+        }
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust + dustGain,
+                    magatama = p.magatama + diamondGain,
+                    skinDuplicatesSerialized = ""
+                )
+            }
+            showToast("分解 $totalCount 件重复外观：+${dustGain}金晶 +${diamondGain}钻石")
+        }
+    }
+
+    // ---- Shop: Exchange Gold Dust for Completed / Radiant Equipment ----
+
+    fun exchangeRandomGoldenRune() {
+        val cost = 100
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，需要 $cost 金晶（分解装备/重复外观获得）")
+            return
+        }
+        val waveRef = maxOf(profileFlow.value.bestWave, engine.wave, 15)
+        val rarity = if (Random.nextFloat() < 0.35f) MitamaRarity.MYTHIC else MitamaRarity.EPIC
+        val soul = MitamaGenerator.generate(
+            wave = waveRef,
+            forcedSet = MitamaSet.COMPLETED.random(),
+            forcedRarity = rarity
+        )
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.saveSoul(soul)
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust - cost,
+                    totalSoulsObtained = p.totalSoulsObtained + 1,
+                    hasEpicOrMythicSoul = true
+                )
+            }
+            _ui.update { it.copy(selectedSoulId = soul.id) }
+            showToast("兑换成功！${soul.tierLabel}·${soul.set.emoji}${soul.set.displayName}")
+        }
+    }
+
+    fun exchangeMythicRune() {
+        val cost = 240
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，需要 $cost 金晶")
+            return
+        }
+        val waveRef = maxOf(profileFlow.value.bestWave, engine.wave, 20)
+        val soul = MitamaGenerator.generate(
+            wave = waveRef,
+            forcedSet = MitamaSet.COMPLETED.random(),
+            forcedRarity = MitamaRarity.MYTHIC
+        )
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.saveSoul(soul)
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust - cost,
+                    totalSoulsObtained = p.totalSoulsObtained + 1,
+                    hasEpicOrMythicSoul = true
+                )
+            }
+            _ui.update { it.copy(selectedSoulId = soul.id) }
+            showToast("光明兑换！获得 光明·${soul.set.emoji}${soul.set.displayName}")
+        }
+    }
+
+    fun exchangeSelectedSetGoldenRune(set: MitamaSet, slot: Int?) {
+        val cost = 150
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，自选成装需要 $cost 金晶")
+            return
+        }
+        val target = if (set.isComponent) MitamaSet.INFINITY_EDGE else set
+        val waveRef = maxOf(profileFlow.value.bestWave, engine.wave, 15)
+        val rarity = if (Random.nextFloat() < 0.28f) MitamaRarity.MYTHIC else MitamaRarity.EPIC
+        val soul = MitamaGenerator.generate(
+            wave = waveRef,
+            forcedSet = target,
+            forcedSlot = (slot ?: 1).coerceIn(1, 3),
+            forcedRarity = rarity
+        )
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.saveSoul(soul)
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust - cost,
+                    totalSoulsObtained = p.totalSoulsObtained + 1,
+                    hasEpicOrMythicSoul = true
+                )
+            }
+            _ui.update { it.copy(selectedSoulId = soul.id) }
+            showToast("自选兑换成功！${soul.tierLabel}·${soul.set.emoji}${soul.set.displayName}")
+        }
+    }
+
+    fun exchangeDiamondsForDust() {
+        val cost = 120
+        val gain = 45
+        if (profileFlow.value.magatama < cost) {
+            showToast("钻石不足，需要 $cost 钻石")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(magatama = p.magatama - cost, runeDust = p.runeDust + gain)
+            }
+            showToast("兑换成功：+${gain} 金晶")
+        }
+    }
+
+    fun exchangeDustForEssence() {
+        val cost = 40
+        val gain = 120
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，需要 $cost 金晶")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(runeDust = p.runeDust - cost, soulEssence = p.soulEssence + gain)
+            }
+            showToast("兑换成功：+${gain} 星尘")
         }
     }
 

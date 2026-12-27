@@ -48,8 +48,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.game.AppScreen
 import com.example.game.GameStatus
 import com.example.game.GameViewModel
+import com.example.game.HubTab
+import com.example.game.TowerEvolution
 import com.example.ui.BattleScreen
 import com.example.ui.CodexDialog
+import com.example.ui.GachaResultsDialog
 import com.example.ui.HubScreen
 import com.example.ui.MitamaShrineScreen
 import com.example.ui.RelicsListDialog
@@ -171,6 +174,7 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onTileTap = { x, y -> viewModel.playClick(); viewModel.handleTileTap(x, y) },
                             onSunTap = { wx, wy -> viewModel.collectSunAt(wx, wy) },
                             onUsePlantFood = { viewModel.playClick(); viewModel.usePlantFoodOnSelectedTower() },
+                            onActivateStorm = { viewModel.playClick(); viewModel.activateCarrotStorm() },
                             onSelectCategory = { viewModel.playClick(); viewModel.selectCategory(it) },
                             onSelectBuildType = { viewModel.playClick(); viewModel.selectBuildType(it) },
                             onUpgradeTower = { viewModel.playClick(); viewModel.upgradeSelectedTower() },
@@ -195,7 +199,10 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onExitToTitle = { viewModel.playClick(); viewModel.goToTitle() },
                             onDismissStoryIntro = { viewModel.playClick(); viewModel.dismissStoryIntro() },
                             onConfirmBuild = { viewModel.playClick(); viewModel.confirmPendingBuild() },
-                            onClearPlacement = { viewModel.playClick(); viewModel.clearPlacement() }
+                            onClearPlacement = { viewModel.playClick(); viewModel.clearPlacement() },
+                            onOpenEvolution = { tid -> viewModel.playClick(); viewModel.openEvolutionDialog(tid) },
+                            onDismissEvolution = { viewModel.dismissEvolutionDialog() },
+                            onPickEvolution = { tid, evo -> viewModel.playClick(); viewModel.pickTowerEvolution(tid, evo) }
                         )
                     }
 
@@ -212,12 +219,19 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onBack = viewModel::closeShrine,
                             onSelectSoul = viewModel::selectSoul,
                             onFilterChange = viewModel::setSoulFilter,
-                            onEquipSoul = viewModel::equipSoulToTargetTower,
-                            onUnequipSoul = viewModel::unequipSoul,
+                            onEquipSoul = { soul, slot -> viewModel.playClick(); viewModel.equipSoulToTargetTower(soul, slot) },
+                            onUnequipSoul = { soulId -> viewModel.playClick(); viewModel.unequipSoul(soulId) },
                             onEnhanceSoul = viewModel::enhanceSoul,
                             onToggleLock = viewModel::toggleLockSoul,
                             onForgeRandom = viewModel::forgeRandomSoul,
+                            onSalvageSingle = viewModel::salvageSingleSoul,
                             onSalvageCommon = viewModel::salvageCommonSouls,
+                            onSalvageRare = viewModel::salvageRareSouls,
+                            onCraftEquipment = viewModel::craftEquipment,
+                            onCraftByRecipe = viewModel::craftByRecipe,
+                            onAutoCraftAll = { viewModel.playClick(); viewModel.autoCraftAll() },
+                            onToggleAutoCraft = { viewModel.playClick(); viewModel.toggleAutoCraft() },
+                            onOpenShop = { viewModel.playClick(); viewModel.openHub(HubTab.SHOP) },
                             onAutoEquipTarget = viewModel::autoEquipBestSetForTower
                         )
                     }
@@ -228,11 +242,22 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                         onSelectTab = { viewModel.playClick(); viewModel.selectHubTab(it) },
                         onBack = { viewModel.playClick(); viewModel.closeHub() },
                         onPullGacha = { viewModel.playClick(); viewModel.performGachaPull(it) },
+                        onPullOutfitGacha = { viewModel.playClick(); viewModel.performCarrotOutfitPull(it) },
                         onClearGachaResults = { viewModel.playClick(); viewModel.clearGachaResults() },
                         onSelectSkin = { viewModel.playClick(); viewModel.selectTowerSkin(it) },
+                        onSelectCarrotOutfit = { viewModel.playClick(); viewModel.selectCarrotOutfit(it) },
+                        onSalvageDuplicateOutfit = { viewModel.playClick(); viewModel.salvageDuplicateCarrotOutfit(it) },
+                        onSalvageAllDuplicateOutfits = { viewModel.playClick(); viewModel.salvageAllDuplicateCarrotOutfits() },
                         onClaimAchievement = { viewModel.playClick(); viewModel.claimAchievement(it) },
                         onClaimStoryReward = { viewModel.playClick(); viewModel.claimStoryReward(it) },
-                        onStartMap = { viewModel.playClick(); viewModel.startNewGame(it) }
+                        onStartMap = { viewModel.playClick(); viewModel.startNewGame(it) },
+                        onSalvageDuplicateSkin = { viewModel.playClick(); viewModel.salvageDuplicateSkin(it) },
+                        onSalvageAllDuplicateSkins = { viewModel.playClick(); viewModel.salvageAllDuplicateSkins() },
+                        onExchangeRandomGolden = { viewModel.playClick(); viewModel.exchangeRandomGoldenRune() },
+                        onExchangeMythic = { viewModel.playClick(); viewModel.exchangeMythicRune() },
+                        onExchangeSetGolden = { set, slot -> viewModel.playClick(); viewModel.exchangeSelectedSetGoldenRune(set, slot) },
+                        onExchangeDiamondsForDust = { viewModel.playClick(); viewModel.exchangeDiamondsForDust() },
+                        onExchangeDustForEssence = { viewModel.playClick(); viewModel.exchangeDustForEssence() }
                     )
                 }
             }
@@ -292,6 +317,21 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
             RelicsListDialog(
                 relics = snapshot.relics,
                 onDismiss = { viewModel.toggleRelicSheet(false) }
+            )
+        }
+        if (ui.gachaResults.isNotEmpty()) {
+            GachaResultsDialog(
+                results = ui.gachaResults,
+                title = ui.gachaResultsTitle,
+                showPullAgainButton = ui.gachaResultsShowPullAgain,
+                onDismiss = { viewModel.playClick(); viewModel.clearGachaResults() },
+                onPullAgain = {
+                    viewModel.playClick()
+                    val cnt = if (ui.gachaResults.size >= 10) 10 else 1
+                    val isOutfit = ui.gachaResultsIsOutfitPool
+                    viewModel.clearGachaResults()
+                    if (isOutfit) viewModel.performCarrotOutfitPull(cnt) else viewModel.performGachaPull(cnt)
+                }
             )
         }
     }

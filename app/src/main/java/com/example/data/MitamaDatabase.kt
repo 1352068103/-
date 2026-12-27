@@ -61,7 +61,13 @@ data class PlayerProfileEntity(
     val permBuffsSerialized: String = "",
     val claimedAchievementsSerialized: String = "",
     val mapBestWavesSerialized: String = "",
-    val claimedStorySerialized: String = ""
+    val claimedStorySerialized: String = "",
+    val runeDust: Int = 80,
+    val skinDuplicatesSerialized: String = "",
+    val activeCarrotOutfitId: String = "classic",
+    val unlockedCarrotOutfitsSerialized: String = "classic",
+    val carrotOutfitDuplicatesSerialized: String = "",
+    val outfitPityCounter: Int = 0
 ) {
     fun unlockedSkins(): Set<TowerSkinId> =
         unlockedSkinsSerialized.split(",")
@@ -131,12 +137,53 @@ data class PlayerProfileEntity(
             tier.id !in claimed && bestWaveForMap(tier.mapId) >= tier.targetWave
         }
     }
+
+    fun skinDuplicates(): Map<TowerSkinId, Int> {
+        if (skinDuplicatesSerialized.isBlank()) return emptyMap()
+        return skinDuplicatesSerialized.split(";").mapNotNull { entry ->
+            val p = entry.split(":")
+            if (p.size == 2) {
+                val id = runCatching { TowerSkinId.valueOf(p[0]) }.getOrNull()
+                val cnt = p[1].toIntOrNull()
+                if (id != null && cnt != null && cnt > 0) id to cnt else null
+            } else null
+        }.toMap()
+    }
+
+    fun totalDuplicateSkins(): Int = skinDuplicates().values.sum()
+
+    fun unlockedCarrotOutfitIds(): Set<String> =
+        unlockedCarrotOutfitsSerialized.split(",")
+            .filter { it.isNotBlank() }
+            .toSet() + "classic"
+
+    fun activeCarrotOutfit(): com.example.game.CarrotOutfit =
+        com.example.game.CarrotOutfitCatalog.findById(activeCarrotOutfitId)
+
+    fun carrotOutfitDuplicates(): Map<String, Int> {
+        if (carrotOutfitDuplicatesSerialized.isBlank()) return emptyMap()
+        return carrotOutfitDuplicatesSerialized.split(";").mapNotNull { entry ->
+            val p = entry.split(":")
+            if (p.size == 2) {
+                val cnt = p[1].toIntOrNull()
+                if (p[0].isNotBlank() && cnt != null && cnt > 0) p[0] to cnt else null
+            } else null
+        }.toMap()
+    }
+
+    fun totalDuplicateCarrotOutfits(): Int = carrotOutfitDuplicates().values.sum()
 }
 
 fun serializePermBuffs(map: Map<PermBuffId, Int>): String =
     map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key.name}:${it.value}" }
 
 fun serializeMapBestWaves(map: Map<String, Int>): String =
+    map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key}:${it.value}" }
+
+fun serializeSkinDuplicates(map: Map<TowerSkinId, Int>): String =
+    map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key.name}:${it.value}" }
+
+fun serializeCarrotOutfitDuplicates(map: Map<String, Int>): String =
     map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key}:${it.value}" }
 
 @Dao
@@ -174,7 +221,7 @@ interface ProfileDao {
 
 @Database(
     entities = [MitamaEntity::class, PlayerProfileEntity::class],
-    version = 3,
+    version = 5,
     exportSchema = false
 )
 abstract class MitamaDatabase : RoomDatabase() {
@@ -192,6 +239,22 @@ abstract class MitamaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN runeDust INTEGER NOT NULL DEFAULT 80")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN skinDuplicatesSerialized TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN activeCarrotOutfitId TEXT NOT NULL DEFAULT 'classic'")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN unlockedCarrotOutfitsSerialized TEXT NOT NULL DEFAULT 'classic'")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN carrotOutfitDuplicatesSerialized TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN outfitPityCounter INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): MitamaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -199,7 +262,7 @@ abstract class MitamaDatabase : RoomDatabase() {
                     MitamaDatabase::class.java,
                     "mitama_td.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
             }
@@ -223,8 +286,22 @@ fun MitamaSoul.toEntity(): MitamaEntity {
 }
 
 fun MitamaEntity.toDomain(): MitamaSoul {
-    val set = MitamaSet.entries.firstOrNull { it.id == setId } ?: MitamaSet.SED_GIRL
-    val rarity = runCatching { MitamaRarity.valueOf(rarityName) }.getOrDefault(MitamaRarity.COMMON)
+    val legacyMapped = when (setId) {
+        "seductress" -> MitamaSet.INFINITY_EDGE
+        "shadow" -> MitamaSet.GIANT_SLAYER
+        "watcher" -> MitamaSet.SHOJIN // overpowered execute removed!
+        "fortune" -> MitamaSet.BLOOD_GOLD
+        "claws" -> MitamaSet.LAST_WHISPER
+        "kyoukotsu" -> MitamaSet.RABADON
+        "snow" -> MitamaSet.FROZEN_HEART
+        "scarlet" -> MitamaSet.HURRICANE
+        "nuri" -> MitamaSet.SUNFIRE_AURA
+        "tomb" -> MitamaSet.JEWELED_GAUNTLET
+        else -> MitamaSet.entries.firstOrNull { it.id == setId } ?: MitamaSet.COMP_SWORD
+    }
+    val rarity = runCatching { MitamaRarity.valueOf(rarityName) }.getOrDefault(
+        if (legacyMapped.isComponent) MitamaRarity.COMMON else MitamaRarity.EPIC
+    )
     val mainType = runCatching { MitamaStatType.valueOf(mainTypeName) }.getOrDefault(MitamaStatType.ATK_PCT)
     val subs = substatsSerialized
         .split(";")
@@ -238,8 +315,8 @@ fun MitamaEntity.toDomain(): MitamaSoul {
         }
     return MitamaSoul(
         id = id,
-        set = set,
-        slot = slot,
+        set = legacyMapped,
+        slot = slot.coerceIn(1, 3),
         rarity = rarity,
         level = level,
         mainType = mainType,

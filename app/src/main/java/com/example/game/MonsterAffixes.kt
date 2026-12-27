@@ -13,7 +13,7 @@ enum class MonsterAffix(
     VIGOROUS(3, "巨躯", "巨", 5, 0xFF9D0208, "最大生命 +40%"),
     BOUNTY_MARK(4, "悬赏", "赏", 6, 0xFFD99B26, "生命 +25%，击杀金币 +60%"),
     REGEN(5, "自愈", "愈", 7, 0xFF4CA986, "每秒回复 1.8% 最大生命"),
-    SHIELDED(6, "御灵盾", "盾", 8, 0xFF3A86FF, "出场附带 35% 最大生命护盾"),
+    SHIELDED(6, "御灵盾", "盾", 11, 0xFF3A86FF, "出场附带物理/法术/真伤三系护盾"),
     HASTE_RESIST(7, "坚韧", "韧", 10, 0xFF6D4C41, "减速与冰冻时间 -45%"),
     CRIT_GUARD(8, "刚体", "刚", 12, 0xFF4A5759, "受到的暴击伤害 -30%"),
     FIREPROOF(9, "避火", "抗火", 14, 0xFFD9532F, "灼烧伤害 -60%"),
@@ -84,49 +84,50 @@ enum class BossType(
     val bodyHex: Long,
     val accentHex: Long,
     val ringHex: Long,
-    val coreDamage: Int
+    val coreDamage: Int,
+    val magicResistMult: Double = 2.4
 ) {
     OROCHI(
         1, "剧毒蟒王", "森林毒霸", "毒雾喷吐",
         "毒雾降4.2格内塔45%攻速4秒并回血10%",
         4.5f, 32.0, 3.8, 0.66f,
-        0xFF5B3B8C, 0xFFC77DFF, 0xFF9D4EDD, 5
+        0xFF5B3B8C, 0xFFC77DFF, 0xFF9D4EDD, 5, 2.5
     ),
     TENGU(
         2, "飓风鹰王", "苍穹飞皇", "羽刃旋风",
         "净化疾冲+110%移速并召唤4只闪电兔",
         4.2f, 30.0, 3.5, 0.76f,
-        0xFF216869, 0xFFFFD166, 0xFF2EC4B6, 5
+        0xFF216869, 0xFFFFD166, 0xFF2EC4B6, 5, 2.2
     ),
     IBARAKI(
         3, "巨岩魔像", "山岳铁卫", "震地重拳",
-        "封印3座防御塔3.2秒并获18%岩石护盾",
+        "封印3座防御塔3.2秒并获18%物理护盾",
         4.8f, 36.5, 4.4, 0.64f,
-        0xFF5C4D42, 0xFFFF8C24, 0xFFFF6B35, 6
+        0xFF5C4D42, 0xFFFF8C24, 0xFFFF6B35, 6, 1.9
     ),
     YUKI_ONNA(
         4, "冰霜女王", "极寒主宰", "暴风雪域",
-        "获28%极寒护盾、冰封3座塔2.8秒并缓速周围",
+        "获法术+真伤护盾、冰封3座塔2.8秒并缓速周围",
         4.5f, 33.5, 4.0, 0.67f,
-        0xFF1D4E89, 0xFF90E0EF, 0xFFEAF6FF, 5
+        0xFF1D4E89, 0xFF90E0EF, 0xFFEAF6FF, 5, 3.2
     ),
     SHUTEN(
         5, "烈焰犀王", "火山暴君", "怒火冲锋",
         "回血12%、护甲+18%、狂暴+60%并封锁1座塔",
         4.6f, 39.0, 4.6, 0.63f,
-        0xFFD62828, 0xFFFFD166, 0xFFFF7F2A, 6
+        0xFFD62828, 0xFFFFD166, 0xFFFF7F2A, 6, 2.3
     ),
     TAMAMO(
         6, "幻影狐王", "千面灵怪", "闪现分身",
         "净化突进2.5格并召唤3只泡泡盾怪",
         4.5f, 34.5, 3.8, 0.70f,
-        0xFFC9184A, 0xFFFFE066, 0xFFFF758F, 6
+        0xFFC9184A, 0xFFFFE066, 0xFFFF758F, 6, 3.0
     ),
     ARAKAWA(
         7, "深海巨鲸", "怒涛领主", "惊涛骇浪",
-        "全场友军加速+45%且获25%盾，自身减伤45%",
+        "全场友军加速并加三系护盾，自身减伤45%",
         4.4f, 38.0, 4.8, 0.65f,
-        0xFF0077B6, 0xFF90E0EF, 0xFF00B4D8, 6
+        0xFF0077B6, 0xFF90E0EF, 0xFF00B4D8, 6, 2.8
     );
 
     companion object {

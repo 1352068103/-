@@ -3,11 +3,16 @@ package com.example.game
 import androidx.compose.ui.graphics.Color
 import kotlin.random.Random
 
-enum class TowerSkinRarity(val label: String, val color: Color) {
-    FINE("优", Color(0xFF3D7EA6)),
-    RARE("珍", Color(0xFF8A4DB8)),
-    EPIC("绝", Color(0xFFD98218)),
-    MYTHIC("极", Color(0xFFC9352B))
+enum class TowerSkinRarity(
+    val label: String,
+    val color: Color,
+    val salvageDust: Int,
+    val salvageDiamonds: Int
+) {
+    FINE("优", Color(0xFF3D7EA6), 15, 20),
+    RARE("珍", Color(0xFF8A4DB8), 30, 35),
+    EPIC("绝", Color(0xFFD98218), 60, 60),
+    MYTHIC("极", Color(0xFFC9352B), 120, 100)
 }
 
 enum class TowerSkinId(
@@ -116,9 +121,10 @@ enum class AchievementId(
 }
 
 enum class GachaItemKind(val label: String, val colorHex: Long) {
-    MITAMA("芯片", 0xFF8A4DB8),
+    MITAMA("装备", 0xFF8A4DB8),
     PERM_BUFF("永久祝福", 0xFF26A65B),
-    TOWER_SKIN("塔外观", 0xFFF5B727)
+    TOWER_SKIN("塔外观", 0xFFF5B727),
+    CARROT_OUTFIT("萝卜装扮", 0xFFFF76AD)
 }
 
 data class GachaPullResult(
@@ -129,7 +135,8 @@ data class GachaPullResult(
     val isDuplicateRefund: Boolean = false,
     val soul: MitamaSoul? = null,
     val buffId: PermBuffId? = null,
-    val skinId: TowerSkinId? = null
+    val skinId: TowerSkinId? = null,
+    val carrotOutfitId: String? = null
 )
 
 object GachaPool {
@@ -166,7 +173,7 @@ object GachaPool {
                 GachaPullResult(
                     kind = GachaItemKind.TOWER_SKIN,
                     title = chosen.displayName,
-                    subtitle = if (dup) "重复外观 · 已返还 80钻石 + 40星尘" else "${chosen.rarity.label} · ${chosen.desc}",
+                    subtitle = if (dup) "重复外观×1 · 可去外观/商店分解得 ${chosen.rarity.salvageDust}金晶" else "${chosen.rarity.label} · ${chosen.desc}",
                     rarityColorHex = when (chosen.rarity) {
                         TowerSkinRarity.MYTHIC -> 0xFFFF3E6C
                         TowerSkinRarity.EPIC -> 0xFFFF8C24
@@ -212,6 +219,8 @@ object GachaPool {
                     soul = soul
                 )
             }
+
+            GachaItemKind.CARROT_OUTFIT -> CarrotOutfitGachaPool.rollOne(pityCount, emptySet())
         }
     }
 }
