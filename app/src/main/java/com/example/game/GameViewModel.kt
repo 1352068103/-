@@ -126,27 +126,58 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _snapshot = MutableStateFlow(engine.snapshot())
     val snapshot: StateFlow<GameSnapshot> = _snapshot.asStateFlow()
 
+    @Volatile private var soulByIdCache: Map<String, MitamaSoul> = emptyMap()
+    @Volatile private var equippedSoulsCache: Map<String, List<MitamaSoul>> = emptyMap()
+    @Volatile private var permBuffLevelsCache: Map<PermBuffId, Int> = emptyMap()
+
+    private fun rebuildEquippedSoulsCache() {
+        val byId = soulByIdCache
+        val eq = _equippedMap.value
+        if (eq.isEmpty() || byId.isEmpty()) {
+            equippedSoulsCache = emptyMap()
+            return
+        }
+        equippedSoulsCache = eq.mapValues { (_, slots) ->
+            slots.values.mapNotNull { byId[it] }
+        }
+    }
+
     init {
         engine.equippedSoulsProvider = { towerId ->
-            getEquippedSoulsForTower(towerId)
+            equippedSoulsCache[towerId] ?: emptyList()
         }
         engine.permBuffLevelsProvider = {
-            profileFlow.value.permBuffLevels()
+            permBuffLevelsCache
         }
         engine.onSfx = { sfx -> audioEngine.play(sfx) }
+        viewModelScope.launch {
+            soulsFlow.collect { list ->
+                soulByIdCache = list.associateBy { it.id }
+                rebuildEquippedSoulsCache()
+            }
+        }
+        viewModelScope.launch {
+            _equippedMap.collect {
+                rebuildEquippedSoulsCache()
+            }
+        }
+        viewModelScope.launch {
+            profileFlow.collect { profile ->
+                permBuffLevelsCache = profile.permBuffLevels()
+            }
+        }
         viewModelScope.launch {
             repository.ensureInitialized(MitamaGenerator.generateStarterSouls())
         }
     }
 
-    fun getEquippedSoulsForTower(towerId: String): List<MitamaSoul> {
-        val slots = _equippedMap.value[towerId] ?: return emptyList()
-        val byId = soulsFlow.value.associateBy { it.id }
-        return slots.values.mapNotNull { byId[it] }
-    }
+    fun getEquippedSoulsForTower(towerId: String): List<MitamaSoul> =
+        equippedSoulsCache[towerId] ?: emptyList()
 
     fun stepFrame(dtSeconds: Float) {
         if (_ui.value.screen != AppScreen.BATTLE) return
+        val st = engine.status
+        if (st == GameStatus.PAUSED || st == GameStatus.GAME_OVER || st == GameStatus.RELIC_PICK) return
         engine.tick(dtSeconds)
         _snapshot.value = engine.snapshot()
     }
@@ -369,6 +400,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val id = _ui.value.selectedTowerId ?: return
         engine.cycleTargetMode(id)
         refreshSnapshot()
+    }
+
+    fun collectSunAt(wx: Float, wy: Float): Boolean {
+        val collected = engine.collectSunAt(wx, wy) ?: return false
+        refreshSnapshot()
+        showToast("拾取阳光 +${collected} 金币")
+        return true
+    }
+
+    fun usePlantFoodOnSelectedTower() {
+        val id = _ui.value.selectedTowerId ?: return
+        if (engine.activatePlantFood(id)) {
+            refreshSnapshot()
+            showToast("能量豆大招已激活！攻速×2.6 攻击×1.65 持续7秒")
+        } else {
+            showToast("能量豆不足（击杀精英/首领或开宝箱掉落）")
+        }
     }
 
     fun startNextWave() {

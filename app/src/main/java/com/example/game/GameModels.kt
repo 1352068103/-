@@ -303,12 +303,12 @@ enum class MonsterKind(
     val coreDamage: Int
 ) {
     NORMAL("粉泥怪", 1.0, 1.0, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1),
-    FAST("闪电兔", 0.72, 0.6, 1.48f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1),
-    ARMORED("铁甲龟", 1.75, 2.2, 0.76f, 1.35f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1),
-    SHIELDED("泡泡怪", 1.35, 1.6, 0.96f, 1.25f, 0.32f, 0xFF2A6F97, 0xFF90E0EF, 1),
-    SWARM("小飞鼠", 0.55, 0.5, 1.28f, 0.8f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1),
-    ELITE("尖角王", 3.6, 1.9, 0.85f, 2.8f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2),
-    BOSS("巨型首领", 12.5, 2.6, 0.62f, 8.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5)
+    FAST("闪电兔", 0.78, 0.65, 1.52f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1),
+    ARMORED("铁甲龟", 2.15, 2.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1),
+    SHIELDED("泡泡怪", 1.65, 1.9, 0.98f, 1.30f, 0.32f, 0xFF2A6F97, 0xFF90E0EF, 1),
+    SWARM("小飞鼠", 0.62, 0.55, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1),
+    ELITE("尖角王", 4.8, 2.4, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2),
+    BOSS("巨型首领", 24.0, 3.2, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5)
 }
 
 data class Monster(
@@ -335,7 +335,7 @@ data class Monster(
     var hitFlash: Float = 0f,
     val affixes: List<MonsterAffix> = emptyList(),
     var shield: Double = 0.0,
-    val maxShield: Double = 0.0,
+    var maxShield: Double = 0.0,
     val bossType: BossType? = null,
     var skillCooldown: Float = 0f,
     val skillMaxCooldown: Float = 0f,
@@ -344,7 +344,9 @@ data class Monster(
     var damageReductionTimer: Float = 0f,
     var warlordBoosted: Boolean = false,
     val isSummoned: Boolean = false,
-    val pathIndex: Int = 0
+    val pathIndex: Int = 0,
+    var poleVaultUsed: Boolean = false,
+    var impThrowUsed: Boolean = false
 )
 
 enum class ObstacleKind(val label: String, val baseHp: Double, val goldBonus: Int, val colorHex: Long) {
@@ -381,7 +383,8 @@ data class TowerInstance(
     var kills: Int = 0,
     var sealTimer: Float = 0f,
     var slowAuraTimer: Float = 0f,
-    var slowAuraFactor: Float = 0f
+    var slowAuraFactor: Float = 0f,
+    var overdriveTimer: Float = 0f
 )
 
 data class Projectile(
@@ -432,6 +435,23 @@ data class FloatingText(
     var life: Float,
     val maxLife: Float,
     val isLarge: Boolean = false
+)
+
+data class SunOrb(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val goldValue: Int,
+    var life: Float,
+    val maxLife: Float
+)
+
+data class LawnmowerSweep(
+    val id: Long,
+    val pathIndex: Int,
+    var progress: Float,
+    var x: Float,
+    var y: Float
 )
 
 enum class BgmTrack(val label: String) {
@@ -565,5 +585,9 @@ data class GameSnapshot(
     val unlockedAffixCount: Int = 0,
     val nextBossWave: Int = 10,
     val nextBossType: BossType = BossType.OROCHI,
+    val plantFood: Int = 1,
+    val lawnmowersLeft: Int = 1,
+    val sunOrbs: List<SunOrb> = emptyList(),
+    val lawnmowers: List<LawnmowerSweep> = emptyList(),
     val frameVersion: Long = 0L
 )

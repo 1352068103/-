@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.game.AppScreen
+import com.example.game.GameStatus
 import com.example.game.GameViewModel
 import com.example.ui.BattleScreen
 import com.example.ui.CodexDialog
@@ -106,16 +107,24 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
     val souls by viewModel.soulsFlow.collectAsStateWithLifecycle()
     val equippedMap by viewModel.equippedMap.collectAsStateWithLifecycle()
 
-    LaunchedEffect(ui.screen) {
-        if (ui.screen == AppScreen.BATTLE) {
-            var lastNanos = 0L
+    LaunchedEffect(ui.screen, snapshot.status) {
+        if (ui.screen == AppScreen.BATTLE &&
+            (snapshot.status == GameStatus.RUNNING || snapshot.status == GameStatus.PREPARING)
+        ) {
+            var lastStepNanos = 0L
+            val minIntervalNs = if (snapshot.status == GameStatus.PREPARING) 40_000_000L else 22_000_000L
             while (true) {
                 withFrameNanos { frameNanos ->
-                    if (lastNanos != 0L) {
-                        val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                        viewModel.stepFrame(dt)
+                    if (lastStepNanos == 0L) {
+                        lastStepNanos = frameNanos
+                    } else {
+                        val deltaNs = frameNanos - lastStepNanos
+                        if (deltaNs >= minIntervalNs) {
+                            lastStepNanos = frameNanos
+                            val dt = (deltaNs / 1_000_000_000f).coerceIn(0f, 0.05f)
+                            viewModel.stepFrame(dt)
+                        }
                     }
-                    lastNanos = frameNanos
                 }
             }
         }
@@ -160,6 +169,8 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             equippedMap = equippedMap,
                             equippedSoulsForSelected = selectedTowerSouls,
                             onTileTap = { x, y -> viewModel.playClick(); viewModel.handleTileTap(x, y) },
+                            onSunTap = { wx, wy -> viewModel.collectSunAt(wx, wy) },
+                            onUsePlantFood = { viewModel.playClick(); viewModel.usePlantFoodOnSelectedTower() },
                             onSelectCategory = { viewModel.playClick(); viewModel.selectCategory(it) },
                             onSelectBuildType = { viewModel.playClick(); viewModel.selectBuildType(it) },
                             onUpgradeTower = { viewModel.playClick(); viewModel.upgradeSelectedTower() },
@@ -227,38 +238,46 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
             }
         }
 
-        // Non-blocking compact floating notification pill at Top-End (never covers bottom dock!)
+        // Non-blocking compact floating notification pill pinned on the Left (below minimap / boss mini-hud)
+        val hasLeftBossHud = ui.screen == AppScreen.BATTLE && snapshot.activeBoss != null
         AnimatedVisibility(
             visible = ui.toastMessage != null,
             enter = fadeIn() + slideInVertically { -it / 2 },
             exit = fadeOut() + slideOutVertically { -it / 2 },
             modifier = Modifier
-                .align(Alignment.TopEnd)
+                .align(Alignment.TopStart)
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .padding(top = if (ui.screen == AppScreen.BATTLE) 54.dp else 44.dp, end = 12.dp)
+                .padding(
+                    top = when {
+                        ui.screen != AppScreen.BATTLE -> 44.dp
+                        hasLeftBossHud -> 152.dp
+                        else -> 88.dp
+                    },
+                    start = 10.dp
+                )
         ) {
             Surface(
-                color = Color(0xEB152E24),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.2.dp, ImperialGoldBright.copy(alpha = 0.85f)),
-                shadowElevation = 6.dp,
-                modifier = Modifier.widthIn(max = 340.dp)
+                color = Color(0xE6152E24),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, ImperialGoldBright.copy(alpha = 0.80f)),
+                shadowElevation = 4.dp,
+                modifier = Modifier.widthIn(max = 216.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Icon(
                         Icons.Rounded.AutoAwesome,
                         contentDescription = null,
                         tint = ImperialGoldBright,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = ui.toastMessage.orEmpty(),
                         color = Color(0xFFFFF8E8),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )

@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +37,10 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -87,8 +91,12 @@ fun GameMapCanvas(
     resetSignal: Int,
     onTileTap: (Int, Int) -> Unit,
     onTileLongPress: (Int, Int) -> Unit = { _, _ -> },
+    onSunTap: (Float, Float) -> Boolean = { _, _ -> false },
     modifier: Modifier = Modifier
 ) {
+    val latestOnTileTap by rememberUpdatedState(onTileTap)
+    val latestOnTileLongPress by rememberUpdatedState(onTileLongPress)
+    val latestOnSunTap by rememberUpdatedState(onSunTap)
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember(resetSignal, snapshot.map.id) { mutableFloatStateOf(1.0f) }
     var panX by remember(resetSignal, snapshot.map.id) { mutableFloatStateOf(0f) }
@@ -106,23 +114,11 @@ fun GameMapCanvas(
             MapTheme.SAKURA -> R.drawable.img_bg_sakura
             MapTheme.VOLCANO -> R.drawable.img_bg_volcano
         }
-        runCatching { BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap() }.getOrNull()
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+        runCatching { BitmapFactory.decodeResource(context.resources, resId, opts)?.asImageBitmap() }.getOrNull()
     }
     val carrotSprite = remember(context) {
         runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.img_core_carrot)?.asImageBitmap() }.getOrNull()
-    }
-    val monsterSprites = remember(context) {
-        mapOf(
-            MonsterKind.NORMAL to R.drawable.img_monster_slime,
-            MonsterKind.FAST to R.drawable.img_monster_rabbit,
-            MonsterKind.ARMORED to R.drawable.img_monster_turtle,
-            MonsterKind.SHIELDED to R.drawable.img_monster_bubble,
-            MonsterKind.SWARM to R.drawable.img_monster_bat,
-            MonsterKind.ELITE to R.drawable.img_monster_elite,
-            MonsterKind.BOSS to R.drawable.img_monster_boss
-        ).mapNotNull { (k, res) ->
-            runCatching { BitmapFactory.decodeResource(context.resources, res)?.asImageBitmap() }.getOrNull()?.let { k to it }
-        }.toMap()
     }
     val baseTile = remember(canvasSize, map.cols, map.rows) {
         if (canvasSize.width == 0 || canvasSize.height == 0) 48f
@@ -165,6 +161,96 @@ fun GameMapCanvas(
         }
     }
 
+    val originXCam = (canvasSize.width - worldW) * 0.5f + panX
+    val originYCam = (canvasSize.height - worldH) * 0.5f + panY
+
+    val cachedPathStrokes = remember(map.id, originXCam, originYCam, tileW, tileH) {
+        map.paths.map { route ->
+            val corners = mutableListOf<Pair<Float, Float>>()
+            route.forEachIndexed { idx, p ->
+                val cx = originXCam + (p.first + 0.5f) * tileW
+                val cy = originYCam + (p.second + 0.5f) * tileH
+                if (idx == 0 || idx == route.lastIndex) {
+                    corners.add(cx to cy)
+                } else {
+                    val prev = route[idx - 1]
+                    val next = route[idx + 1]
+                    val dx1 = p.first - prev.first
+                    val dy1 = p.second - prev.second
+                    val dx2 = next.first - p.first
+                    val dy2 = next.second - p.second
+                    if (dx1 != dx2 || dy1 != dy2) {
+                        corners.add(cx to cy)
+                    }
+                }
+            }
+            Path().apply {
+                if (corners.isNotEmpty()) {
+                    moveTo(corners.first().first, corners.first().second)
+                    val rX = tileW * 0.44f
+                    val rY = tileH * 0.44f
+                    for (i in 1 until corners.lastIndex) {
+                        val pPrev = corners[i - 1]
+                        val pCurr = corners[i]
+                        val pNext = corners[i + 1]
+                        val v1x = pCurr.first - pPrev.first
+                        val v1y = pCurr.second - pPrev.second
+                        val len1 = kotlin.math.hypot(v1x, v1y).coerceAtLeast(1f)
+                        val v2x = pNext.first - pCurr.first
+                        val v2y = pNext.second - pCurr.second
+                        val len2 = kotlin.math.hypot(v2x, v2y).coerceAtLeast(1f)
+                        val cut1 = min(min(rX, rY), len1 * 0.46f)
+                        val cut2 = min(min(rX, rY), len2 * 0.46f)
+                        val inX = pCurr.first - (v1x / len1) * cut1
+                        val inY = pCurr.second - (v1y / len1) * cut1
+                        val outX = pCurr.first + (v2x / len2) * cut2
+                        val outY = pCurr.second + (v2y / len2) * cut2
+                        lineTo(inX, inY)
+                        quadraticTo(pCurr.first, pCurr.second, outX, outY)
+                    }
+                    if (corners.size > 1) {
+                        lineTo(corners.last().first, corners.last().second)
+                    }
+                }
+            }
+        }
+    }
+
+    val auraLinks = remember(snapshot.towers.size, snapshot.towers, equippedMap, snapshot.relics.size) {
+        engine.getAuraLinks()
+    }
+    val auraCountByTowerId = remember(auraLinks) {
+        auraLinks.groupingBy { it.second.id }.eachCount()
+    }
+    val selectedTowerStats = remember(selectedTowerId, snapshot.towers, equippedMap, snapshot.relics.size, snapshot.gold / 100, snapshot.coreHp) {
+        snapshot.towers.firstOrNull { it.id == selectedTowerId }?.let { engine.computeTowerStats(it) }
+    }
+    val backdropBrush = remember(theme) {
+        Brush.linearGradient(listOf(Color(theme.backdropTopHex), Color(theme.backdropBottomHex)))
+    }
+    val pathDashIntervals = remember(tilePx) { floatArrayOf(tilePx * 0.24f, tilePx * 0.34f) }
+    val auraDashIntervals = remember { floatArrayOf(10f, 8f) }
+    val previewDashIntervals = remember { floatArrayOf(14f, 8f) }
+    val boldTypeface = remember { Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+    val floatingFillPaint = remember(boldTypeface) {
+        Paint().apply {
+            isAntiAlias = true
+            textAlign = Paint.Align.CENTER
+            typeface = boldTypeface
+            style = Paint.Style.FILL
+        }
+    }
+    val floatingStrokePaint = remember(boldTypeface) {
+        Paint().apply {
+            isAntiAlias = true
+            textAlign = Paint.Align.CENTER
+            typeface = boldTypeface
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         Canvas(
             modifier = Modifier
@@ -184,10 +270,13 @@ fun GameMapCanvas(
                         onTap = { offset ->
                             val originX = (canvasSize.width - worldW) * 0.5f + panX
                             val originY = (canvasSize.height - worldH) * 0.5f + panY
-                            val gx = ((offset.x - originX) / tileW).toInt()
-                            val gy = ((offset.y - originY) / tileH).toInt()
+                            val wx = (offset.x - originX) / tileW
+                            val wy = (offset.y - originY) / tileH
+                            if (latestOnSunTap(wx, wy)) return@detectTapGestures
+                            val gx = wx.toInt()
+                            val gy = wy.toInt()
                             if (gx in 0 until map.cols && gy in 0 until map.rows) {
-                                onTileTap(gx, gy)
+                                latestOnTileTap(gx, gy)
                             }
                         },
                         onLongPress = { offset ->
@@ -196,7 +285,7 @@ fun GameMapCanvas(
                             val gx = ((offset.x - originX) / tileW).toInt()
                             val gy = ((offset.y - originY) / tileH).toInt()
                             if (gx in 0 until map.cols && gy in 0 until map.rows) {
-                                onTileLongPress(gx, gy)
+                                latestOnTileLongPress(gx, gy)
                             }
                         }
                     )
@@ -206,11 +295,7 @@ fun GameMapCanvas(
             val frameTick = snapshot.frameVersion
 
             // Themed outer backdrop outside map frame
-            drawRect(
-                brush = Brush.linearGradient(
-                    listOf(Color(theme.backdropTopHex), Color(theme.backdropBottomHex))
-                )
-            )
+            drawRect(brush = backdropBrush)
 
             val originX = (size.width - worldW) * 0.5f + panX
             val originY = (size.height - worldH) * 0.5f + panY
@@ -295,56 +380,8 @@ fun GameMapCanvas(
                 }
             }
 
-            // 2. Render EVERY monster route path with smooth rounded bends, beveled borders & animated dashes
-            val pathStrokes = map.paths.map { route ->
-                val corners = mutableListOf<Pair<Float, Float>>()
-                route.forEachIndexed { idx, p ->
-                    val cx = originX + (p.first + 0.5f) * tileW
-                    val cy = originY + (p.second + 0.5f) * tileH
-                    if (idx == 0 || idx == route.lastIndex) {
-                        corners.add(cx to cy)
-                    } else {
-                        val prev = route[idx - 1]
-                        val next = route[idx + 1]
-                        val dx1 = p.first - prev.first
-                        val dy1 = p.second - prev.second
-                        val dx2 = next.first - p.first
-                        val dy2 = next.second - p.second
-                        if (dx1 != dx2 || dy1 != dy2) {
-                            corners.add(cx to cy)
-                        }
-                    }
-                }
-                Path().apply {
-                    if (corners.isNotEmpty()) {
-                        moveTo(corners.first().first, corners.first().second)
-                        val rX = tileW * 0.44f
-                        val rY = tileH * 0.44f
-                        for (i in 1 until corners.lastIndex) {
-                            val pPrev = corners[i - 1]
-                            val pCurr = corners[i]
-                            val pNext = corners[i + 1]
-                            val v1x = pCurr.first - pPrev.first
-                            val v1y = pCurr.second - pPrev.second
-                            val len1 = kotlin.math.hypot(v1x, v1y).coerceAtLeast(1f)
-                            val v2x = pNext.first - pCurr.first
-                            val v2y = pNext.second - pCurr.second
-                            val len2 = kotlin.math.hypot(v2x, v2y).coerceAtLeast(1f)
-                            val cut1 = min(min(rX, rY), len1 * 0.46f)
-                            val cut2 = min(min(rX, rY), len2 * 0.46f)
-                            val inX = pCurr.first - (v1x / len1) * cut1
-                            val inY = pCurr.second - (v1y / len1) * cut1
-                            val outX = pCurr.first + (v2x / len2) * cut2
-                            val outY = pCurr.second + (v2y / len2) * cut2
-                            lineTo(inX, inY)
-                            quadraticTo(pCurr.first, pCurr.second, outX, outY)
-                        }
-                        if (corners.size > 1) {
-                            lineTo(corners.last().first, corners.last().second)
-                        }
-                    }
-                }
-            }
+            // 2. Render EVERY monster route path with cached smooth rounded bends, beveled borders & animated dashes
+            val pathStrokes = cachedPathStrokes
             pathStrokes.forEach { ps ->
                 drawPath(ps, color = Color(theme.pathShadowHex), style = Stroke(width = tilePx * 0.96f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
@@ -365,7 +402,7 @@ fun GameMapCanvas(
                         width = tilePx * 0.09f,
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(tilePx * 0.24f, tilePx * 0.34f), (frameTick * -0.95f))
+                        pathEffect = PathEffect.dashPathEffect(pathDashIntervals, (frameTick * -0.95f))
                     )
                 )
             }
@@ -452,17 +489,28 @@ fun GameMapCanvas(
                 )
             }
 
-            // 5. Sacred Smiling Golden Carrot Core (real Nano Banana sprite!)
+            // 5. Sacred Smiling Golden Carrot Core + Parked PvZ Lawnmower!
             val endTile = map.coreTile
+            val coreCx = originX + (endTile.first + 0.5f) * tileW
+            val coreCy = originY + (endTile.second + 0.5f) * tileH
             drawCuteCarrotCore(
-                cx = originX + (endTile.first + 0.5f) * tileW,
-                cy = originY + (endTile.second + 0.5f) * tileH,
+                cx = coreCx,
+                cy = coreCy,
                 tilePx = tilePx,
                 hp = snapshot.coreHp,
                 maxHp = snapshot.maxCoreHp,
                 tick = frameTick,
                 carrotSprite = carrotSprite
             )
+            if (snapshot.lawnmowersLeft > 0) {
+                drawLawnmowerFancy(
+                    cx = coreCx - tileW * 0.52f,
+                    cy = coreCy + tileH * 0.24f,
+                    tilePx = tilePx * 0.72f,
+                    tick = frameTick,
+                    isActive = false
+                )
+            }
 
             // 6. Destructible Obstacles (Carrot Fantasy style!)
             snapshot.obstacles.forEach { obs ->
@@ -471,8 +519,7 @@ fun GameMapCanvas(
                 drawObstacleFancy(cx, cy, tilePx, obs, obs.id == snapshot.focusedObstacleId)
             }
 
-            // 7. Stackable Aura Connection Beams (behind towers)
-            val auraLinks = engine.getAuraLinks()
+            // 7. Stackable Aura Connection Beams (behind towers, cached outside draw pass)
             auraLinks.forEach { (aura, target, colorHex) ->
                 val aPos = Offset(originX + (aura.gx + 0.5f) * tileW, originY + (aura.gy + 0.5f) * tileH)
                 val tPos = Offset(originX + (target.gx + 0.5f) * tileW, originY + (target.gy + 0.5f) * tileH)
@@ -481,14 +528,14 @@ fun GameMapCanvas(
                     start = aPos,
                     end = tPos,
                     strokeWidth = (tilePx * 0.065f).coerceAtLeast(2f),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), -(frameTick * 1.4f))
+                    pathEffect = PathEffect.dashPathEffect(auraDashIntervals, -(frameTick * 1.4f))
                 )
             }
 
             // 8. Selected Tower OR Pending Placement Ghost + Range Ring + Live Aura Preview!
             val selectedTower = snapshot.towers.firstOrNull { it.id == selectedTowerId }
-            if (selectedTower != null) {
-                val stats = engine.computeTowerStats(selectedTower)
+            if (selectedTower != null && selectedTowerStats != null) {
+                val stats = selectedTowerStats
                 val cx = originX + (selectedTower.gx + 0.5f) * tileW
                 val cy = originY + (selectedTower.gy + 0.5f) * tileH
                 val rx = stats.rangeTiles * tileW
@@ -533,7 +580,7 @@ fun GameMapCanvas(
                         size = Size(rx * 2f, ry * 2f),
                         style = Stroke(
                             width = 3f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f), -(frameTick * 0.8f))
+                            pathEffect = PathEffect.dashPathEffect(previewDashIntervals, -(frameTick * 0.8f))
                         )
                     )
                     // Preview aura connection links from/to existing towers!
@@ -591,13 +638,13 @@ fun GameMapCanvas(
                 drawLine(bracketColor, Offset(left + tileW - padX, top + tileH - padY - bl), Offset(left + tileW - padX, top + tileH - padY), sw, StrokeCap.Round)
             }
 
-            // 9. Towers (all 20 unique silhouettes + equipped Tower Skin!)
+            // 9. Towers (14 distinct active towers + equipped Tower Skin + cached aura counts!)
             snapshot.towers.forEach { tower ->
                 val cx = originX + (tower.gx + 0.5f) * tileW
                 val cy = originY + (tower.gy + 0.5f) * tileH
-                val stats = engine.computeTowerStats(tower)
+                val auraCount = auraCountByTowerId[tower.id] ?: 0
                 val soulCount = equippedMap[tower.id]?.size ?: 0
-                drawTowerFancy(cx, cy, tilePx, tower, tower.id == selectedTowerId, stats.stackedAuraSources, soulCount, activeSkin, frameTick)
+                drawTowerFancy(cx, cy, tilePx, tower, tower.id == selectedTowerId, auraCount, soulCount, activeSkin, frameTick)
             }
 
             // 10. Ring effects (AoE / pulse / boss skills)
@@ -628,8 +675,7 @@ fun GameMapCanvas(
                         style = Stroke(width = 2.6f)
                     )
                 }
-                val sprite = if (m.bossType != null) monsterSprites[MonsterKind.BOSS] else monsterSprites[m.kind]
-                drawMonsterFancy(cx, cy, tilePx, m, frameTick, sprite)
+                drawMonsterFancy(cx, cy, tilePx, m, frameTick)
             }
 
             // 12. Beams & Chain Lightning
@@ -655,34 +701,45 @@ fun GameMapCanvas(
                 }
             }
 
-            // 13. Projectiles
+            // 13. Glossy 3D Candy Projectiles
             snapshot.projectiles.forEach { p ->
                 val px = originX + p.x * tileW
                 val py = originY + p.y * tileH
                 val r = when (p.type) {
-                    TowerType.METEOR_MORTAR -> tilePx * 0.22f
-                    TowerType.FLAME_CANNON, TowerType.BLIZZARD -> tilePx * 0.16f
-                    else -> tilePx * 0.12f
+                    TowerType.METEOR_MORTAR -> tilePx * 0.24f
+                    TowerType.FLAME_CANNON, TowerType.BLIZZARD -> tilePx * 0.17f
+                    else -> tilePx * 0.13f
                 }
-                drawCircle(color = Color(p.type.accentHex), radius = r, center = Offset(px, py))
-                drawCircle(color = Color.White.copy(alpha = 0.85f), radius = r * 0.45f, center = Offset(px, py))
+                val base = Color(p.type.colorHex)
+                val acc = Color(p.type.accentHex)
+                drawCircle(color = base, radius = r, center = Offset(px, py))
+                drawCircle(color = acc, radius = r * 0.82f, center = Offset(px - r * 0.08f, py - r * 0.08f))
+                drawCircle(color = Color.White.copy(alpha = 0.90f), radius = r * 0.36f, center = Offset(px - r * 0.26f, py - r * 0.26f))
             }
 
-            // 14. Floating damage, crit, gold & skill text (thick cartoon outline + juicy bounce pop!)
-            val fillPaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
-                style = android.graphics.Paint.Style.FILL
+            // 13.5 Active Sweeping PvZ Lawnmowers & Collectible Falling Sun Orbs!
+            snapshot.lawnmowers.forEach { lm ->
+                drawLawnmowerFancy(
+                    cx = originX + lm.x * tileW,
+                    cy = originY + lm.y * tileH,
+                    tilePx = tilePx,
+                    tick = frameTick,
+                    isActive = true
+                )
             }
-            val strokePaint = android.graphics.Paint().apply {
-                isAntiAlias = true
-                textAlign = android.graphics.Paint.Align.CENTER
-                typeface = fillPaint.typeface
-                style = android.graphics.Paint.Style.STROKE
-                strokeJoin = android.graphics.Paint.Join.ROUND
-                strokeCap = android.graphics.Paint.Cap.ROUND
+            snapshot.sunOrbs.forEach { orb ->
+                drawSunOrbFancy(
+                    cx = originX + orb.x * tileW,
+                    cy = originY + orb.y * tileH,
+                    tilePx = tilePx,
+                    orb = orb,
+                    tick = frameTick
+                )
             }
+
+            // 14. Floating damage, crit, gold & skill text (cached Paint objects, zero per-frame allocation!)
+            val fillPaint = floatingFillPaint
+            val strokePaint = floatingStrokePaint
             val nc = drawContext.canvas.nativeCanvas
             snapshot.floatingTexts.forEach { ft ->
                 val lifeFrac = (ft.life / ft.maxLife.coerceAtLeast(0.01f)).coerceIn(0f, 1f)

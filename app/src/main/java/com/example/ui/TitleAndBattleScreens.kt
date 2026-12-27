@@ -44,10 +44,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Pause
@@ -550,6 +552,8 @@ fun BattleScreen(
     equippedMap: Map<String, Map<Int, String>>,
     equippedSoulsForSelected: List<MitamaSoul>,
     onTileTap: (Int, Int) -> Unit,
+    onSunTap: (Float, Float) -> Boolean = { _, _ -> false },
+    onUsePlantFood: () -> Unit = {},
     onSelectCategory: (TowerCategory) -> Unit,
     onSelectBuildType: (TowerType?) -> Unit,
     onUpgradeTower: () -> Unit,
@@ -620,7 +624,7 @@ fun BattleScreen(
                         )
                     }
                     Text(
-                        "×${String.format("%.1f", snapshot.monsterHpMultPreview)} 甲${BalanceFormulas.formatCompact(snapshot.monsterArmorPreview)} 词${snapshot.unlockedAffixCount}/20",
+                        "×${String.format("%.1f", snapshot.monsterHpMultPreview)} 甲${BalanceFormulas.formatCompact(snapshot.monsterArmorPreview)} 词${snapshot.unlockedAffixCount}/22",
                         color = Color(0xFFCDE8D4),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1
@@ -634,6 +638,8 @@ fun BattleScreen(
                 ) {
                     HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", Color(0xFFFF6B6B))
                     HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), ImperialGoldBright)
+                    HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", Color(0xFF4ADE80))
+                    HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", Color(0xFFFF9F1C))
                     HudBadge(Icons.Rounded.AutoAwesome, "${profile.soulEssence}", Color(0xFFE0B8FF))
                 }
 
@@ -744,6 +750,7 @@ fun BattleScreen(
                 activeSkin = profile.activeSkin(),
                 resetSignal = resetSignal,
                 onTileTap = onTileTap,
+                onSunTap = onSunTap,
                 onTileLongPress = { gx, gy ->
                     val tower = snapshot.towers.firstOrNull { it.gx == gx && it.gy == gy }
                     if (tower != null) {
@@ -754,13 +761,13 @@ fun BattleScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Live Boss HP & Exclusive Skill Bar (compact floating top-center)
+            // Compact Boss HP & Exclusive Skill Bar pinned on Top-Left (below minimap)
             Column(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth(0.58f)
-                    .padding(top = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .align(Alignment.TopStart)
+                    .padding(start = 10.dp, top = 48.dp)
+                    .widthIn(max = 216.dp),
+                horizontalAlignment = Alignment.Start
             ) {
                 AnimatedVisibility(visible = snapshot.activeBoss != null) {
                     snapshot.activeBoss?.let { bossMonster ->
@@ -773,104 +780,95 @@ fun BattleScreen(
                     exit = fadeOut()
                 ) {
                     Surface(
-                        color = Color(0xEE8C2018),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.2.dp, ImperialGoldBright),
-                        modifier = Modifier.padding(top = 4.dp)
+                        color = Color(0xE88C2018),
+                        shape = RoundedCornerShape(7.dp),
+                        border = BorderStroke(1.dp, ImperialGoldBright),
+                        modifier = Modifier.padding(top = 3.dp)
                     ) {
                         Text(
                             text = snapshot.bossSkillBanner.orEmpty(),
                             color = Color(0xFFFFF8E8),
-                            style = MaterialTheme.typography.labelLarge,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 4.dp, horizontal = 10.dp)
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(vertical = 3.dp, horizontal = 7.dp)
                         )
                     }
                 }
             }
 
-            // Sleek Floating Tower Placement Bar (shows live status, confirm button & cancel!)
+            // Compact Left-Side Build Prompt Pill (tiny footprint, never blocks center!)
             val showPlacementBar = selectedTower == null && (ui.selectedBuildType != null || ui.pendingBuildTile != null)
             androidx.compose.animation.AnimatedVisibility(
                 visible = showPlacementBar && !ui.showStoryIntro,
                 enter = fadeIn() + slideInVertically { it / 2 },
                 exit = fadeOut() + slideOutVertically { it / 2 },
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .align(Alignment.BottomStart)
+                    .padding(start = 10.dp, bottom = 6.dp)
             ) {
                 val buildType = ui.selectedBuildType
                 val hasTile = ui.pendingBuildTile != null
                 val affordable = buildType != null && snapshot.gold >= buildType.cost
                 val accent = buildType?.let { Color(it.accentHex) } ?: Color(0xFFFFE066)
                 Surface(
-                    color = Color(0xEB12261F),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, if (buildType != null && !affordable) Color(0xFFFF6B6B) else accent),
-                    modifier = Modifier.widthIn(max = 560.dp)
+                    color = Color(0xE612261F),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.2.dp, if (buildType != null && !affordable) Color(0xFFFF6B6B) else accent),
+                    modifier = Modifier.widthIn(max = 228.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         if (buildType != null) {
-                            TowerArtBadge(type = buildType, size = 34.dp)
+                            TowerArtBadge(type = buildType, size = 22.dp)
                         }
                         Column(modifier = Modifier.weight(1f, fill = false)) {
                             Text(
                                 text = when {
-                                    buildType != null && hasTile -> "准备建造 · ${buildType.displayName}"
-                                    buildType != null -> "正在建造 · ${buildType.displayName} (${buildType.cost}金)"
-                                    else -> "已选中空地"
+                                    buildType != null && !affordable -> "${buildType.displayName} 差${buildType.cost - snapshot.gold}金"
+                                    buildType != null -> "建造·${buildType.displayName}(${buildType.cost}金)"
+                                    else -> "点下方炮塔建造"
                                 },
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1
-                            )
-                            Text(
-                                text = when {
-                                    buildType != null && !affordable -> "金币还差 ${buildType.cost - snapshot.gold} 金 · 打怪或自动拆金矿赚金"
-                                    buildType != null -> "点击亮起的绿格直接建造 · 长按卡片看详解"
-                                    else -> "点击下方任意炮塔，将直接建在选中空地"
-                                },
-                                color = if (buildType != null && !affordable) Color(0xFFFFB0A8) else Color(0xFFD6EEDD),
-                                style = MaterialTheme.typography.labelSmall,
+                                color = if (buildType != null && !affordable) Color(0xFFFFB0A8) else Color.White,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                        }
-                        if (buildType != null && hasTile) {
-                            Button(
-                                onClick = onConfirmBuild,
-                                enabled = affordable,
-                                colors = ButtonDefaults.buttonColors(containerColor = Jade, contentColor = Color.White),
-                                shape = RoundedCornerShape(9.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(48.dp).testTag("confirm_build_button")
-                            ) {
-                                Text("建造 ${buildType.cost}金", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                            if (buildType != null && hasTile && affordable) {
+                                Text(
+                                    text = "点绿格即可放塔",
+                                    color = Color(0xFFD6EEDD),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    maxLines = 1
+                                )
                             }
                         }
                         if (buildType != null) {
-                            OutlinedButton(
+                            IconButton(
                                 onClick = { inspectBuildType = buildType },
-                                border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
-                                shape = RoundedCornerShape(9.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                                modifier = Modifier.height(48.dp).testTag("placement_info_button")
+                                modifier = Modifier.testTag("placement_info_button")
                             ) {
-                                Text("详情", color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                Icon(
+                                    Icons.Rounded.Info,
+                                    contentDescription = "详情",
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
-                        OutlinedButton(
+                        IconButton(
                             onClick = onClearPlacement,
-                            border = BorderStroke(1.dp, Color(0x88FFFFFF)),
-                            shape = RoundedCornerShape(9.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            modifier = Modifier.height(48.dp).testTag("cancel_placement_button")
+                            modifier = Modifier.testTag("cancel_placement_button")
                         ) {
-                            Text("取消", color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "取消",
+                                tint = Color(0xFFD6EEDD),
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 }
@@ -1006,7 +1004,9 @@ fun BattleScreen(
                         engine = engine,
                         equippedSouls = equippedSoulsForSelected,
                         gold = snapshot.gold,
+                        plantFood = snapshot.plantFood,
                         onUpgrade = onUpgradeTower,
+                        onUsePlantFood = onUsePlantFood,
                         onSell = onSellTower,
                         onCycleTarget = onCycleTarget,
                         onOpenShrine = { onOpenShrineForTower(selectedTower.id) },
@@ -1052,7 +1052,9 @@ fun BattleScreen(
                     Box(modifier = Modifier.width(1.dp).height(34.dp).background(Color(0x449AC9A6)))
 
                     // Compact Horizontal Tower Cards
-                    val towersInCat = TowerType.entries.filter { it.category == ui.selectedCategory }
+                    val towersInCat = remember(ui.selectedCategory) {
+                        TowerType.entries.filter { it.category == ui.selectedCategory }
+                    }
                     LazyRow(
                         modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1215,36 +1217,38 @@ private fun BossHudBar(boss: Monster, modifier: Modifier = Modifier) {
     val hpFrac = (boss.hp / boss.maxHp).toFloat().coerceIn(0f, 1f)
     val cdFrac = (1f - boss.skillCooldown / boss.skillMaxCooldown.coerceAtLeast(1f)).coerceIn(0f, 1f)
     Surface(
-        color = Color(0xEC2B1517),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.5.dp, Color(info.accentHex)),
+        color = Color(0xE82B1517),
+        shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.2.dp, Color(info.accentHex)),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "首领 · ${info.displayName} (${info.title})",
+                    info.displayName,
                     color = Color(info.accentHex),
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                    maxLines = 1
                 )
                 Text(
-                    "血 ${BalanceFormulas.formatCompact(boss.hp)}/${BalanceFormulas.formatCompact(boss.maxHp)} · 甲 ${BalanceFormulas.formatCompact(boss.baseArmor)}",
+                    "${BalanceFormulas.formatCompact(boss.hp)}/${BalanceFormulas.formatCompact(boss.maxHp)}",
                     color = Color.White,
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    maxLines = 1
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(12.dp)
+                    .height(8.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color(0xFF3A1D1B))
-                    .border(1.5.dp, Color(0xFF1F0E0D), RoundedCornerShape(50))
+                    .border(1.dp, Color(0xFF1F0E0D), RoundedCornerShape(50))
             ) {
                 if (hpFrac > 0f) {
                     Box(
@@ -1255,39 +1259,23 @@ private fun BossHudBar(boss: Monster, modifier: Modifier = Modifier) {
                             .background(
                                 Brush.horizontalGradient(listOf(Color(0xFFFF3E55), Color(0xFFFF7F2A)))
                             )
-                    ) {
-                        // Top glossy highlight strip
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(0.38f)
-                                .padding(horizontal = 3.dp, vertical = 1.dp)
-                                .background(Color.White.copy(alpha = 0.45f), RoundedCornerShape(50))
-                        )
-                    }
-                }
-                // 4-segment notches
-                Row(modifier = Modifier.fillMaxSize()) {
-                    repeat(3) {
-                        Spacer(Modifier.weight(1f))
-                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color(0xAA26100E)))
-                    }
-                    Spacer(Modifier.weight(1f))
+                    )
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "技能【${info.skillName}】${String.format("%.1f", boss.skillCooldown.coerceAtLeast(0f))}s",
+                    "【${info.skillName}】${String.format("%.1f", boss.skillCooldown.coerceAtLeast(0f))}s",
                     color = Color(0xFFFFE066),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                    maxLines = 1
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    boss.affixes.forEach { af ->
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    boss.affixes.take(2).forEach { af ->
                         Surface(color = Color(af.colorHex), shape = RoundedCornerShape(4.dp)) {
                             Text(
                                 af.shortTag,
@@ -1327,7 +1315,9 @@ private fun TowerInspectorCard(
     engine: GameEngine,
     equippedSouls: List<MitamaSoul>,
     gold: Int,
+    plantFood: Int,
     onUpgrade: () -> Unit,
+    onUsePlantFood: () -> Unit,
     onSell: () -> Unit,
     onCycleTarget: () -> Unit,
     onOpenShrine: () -> Unit,
@@ -1354,6 +1344,11 @@ private fun TowerInspectorCard(
                 Text(tower.type.displayName, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 Surface(color = ImperialGold, shape = RoundedCornerShape(5.dp)) {
                     Text("Lv.${tower.level}", color = InkDark, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                }
+                if (tower.overdriveTimer > 0f) {
+                    Surface(color = Color(0xFF22C55E), shape = RoundedCornerShape(5.dp)) {
+                        Text("狂暴${String.format("%.1f", tower.overdriveTimer)}s", color = Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                    }
                 }
                 if (stats.stackedAuraSources > 0) {
                     Surface(color = Jade, shape = RoundedCornerShape(5.dp)) {
@@ -1395,6 +1390,27 @@ private fun TowerInspectorCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End)
         ) {
+            Button(
+                onClick = onUsePlantFood,
+                enabled = plantFood > 0 && tower.overdriveTimer <= 0f,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF16A34A),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFF214232),
+                    disabledContentColor = Color(0xFF7CA38D)
+                ),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
+                modifier = Modifier.height(48.dp).testTag("plant_food_button")
+            ) {
+                Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(2.dp))
+                Text(
+                    if (tower.overdriveTimer > 0f) "狂暴中" else "能量豆($plantFood)",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+            }
             Button(
                 onClick = onUpgrade,
                 enabled = canUpgrade,
@@ -1896,15 +1912,20 @@ private fun StatMiniChip(label: String, value: String, valueColor: Color, modifi
 
 @Composable
 internal fun TowerArtBadge(type: TowerType, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val tint = Color(type.accentHex)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.28f))
-            .background(Color(0xFFFFF6DE))
-            .border(1.5.dp, CartoonOutline, RoundedCornerShape(size * 0.28f)),
+            .clip(RoundedCornerShape(size * 0.30f))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFFFFFF), Color(0xFFFFF5DE), tint.copy(alpha = 0.22f))
+                )
+            )
+            .border(1.2.dp, tint.copy(alpha = 0.72f), RoundedCornerShape(size * 0.30f)),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.08f)) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.06f)) {
             drawTowerTurretArt(
                 cx = this.size.width * 0.5f,
                 cy = this.size.height * 0.5f,

@@ -23,40 +23,37 @@ object BalanceFormulas {
      */
     fun twentyWaveDoubleMultiplier(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
-        return 2.0.pow(w / 20.0)
+        return 2.0.pow(w / 15.0)
     }
 
     fun monsterBaseHp(wave: Int): Double {
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        // Mild linear ramp within early waves so waves 1..20 feel smooth and exciting
-        val earlyRamp = 1.0 + (wave - 1) * 0.14
-        return (68.0 * earlyRamp * tierDouble)
+        val earlyRamp = 1.0 + (wave - 1) * 0.24
+        return (98.0 * earlyRamp * tierDouble)
     }
 
     fun monsterBaseArmor(wave: Int): Double {
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        // Smooth starting armor that doubles every 20 waves
-        val earlyBase = 10.0 + (wave - 1) * 1.15
+        val earlyBase = 16.0 + (wave - 1) * 2.4
         return earlyBase * tierDouble
     }
 
     fun monsterCountForWave(wave: Int): Int {
         val isBoss = wave % 10 == 0
-        if (isBoss) return 8 + (wave / 10).coerceAtMost(14)
-        return (10 + wave / 2).coerceAtMost(32)
+        if (isBoss) return 16 + (wave / 5).coerceAtMost(28)
+        return (18 + (wave * 4) / 3).coerceAtMost(60)
     }
 
     fun monsterSpeed(wave: Int, kind: MonsterKind): Float {
-        // Slight speed pressure capped gently so long map stays fair
-        val waveSpeedBonus = (1f + (wave - 1) * 0.004f).coerceAtMost(1.42f)
-        return 1.08f * kind.speedMult * waveSpeedBonus
+        val waveSpeedBonus = (1f + (wave - 1) * 0.006f).coerceAtMost(1.55f)
+        return 1.14f * kind.speedMult * waveSpeedBonus
     }
 
     /**
      * Anti-inflation gold per kill: grows logarithmically so wave 100 doesn't drop 10,000 coins per creep!
      */
     fun goldPerKill(wave: Int, kind: MonsterKind, goldBonusPct: Float): Int {
-        val base = 3.0 + ln(1.0 + wave * 0.9) * 1.85
+        val base = 2.6 + ln(1.0 + wave * 0.9) * 1.50
         val raw = base * kind.goldMult * (1f + goldBonusPct)
         return raw.roundToInt().coerceAtLeast(2)
     }

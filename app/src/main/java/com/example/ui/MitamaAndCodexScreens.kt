@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,6 +69,7 @@ import com.example.game.MitamaGenerator
 import com.example.game.MitamaSet
 import com.example.game.MitamaSoul
 import com.example.game.MonsterAffix
+import com.example.game.MonsterKind
 import com.example.game.RoguelikeRelic
 import com.example.game.TowerInstance
 import com.example.game.TowerType
@@ -498,7 +500,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                 ) {
                     Text("果园图鉴", color = ImperialGoldBright, style = MaterialTheme.typography.titleLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        listOf("20种炮塔", "芯片套装", "20种词条", "7大首领").forEachIndexed { i, title ->
+                        listOf("${TowerType.entries.size}种炮塔", "芯片套装", "${MonsterAffix.entries.size}种词条", "怪兽与首领").forEachIndexed { i, title ->
                             Surface(
                                 onClick = { tab = i },
                                 color = if (tab == i) Vermilion else ShrineNightCard,
@@ -530,7 +532,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                         0 -> items(TowerType.entries, key = { it.id }) { t ->
                             Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(t.accentHex).copy(alpha = 0.5f))) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TowerArtBadge(type = t, size = 36.dp)
+                                    TowerArtBadge(type = t, size = 38.dp)
                                     Spacer(Modifier.width(10.dp))
                                     Column {
                                         Text("${t.displayName} [${t.category.label}] · ${t.cost}金", color = Color.White, style = MaterialTheme.typography.titleMedium)
@@ -567,18 +569,59 @@ fun CodexDialog(onDismiss: () -> Unit) {
                                 }
                             }
                         }
-                        else -> items(BossType.entries, key = { it.order }) { b ->
-                            Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.5.dp, Color(b.accentHex))) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
-                                    Text("第${b.order * 10}波轮换 · ${b.displayName} (${b.title})", color = Color(b.accentHex), style = MaterialTheme.typography.titleMedium)
-                                    Text("专属技能【${b.skillName}】CD ${b.skillCooldown}s", color = ImperialGoldBright, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp))
-                                    Text(b.skillDesc, color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                        else -> {
+                            items(MonsterKind.entries.filter { it != MonsterKind.BOSS }, key = { it.name }) { k ->
+                                Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, Color(k.accentHex).copy(alpha = 0.6f))) {
+                                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        CodexMonsterArtBadge(kind = k, boss = null, accentHex = k.accentHex)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column {
+                                            Text("${k.label} · 掉金×${k.goldMult}", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                "血量×${k.hpMult} · 护甲×${k.armorMult} · 移速×${k.speedMult}",
+                                                color = Color(0xFFE5D4B8),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            items(BossType.entries, key = { it.order }) { b ->
+                                Surface(color = ShrineNightCard, shape = RoundedCornerShape(10.dp), border = BorderStroke(1.5.dp, Color(b.accentHex))) {
+                                    Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        CodexMonsterArtBadge(kind = MonsterKind.BOSS, boss = b, accentHex = b.accentHex)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column {
+                                            Text("第${b.order * 10}波轮换 · ${b.displayName} (${b.title})", color = Color(b.accentHex), style = MaterialTheme.typography.titleMedium)
+                                            Text("专属技能【${b.skillName}】CD ${b.skillCooldown}s", color = ImperialGoldBright, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp))
+                                            Text(b.skillDesc, color = Color(0xFFE5D4B8), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CodexMonsterArtBadge(kind: MonsterKind, boss: BossType?, accentHex: Long) {
+    val accent = Color(accentHex)
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFFFF5DE), accent.copy(alpha = 0.25f)))
+            )
+            .border(1.2.dp, accent.copy(alpha = 0.72f), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(3.dp)) {
+            drawCodexMonsterBadgeArt(size.width * 0.5f, size.height * 0.5f, size.minDimension, kind, boss)
         }
     }
 }

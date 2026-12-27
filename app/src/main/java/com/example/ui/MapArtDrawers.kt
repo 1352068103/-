@@ -3,10 +3,8 @@ package com.example.ui
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -14,6 +12,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -22,23 +23,115 @@ import com.example.game.MapObstacle
 import com.example.game.Monster
 import com.example.game.MonsterKind
 import com.example.game.ObstacleKind
-import com.example.game.TowerCategory
+import com.example.game.SunOrb
 import com.example.game.TowerInstance
 import com.example.game.TowerSkinId
 import com.example.game.TowerType
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-internal val CartoonOutline = Color(0xFF3E291A)
-internal val GrassOutline = Color(0xFF426E27)
-internal val SoftShadow = Color(0x361E3316)
+internal val CartoonOutline = Color(0xFF42281D)
+internal val GrassOutline = Color(0xFF3E7027)
+internal val SoftShadow = Color(0x381D2B16)
+
+private val towerBadgePaint = android.graphics.Paint().apply {
+    isAntiAlias = true
+    textAlign = android.graphics.Paint.Align.CENTER
+    isFakeBoldText = true
+}
+
+private enum class EmojiMood {
+    SPARKLE_HAPPY, // 🥺✨ Big sparkling eyes & sweet smile
+    BEAMING_SUN,   // 😄 Happy arched eyes & wide cheerful grin
+    COOL_SHADES,   // 😎 Glossy sunglasses & confident smirk
+    CHEEKY_WINK,   // 😜 Playful wink & cute pink tongue
+    FIERCE_CUTE,   // 😤 Angled brows & cute determined grin/fangs
+    FROSTY_CHILL,  // 🥶 Sparkly icy eyes & wavy shiver mouth
+    KITTY_JOY,     // 😺 Happy cat eyes, pink nose & kitty smile
+    WINCE_HIT,     // >< Squished wince when taking a hit
+    STUNNED        // @_@ Dizzy stars when stunned
+}
+
+// Precomputed normalized unit Paths (zero per-frame allocations!)
+private val UNIT_PUFFY_STAR_5: Path = makeRoundedStarPath(5, 0.39f, 0.23f)
+private val UNIT_PUFFY_STAR_6: Path = makeRoundedStarPath(6, 0.39f, 0.21f)
+private val UNIT_LIGHTNING_BOLT: Path = Path().apply {
+    moveTo(0.04f, -0.39f)
+    lineTo(-0.08f, -0.22f)
+    lineTo(0.01f, -0.22f)
+    lineTo(-0.05f, -0.09f)
+    lineTo(0.09f, -0.25f)
+    lineTo(0.0f, -0.25f)
+    close()
+}
+private val UNIT_INGOT_BOAT: Path = Path().apply {
+    moveTo(-0.36f, 0.03f)
+    cubicTo(-0.32f, 0.29f, -0.14f, 0.35f, 0f, 0.35f)
+    cubicTo(0.14f, 0.35f, 0.32f, 0.29f, 0.36f, 0.03f)
+    quadraticTo(0.35f, -0.08f, 0.22f, -0.08f)
+    lineTo(-0.22f, -0.08f)
+    quadraticTo(-0.35f, -0.08f, -0.36f, 0.03f)
+    close()
+}
+private val UNIT_ROCKET_BODY: Path = Path().apply {
+    moveTo(0.40f, 0f)
+    cubicTo(0.26f, -0.22f, -0.02f, -0.23f, -0.22f, -0.17f)
+    quadraticTo(-0.27f, 0f, -0.22f, 0.17f)
+    cubicTo(-0.02f, 0.23f, 0.26f, 0.22f, 0.40f, 0f)
+    close()
+}
+private val UNIT_FLAME_CROWN: Path = Path().apply {
+    moveTo(0f, -0.46f)
+    cubicTo(0.12f, -0.36f, 0.17f, -0.24f, 0.11f, -0.15f)
+    cubicTo(0.20f, -0.24f, 0.26f, -0.21f, 0.20f, -0.08f)
+    lineTo(-0.20f, -0.08f)
+    cubicTo(-0.26f, -0.21f, -0.19f, -0.26f, -0.11f, -0.16f)
+    cubicTo(-0.16f, -0.27f, -0.10f, -0.38f, 0f, -0.46f)
+    close()
+}
+private val UNIT_SPEAR_TIP: Path = Path().apply {
+    moveTo(0.40f, 0f)
+    quadraticTo(0.22f, -0.16f, 0.15f, -0.13f)
+    lineTo(0.15f, 0.13f)
+    quadraticTo(0.22f, 0.16f, 0.40f, 0f)
+    close()
+}
+private val UNIT_NEEDLE_TIP: Path = Path().apply {
+    moveTo(0.41f, 0f)
+    quadraticTo(0.18f, -0.13f, 0.08f, -0.11f)
+    lineTo(0.08f, 0.11f)
+    quadraticTo(0.18f, 0.13f, 0.41f, 0f)
+    close()
+}
+private val UNIT_SOLAR_CONE: Path = Path().apply {
+    moveTo(0.06f, -0.12f)
+    lineTo(0.35f, -0.24f)
+    quadraticTo(0.41f, 0f, 0.35f, 0.24f)
+    lineTo(0.06f, 0.12f)
+    close()
+}
+private val UNIT_CRYSTAL_MAIN: Path = Path().apply {
+    moveTo(0f, -0.42f)
+    lineTo(0.14f, -0.04f)
+    lineTo(0.08f, 0.24f)
+    lineTo(-0.08f, 0.24f)
+    lineTo(-0.14f, -0.04f)
+    close()
+}
+
+private inline fun DrawScope.atUnitOrigin(cx: Float, cy: Float, scale: Float, block: DrawScope.() -> Unit) {
+    withTransform({
+        translate(left = cx, top = cy)
+        scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+    }, block)
+}
 
 internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, gx: Int, gy: Int) {
     val hash = (gx * 73 + gy * 151) and 0xFF
     when {
         hash % 17 == 0 -> {
-            // Tiny white daisy
             val fx = left + tilePx * 0.28f
             val fy = top + tilePx * 0.32f
             val pr = tilePx * 0.055f
@@ -53,17 +146,15 @@ internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, 
             drawCircle(color = Color(0xFFFFC93C), radius = pr * 0.78f, center = Offset(fx, fy))
         }
         hash % 13 == 0 -> {
-            // Cute 3-blade grass tuft
             val tx = left + tilePx * 0.68f
             val ty = top + tilePx * 0.74f
-            val s = Stroke(width = (tilePx * 0.045f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+            val sw = (tilePx * 0.045f).coerceAtLeast(1.4f)
             val tuftColor = Color(0xFF6BB240)
-            drawLine(tuftColor, Offset(tx, ty), Offset(tx - tilePx * 0.06f, ty - tilePx * 0.14f), s.width, StrokeCap.Round)
-            drawLine(tuftColor, Offset(tx, ty), Offset(tx, ty - tilePx * 0.17f), s.width, StrokeCap.Round)
-            drawLine(tuftColor, Offset(tx, ty), Offset(tx + tilePx * 0.07f, ty - tilePx * 0.12f), s.width, StrokeCap.Round)
+            drawLine(tuftColor, Offset(tx, ty), Offset(tx - tilePx * 0.06f, ty - tilePx * 0.14f), sw, StrokeCap.Round)
+            drawLine(tuftColor, Offset(tx, ty), Offset(tx, ty - tilePx * 0.17f), sw, StrokeCap.Round)
+            drawLine(tuftColor, Offset(tx, ty), Offset(tx + tilePx * 0.07f, ty - tilePx * 0.12f), sw, StrokeCap.Round)
         }
         hash % 23 == 0 -> {
-            // Tiny pink garden flower
             val fx = left + tilePx * 0.70f
             val fy = top + tilePx * 0.28f
             val pr = tilePx * 0.048f
@@ -82,66 +173,40 @@ internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, 
 
 internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, tick: Long) {
     val sway = sin(tick * 0.04 + cx * 0.02).toFloat() * tilePx * 0.025f
-    val outlineW = (tilePx * 0.045f).coerceIn(1.5f, 2.8f)
-
-    // Soft elliptical ground shadow
     drawOval(
         color = SoftShadow,
         topLeft = Offset(cx - tilePx * 0.36f, cy + tilePx * 0.14f),
         size = Size(tilePx * 0.76f, tilePx * 0.30f)
     )
-    // Rounded warm wooden trunk
-    val trunkTop = Offset(cx - tilePx * 0.10f, cy + tilePx * 0.02f)
-    val trunkSize = Size(tilePx * 0.20f, tilePx * 0.32f)
-    drawRoundRect(
-        brush = Brush.horizontalGradient(
-            listOf(Color(0xFF9C6644), Color(0xFF7F4F24)),
-            startX = trunkTop.x,
-            endX = trunkTop.x + trunkSize.width
-        ),
-        topLeft = trunkTop,
-        size = trunkSize,
-        cornerRadius = CornerRadius(tilePx * 0.06f, tilePx * 0.06f)
+    // 3D Wooden trunk
+    drawEmojiCapsule(
+        topLeft = Offset(cx - tilePx * 0.10f, cy + tilePx * 0.02f),
+        size = Size(tilePx * 0.20f, tilePx * 0.32f),
+        cornerR = tilePx * 0.08f,
+        baseColor = Color(0xFF9C6644),
+        lightColor = Color(0xFFD4A373),
+        rimTint = Color(0xFF5C361E)
     )
-    drawRoundRect(
-        color = CartoonOutline,
-        topLeft = trunkTop,
-        size = trunkSize,
-        cornerRadius = CornerRadius(tilePx * 0.06f, tilePx * 0.06f),
-        style = Stroke(width = outlineW)
-    )
+    // Fluffy 3D broccoli-emoji canopy puffs
+    drawEmojiSphere(cx - tilePx * 0.19f + sway, cy - tilePx * 0.02f, tilePx * 0.21f, Color(0xFF33A34A), Color(0xFF8CEB7B), glossAlpha = 0.45f)
+    drawEmojiSphere(cx + tilePx * 0.19f + sway, cy - tilePx * 0.02f, tilePx * 0.21f, Color(0xFF33A34A), Color(0xFF8CEB7B), glossAlpha = 0.45f)
+    drawEmojiSphere(cx + sway, cy - tilePx * 0.09f, tilePx * 0.35f, Color(0xFF3DB856), Color(0xFFA7F386), glossAlpha = 0.65f)
 
-    // Layered fluffy sunlit canopy
-    val canopyCenter = Offset(cx + sway, cy - tilePx * 0.08f)
-    drawCircle(color = GrassOutline, radius = tilePx * 0.36f + outlineW * 0.6f, center = canopyCenter)
-    drawCircle(
-        color = GrassOutline,
-        radius = tilePx * 0.22f + outlineW * 0.5f,
-        center = Offset(cx - tilePx * 0.19f + sway, cy - tilePx * 0.02f)
-    )
-    drawCircle(
-        color = GrassOutline,
-        radius = tilePx * 0.22f + outlineW * 0.5f,
-        center = Offset(cx + tilePx * 0.19f + sway, cy - tilePx * 0.02f)
-    )
-    drawCircle(color = Color(0xFF39A94F), radius = tilePx * 0.36f, center = canopyCenter)
-    drawCircle(color = Color(0xFF39A94F), radius = tilePx * 0.21f, center = Offset(cx - tilePx * 0.19f + sway, cy - tilePx * 0.02f))
-    drawCircle(color = Color(0xFF39A94F), radius = tilePx * 0.21f, center = Offset(cx + tilePx * 0.19f + sway, cy - tilePx * 0.02f))
-    // Sunlit crown highlights
-    drawCircle(color = Color(0xFF69D464), radius = tilePx * 0.25f, center = Offset(cx - tilePx * 0.06f + sway, cy - tilePx * 0.15f))
-    drawCircle(color = Color(0xFFA0EE7B).copy(alpha = 0.72f), radius = tilePx * 0.13f, center = Offset(cx - tilePx * 0.12f + sway, cy - tilePx * 0.21f))
-
-    // Glossy little apples
+    // Glossy 3D emoji apples
     val apples = listOf(
-        Triple(-0.15f, -0.02f, Color(0xFFFF595E)),
-        Triple(0.15f, -0.10f, Color(0xFFFF595E)),
-        Triple(0.05f, 0.08f, Color(0xFFFFCA3A))
+        Triple(-0.15f, -0.03f, Color(0xFFFF4D5E)),
+        Triple(0.15f, -0.11f, Color(0xFFFF4D5E)),
+        Triple(0.05f, 0.07f, Color(0xFFFFC93C))
     )
     apples.forEach { (ox, oy, col) ->
-        val ac = Offset(cx + tilePx * ox + sway, cy + tilePx * oy)
-        drawCircle(color = CartoonOutline, radius = tilePx * 0.072f + 0.8f, center = ac)
-        drawCircle(color = col, radius = tilePx * 0.072f, center = ac)
-        drawCircle(color = Color.White.copy(alpha = 0.85f), radius = tilePx * 0.024f, center = Offset(ac.x - tilePx * 0.02f, ac.y - tilePx * 0.02f))
+        drawEmojiSphere(
+            cx + tilePx * ox + sway,
+            cy + tilePx * oy,
+            tilePx * 0.074f,
+            col,
+            lerp(col, Color.White, 0.60f),
+            glossAlpha = 0.90f
+        )
     }
 }
 
@@ -154,42 +219,41 @@ internal fun DrawScope.drawGardenPortalFancy(
     archTopColor: Color = Color(0xFFC98744),
     archBotColor: Color = Color(0xFF8D5524)
 ) {
-    val outlineW = (tilePx * 0.048f).coerceIn(1.6f, 2.8f)
     val w = tilePx * 0.90f
     val h = tilePx * 0.78f
 
-    // Shadow
     drawOval(
         color = SoftShadow,
         topLeft = Offset(cx - w * 0.52f, cy + h * 0.25f),
         size = Size(w * 1.04f, tilePx * 0.26f)
     )
-    // Dark burrow mouth
     val mouthTL = Offset(cx - w * 0.34f, cy - h * 0.24f)
     val mouthSz = Size(w * 0.68f, h * 0.70f)
-    drawRoundRect(color = Color(0xFF2B1C30), topLeft = mouthTL, size = mouthSz, cornerRadius = CornerRadius(tilePx * 0.30f, tilePx * 0.30f))
-    // Rotating mystic vortex ring
+    drawRoundRect(color = Color(0xFF281833), topLeft = mouthTL, size = mouthSz, cornerRadius = CornerRadius(tilePx * 0.30f, tilePx * 0.30f))
     val p = (sin(tick * 0.12) * 0.5 + 0.5).toFloat()
-    drawCircle(color = vortexColor.copy(alpha = 0.55f + 0.25f * p), radius = tilePx * (0.20f + 0.04f * p), center = Offset(cx, cy + h * 0.10f), style = Stroke(width = 3f))
-    drawCircle(color = Color(0xFFFFE599).copy(alpha = 0.85f), radius = tilePx * 0.09f, center = Offset(cx, cy + h * 0.10f))
+    drawCircle(color = vortexColor.copy(alpha = 0.48f + 0.28f * p), radius = tilePx * (0.21f + 0.04f * p), center = Offset(cx, cy + h * 0.10f), style = Stroke(width = 3.2f))
+    drawEmojiSphere(cx, cy + h * 0.10f, tilePx * 0.10f, vortexColor, Color(0xFFFFF3B0), glossAlpha = 0.85f)
 
-    // Thick themed side pillars
     listOf(-w * 0.40f, w * 0.25f).forEach { dx ->
-        drawRoundRect(color = archBotColor, topLeft = Offset(cx + dx, cy - h * 0.30f), size = Size(w * 0.15f, h * 0.78f), cornerRadius = CornerRadius(6f, 6f))
-        drawRoundRect(color = CartoonOutline, topLeft = Offset(cx + dx, cy - h * 0.30f), size = Size(w * 0.15f, h * 0.78f), cornerRadius = CornerRadius(6f, 6f), style = Stroke(outlineW))
+        drawEmojiCapsule(
+            topLeft = Offset(cx + dx, cy - h * 0.30f),
+            size = Size(w * 0.15f, h * 0.78f),
+            cornerR = tilePx * 0.07f,
+            baseColor = archBotColor,
+            lightColor = archTopColor
+        )
     }
-    // Rounded arch roof beam
-    val roofTL = Offset(cx - w * 0.48f, cy - h * 0.46f)
-    val roofSz = Size(w * 0.96f, tilePx * 0.22f)
-    drawRoundRect(
-        brush = Brush.verticalGradient(listOf(archTopColor, archBotColor), roofTL.y, roofTL.y + roofSz.height),
-        topLeft = roofTL, size = roofSz, cornerRadius = CornerRadius(tilePx * 0.09f, tilePx * 0.09f)
+    drawEmojiCapsule(
+        topLeft = Offset(cx - w * 0.48f, cy - h * 0.46f),
+        size = Size(w * 0.96f, tilePx * 0.22f),
+        cornerR = tilePx * 0.10f,
+        baseColor = archTopColor,
+        lightColor = lerp(archTopColor, Color.White, 0.42f),
+        rimTint = archBotColor
     )
-    drawRoundRect(color = CartoonOutline, topLeft = roofTL, size = roofSz, cornerRadius = CornerRadius(tilePx * 0.09f, tilePx * 0.09f), style = Stroke(outlineW))
-    // Cute marker dots
-    drawCircle(color = vortexColor, radius = tilePx * 0.085f, center = Offset(cx, cy - h * 0.42f))
-    drawCircle(color = Color(0xFFFFD166), radius = tilePx * 0.062f, center = Offset(cx - tilePx * 0.20f, cy - h * 0.39f))
-    drawCircle(color = Color(0xFFFF5C8A), radius = tilePx * 0.062f, center = Offset(cx + tilePx * 0.20f, cy - h * 0.39f))
+    drawEmojiSphere(cx, cy - h * 0.42f, tilePx * 0.088f, vortexColor, Color.White)
+    drawEmojiSphere(cx - tilePx * 0.20f, cy - h * 0.39f, tilePx * 0.064f, Color(0xFFFFD166), Color.White)
+    drawEmojiSphere(cx + tilePx * 0.20f, cy - h * 0.39f, tilePx * 0.064f, Color(0xFFFF5C8A), Color.White)
 }
 
 internal fun DrawScope.drawCuteCarrotCore(
@@ -202,20 +266,11 @@ internal fun DrawScope.drawCuteCarrotCore(
     carrotSprite: ImageBitmap? = null
 ) {
     val bob = sin(tick * 0.09).toFloat() * tilePx * 0.045f
-    val outlineW = (tilePx * 0.052f).coerceIn(1.8f, 3.2f)
-    val blinking = (tick % 140L) in 0L..5L
-
-    // Sunny warm radial glow halo
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xAAFFE670), Color(0x44FFD166), Color.Transparent),
-            center = Offset(cx, cy - tilePx * 0.02f),
-            radius = tilePx * 0.72f
-        ),
-        radius = tilePx * 0.72f,
+        color = Color(0x66FFE670),
+        radius = tilePx * 0.70f,
         center = Offset(cx, cy - tilePx * 0.02f)
     )
-    // Contact shadow
     drawOval(
         color = SoftShadow,
         topLeft = Offset(cx - tilePx * 0.34f, cy + tilePx * 0.24f),
@@ -231,65 +286,33 @@ internal fun DrawScope.drawCuteCarrotCore(
             dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cy - drawH * 0.56f + bob).toInt()),
             dstSize = IntSize(drawW, drawH)
         )
+        drawCandyGloss(cx - tilePx * 0.06f, cy - tilePx * 0.04f + bob, tilePx * 0.36f, alpha = 0.55f)
     } else {
-        // Cute scalloped leafy crown (3 rounded teardrop leaves)
         val leafBase = Offset(cx, cy - tilePx * 0.26f + bob)
         listOf(-28f to 0.16f, 0f to 0.21f, 28f to 0.16f).forEach { (deg, len) ->
             rotate(deg, leafBase) {
-                drawOval(
-                    color = GrassOutline,
-                    topLeft = Offset(leafBase.x - tilePx * 0.105f - 1f, leafBase.y - tilePx * len * 1.6f - 1f),
-                    size = Size(tilePx * 0.21f + 2f, tilePx * len * 1.8f + 2f)
-                )
-                drawOval(
-                    brush = Brush.verticalGradient(listOf(Color(0xFF69E072), Color(0xFF28A456))),
-                    topLeft = Offset(leafBase.x - tilePx * 0.095f, leafBase.y - tilePx * len * 1.55f),
-                    size = Size(tilePx * 0.19f, tilePx * len * 1.72f)
+                drawEmojiOval(
+                    cx = leafBase.x,
+                    cy = leafBase.y - tilePx * len * 0.75f,
+                    rx = tilePx * 0.10f,
+                    ry = tilePx * len * 0.88f,
+                    baseColor = Color(0xFF33B85D),
+                    lightColor = Color(0xFFA7F386)
                 )
             }
         }
-        val carrotPath = Path().apply {
-            moveTo(cx, cy - tilePx * 0.27f + bob)
-            cubicTo(cx + tilePx * 0.36f, cy - tilePx * 0.26f + bob, cx + tilePx * 0.38f, cy + tilePx * 0.06f + bob, cx + tilePx * 0.18f, cy + tilePx * 0.28f + bob)
-            quadraticTo(cx, cy + tilePx * 0.40f + bob, cx - tilePx * 0.18f, cy + tilePx * 0.28f + bob)
-            cubicTo(cx - tilePx * 0.38f, cy + tilePx * 0.06f + bob, cx - tilePx * 0.36f, cy - tilePx * 0.26f + bob, cx, cy - tilePx * 0.27f + bob)
-            close()
-        }
-        drawPath(
-            path = carrotPath,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFFB240), Color(0xFFFF7F1E), Color(0xFFE0590B)),
-                start = Offset(cx - tilePx * 0.25f, cy - tilePx * 0.25f + bob),
-                end = Offset(cx + tilePx * 0.25f, cy + tilePx * 0.32f + bob)
-            )
+        drawEmojiOval(
+            cx = cx,
+            cy = cy + tilePx * 0.04f + bob,
+            rx = tilePx * 0.33f,
+            ry = tilePx * 0.34f,
+            baseColor = Color(0xFFFF881C),
+            lightColor = Color(0xFFFFD670),
+            rimTint = Color(0xFFC94A00)
         )
-        drawOval(
-            color = Color(0xFFFFE09E).copy(alpha = 0.72f),
-            topLeft = Offset(cx - tilePx * 0.20f, cy - tilePx * 0.17f + bob),
-            size = Size(tilePx * 0.14f, tilePx * 0.22f)
-        )
-        drawPath(path = carrotPath, color = CartoonOutline, style = Stroke(width = outlineW, join = StrokeJoin.Round))
-        val eyeY = cy + tilePx * 0.02f + bob
-        if (blinking) {
-            drawLine(CartoonOutline, Offset(cx - tilePx * 0.16f, eyeY), Offset(cx - tilePx * 0.06f, eyeY), strokeWidth = 2.4f, cap = StrokeCap.Round)
-            drawLine(CartoonOutline, Offset(cx + tilePx * 0.06f, eyeY), Offset(cx + tilePx * 0.16f, eyeY), strokeWidth = 2.4f, cap = StrokeCap.Round)
-        } else {
-            listOf(-0.11f, 0.11f).forEach { ox ->
-                val ec = Offset(cx + tilePx * ox, eyeY)
-                drawCircle(color = CartoonOutline, radius = tilePx * 0.056f, center = ec)
-                drawCircle(color = Color.White, radius = tilePx * 0.022f, center = Offset(ec.x - tilePx * 0.016f, ec.y - tilePx * 0.016f))
-            }
-        }
-        drawCircle(color = Color(0xFFFF6699).copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx - tilePx * 0.20f, eyeY + tilePx * 0.08f))
-        drawCircle(color = Color(0xFFFF6699).copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx + tilePx * 0.20f, eyeY + tilePx * 0.08f))
-        val smile = Path().apply {
-            moveTo(cx - tilePx * 0.055f, eyeY + tilePx * 0.08f)
-            quadraticTo(cx, eyeY + tilePx * 0.14f, cx + tilePx * 0.055f, eyeY + tilePx * 0.08f)
-        }
-        drawPath(smile, color = CartoonOutline, style = Stroke(width = 2.0f, cap = StrokeCap.Round))
+        drawEmojiFace(cx, cy + tilePx * 0.02f + bob, tilePx * 0.92f, EmojiMood.SPARKLE_HAPPY, tick)
     }
 
-    // Glossy cartoon HP pill with heart badge
     val barW = tilePx * 1.00f
     val barH = (tilePx * 0.21f).coerceAtLeast(9f)
     val ratio = (hp.toFloat() / maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -302,103 +325,66 @@ internal fun DrawScope.drawCuteCarrotCore(
         isBoss = false,
         forceAmber = false
     )
-    // Cute tiny red heart badge on the left edge
     val hx = cx - barW / 2f - 1f
     val hy = cy + tilePx * 0.42f + barH * 0.5f
-    val hr = barH * 0.42f
-    drawCircle(color = CartoonOutline, radius = hr + 1.5f, center = Offset(hx, hy))
-    drawCircle(color = Color(0xFFFF595E), radius = hr, center = Offset(hx, hy))
-    drawCircle(color = Color(0xFFFFB5B8), radius = hr * 0.35f, center = Offset(hx - hr * 0.26f, hy - hr * 0.26f))
+    val hr = barH * 0.45f
+    drawEmojiSphere(hx, hy, hr, Color(0xFFFF4D5E), Color(0xFFFFB5B8))
 }
 
 internal fun DrawScope.drawObstacleFancy(
     cx: Float, cy: Float, tilePx: Float, obs: MapObstacle, focused: Boolean
 ) {
-    val outlineW = (tilePx * 0.044f).coerceIn(1.5f, 2.5f)
     val flash = obs.hitFlash > 0.2f
-
-    // Ground shadow
     drawOval(color = SoftShadow, topLeft = Offset(cx - tilePx * 0.36f, cy + tilePx * 0.14f), size = Size(tilePx * 0.72f, tilePx * 0.24f))
 
     when (obs.kind) {
         ObstacleKind.MOSS_ROCK -> {
-            // Twin smooth garden pebbles + moss cap
-            drawOval(color = if (flash) Color.White else Color(0xFF9EA6A0), topLeft = Offset(cx - tilePx * 0.35f, cy - tilePx * 0.20f), size = Size(tilePx * 0.56f, tilePx * 0.46f))
-            drawOval(color = CartoonOutline, topLeft = Offset(cx - tilePx * 0.35f, cy - tilePx * 0.20f), size = Size(tilePx * 0.56f, tilePx * 0.46f), style = Stroke(outlineW))
-            drawOval(color = if (flash) Color.White else Color(0xFFC2C9C2), topLeft = Offset(cx + tilePx * 0.02f, cy - tilePx * 0.06f), size = Size(tilePx * 0.34f, tilePx * 0.30f))
-            drawOval(color = CartoonOutline, topLeft = Offset(cx + tilePx * 0.02f, cy - tilePx * 0.06f), size = Size(tilePx * 0.34f, tilePx * 0.30f), style = Stroke(outlineW))
-            // Moss highlight & specular
-            drawOval(color = Color(0xFF7CD362), topLeft = Offset(cx - tilePx * 0.26f, cy - tilePx * 0.22f), size = Size(tilePx * 0.34f, tilePx * 0.16f))
-            drawCircle(color = Color.White.copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx - tilePx * 0.15f, cy - tilePx * 0.07f))
+            drawEmojiOval(cx - tilePx * 0.07f, cy + tilePx * 0.02f, tilePx * 0.28f, tilePx * 0.23f, if (flash) Color.White else Color(0xFF94A39B), Color(0xFFDDE5DF))
+            drawEmojiOval(cx + tilePx * 0.18f, cy + tilePx * 0.08f, tilePx * 0.17f, tilePx * 0.15f, if (flash) Color.White else Color(0xFFB4BFB9), Color(0xFFEDF2EE))
+            drawEmojiOval(cx - tilePx * 0.08f, cy - tilePx * 0.14f, tilePx * 0.18f, tilePx * 0.08f, Color(0xFF6CD962), Color(0xFFC2F9A4), glossAlpha = 0.7f)
         }
         ObstacleKind.BAMBOO_CLUMP -> {
-            // Fluffy flowering berry bush
-            val bushCol = if (flash) Color.White else Color(0xFF42B85B)
-            val puffs = listOf(Triple(-0.17f, 0.04f, 0.20f), Triple(0.17f, 0.04f, 0.20f), Triple(0f, -0.10f, 0.24f))
-            puffs.forEach { (ox, oy, r) -> drawCircle(color = GrassOutline, radius = tilePx * r + outlineW * 0.6f, center = Offset(cx + tilePx * ox, cy + tilePx * oy)) }
-            puffs.forEach { (ox, oy, r) -> drawCircle(color = bushCol, radius = tilePx * r, center = Offset(cx + tilePx * ox, cy + tilePx * oy)) }
-            drawCircle(color = Color(0xFF8CEB7B), radius = tilePx * 0.12f, center = Offset(cx - tilePx * 0.06f, cy - tilePx * 0.16f))
-            // Tiny pink berries
-            drawCircle(color = Color(0xFFFF6B9E), radius = tilePx * 0.052f, center = Offset(cx - tilePx * 0.14f, cy + tilePx * 0.02f))
-            drawCircle(color = Color(0xFFFFD166), radius = tilePx * 0.052f, center = Offset(cx + tilePx * 0.12f, cy - tilePx * 0.06f))
-            drawCircle(color = Color(0xFFFF6B9E), radius = tilePx * 0.048f, center = Offset(cx + tilePx * 0.08f, cy + tilePx * 0.11f))
+            val bushCol = if (flash) Color.White else Color(0xFF3CC25C)
+            val bushLit = Color(0xFFA2F58C)
+            drawEmojiSphere(cx - tilePx * 0.17f, cy + tilePx * 0.04f, tilePx * 0.20f, bushCol, bushLit, glossAlpha = 0.45f)
+            drawEmojiSphere(cx + tilePx * 0.17f, cy + tilePx * 0.04f, tilePx * 0.20f, bushCol, bushLit, glossAlpha = 0.45f)
+            drawEmojiSphere(cx, cy - tilePx * 0.10f, tilePx * 0.25f, bushCol, bushLit, glossAlpha = 0.75f)
+            drawEmojiSphere(cx - tilePx * 0.14f, cy + tilePx * 0.02f, tilePx * 0.055f, Color(0xFFFF6B9E), Color.White)
+            drawEmojiSphere(cx + tilePx * 0.12f, cy - tilePx * 0.06f, tilePx * 0.055f, Color(0xFFFFD166), Color.White)
+            drawEmojiSphere(cx + tilePx * 0.08f, cy + tilePx * 0.11f, tilePx * 0.050f, Color(0xFFFF6B9E), Color.White)
         }
         ObstacleKind.STONE_LANTERN -> {
-            // Cute warm garden lantern post
-            drawRoundRect(color = if (flash) Color.White else Color(0xFFD9C7A7), topLeft = Offset(cx - tilePx * 0.12f, cy + tilePx * 0.08f), size = Size(tilePx * 0.24f, tilePx * 0.24f), cornerRadius = CornerRadius(4f, 4f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - tilePx * 0.12f, cy + tilePx * 0.08f), size = Size(tilePx * 0.24f, tilePx * 0.24f), cornerRadius = CornerRadius(4f, 4f), style = Stroke(outlineW))
-            // Glowing glass box
-            drawRoundRect(color = Color(0xFFFFEB85), topLeft = Offset(cx - tilePx * 0.18f, cy - tilePx * 0.16f), size = Size(tilePx * 0.36f, tilePx * 0.26f), cornerRadius = CornerRadius(6f, 6f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - tilePx * 0.18f, cy - tilePx * 0.16f), size = Size(tilePx * 0.36f, tilePx * 0.26f), cornerRadius = CornerRadius(6f, 6f), style = Stroke(outlineW))
-            drawCircle(color = Color(0xFFFFFDF0), radius = tilePx * 0.08f, center = Offset(cx, cy - tilePx * 0.03f))
-            // Peaked cozy roof hat
-            val cap = Path().apply {
-                moveTo(cx, cy - tilePx * 0.34f)
-                lineTo(cx + tilePx * 0.28f, cy - tilePx * 0.14f)
-                lineTo(cx - tilePx * 0.28f, cy - tilePx * 0.14f)
-                close()
-            }
-            drawPath(cap, color = Color(0xFF9C7E63))
-            drawPath(cap, color = CartoonOutline, style = Stroke(outlineW, join = StrokeJoin.Round))
+            drawEmojiCapsule(Offset(cx - tilePx * 0.12f, cy + tilePx * 0.08f), Size(tilePx * 0.24f, tilePx * 0.24f), tilePx * 0.06f, if (flash) Color.White else Color(0xFFD9C7A7), Color(0xFFFFF5E1))
+            drawEmojiCapsule(Offset(cx - tilePx * 0.18f, cy - tilePx * 0.16f), Size(tilePx * 0.36f, tilePx * 0.26f), tilePx * 0.09f, Color(0xFFFFE46B), Color(0xFFFFFDF0))
+            drawEmojiOval(cx, cy - tilePx * 0.19f, tilePx * 0.26f, tilePx * 0.11f, Color(0xFF9C7E63), Color(0xFFD4B597))
         }
         ObstacleKind.GOLDEN_CHEST -> {
-            // Plump cartoon treasure chest!
-            val boxTL = Offset(cx - tilePx * 0.32f, cy - tilePx * 0.20f)
-            val boxSz = Size(tilePx * 0.64f, tilePx * 0.46f)
-            drawRoundRect(
-                brush = Brush.verticalGradient(listOf(if (flash) Color.White else Color(0xFFFFD84D), Color(0xFFD98A1A))),
-                topLeft = boxTL, size = boxSz, cornerRadius = CornerRadius(tilePx * 0.10f, tilePx * 0.10f)
+            drawEmojiCapsule(
+                Offset(cx - tilePx * 0.32f, cy - tilePx * 0.20f),
+                Size(tilePx * 0.64f, tilePx * 0.46f),
+                tilePx * 0.13f,
+                if (flash) Color.White else Color(0xFFF5A623),
+                Color(0xFFFFF099),
+                Color(0xFF9B5508)
             )
-            // Wood belly trim
-            drawRect(color = Color(0xFF8C4A1C), topLeft = Offset(boxTL.x, cy - tilePx * 0.02f), size = Size(boxSz.width, tilePx * 0.09f))
-            drawRoundRect(color = CartoonOutline, topLeft = boxTL, size = boxSz, cornerRadius = CornerRadius(tilePx * 0.10f, tilePx * 0.10f), style = Stroke(outlineW))
-            // Gold lock clasp
-            drawRoundRect(color = Color(0xFFFFF3B0), topLeft = Offset(cx - tilePx * 0.08f, cy - tilePx * 0.07f), size = Size(tilePx * 0.16f, tilePx * 0.18f), cornerRadius = CornerRadius(4f, 4f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - tilePx * 0.08f, cy - tilePx * 0.07f), size = Size(tilePx * 0.16f, tilePx * 0.18f), cornerRadius = CornerRadius(4f, 4f), style = Stroke(outlineW * 0.8f))
-            // Glossy sparkle
-            drawCircle(color = Color.White.copy(alpha = 0.85f), radius = tilePx * 0.055f, center = Offset(cx - tilePx * 0.18f, cy - tilePx * 0.11f))
+            drawRoundRect(color = Color(0xFF8C4A1C), topLeft = Offset(cx - tilePx * 0.31f, cy - tilePx * 0.02f), size = Size(tilePx * 0.62f, tilePx * 0.08f), cornerRadius = CornerRadius(3f, 3f))
+            drawEmojiCapsule(Offset(cx - tilePx * 0.09f, cy - tilePx * 0.08f), Size(tilePx * 0.18f, tilePx * 0.19f), tilePx * 0.06f, Color(0xFFFFF3B0), Color.White, Color(0xFFB37400))
         }
         ObstacleKind.SHRINE_SEAL -> {
-            // Sparkling faceted purple-cyan crystal cluster (紫晶矿)
-            val crystals = listOf(
-                Triple(-0.18f, 0.04f, 0.30f) to Color(0xFF8B5CF6),
-                Triple(0.18f, 0.06f, 0.27f) to Color(0xFF38BDF8),
-                Triple(0f, -0.04f, 0.40f) to Color(0xFFA855F7)
-            )
-            crystals.forEach { (cfg, col) ->
-                val (ox, oy, h) = cfg
-                val p = Path().apply {
-                    moveTo(cx + tilePx * ox, cy + tilePx * oy - tilePx * h)
-                    lineTo(cx + tilePx * ox + tilePx * 0.13f, cy + tilePx * oy)
-                    lineTo(cx + tilePx * ox + tilePx * 0.07f, cy + tilePx * 0.24f)
-                    lineTo(cx + tilePx * ox - tilePx * 0.07f, cy + tilePx * 0.24f)
-                    lineTo(cx + tilePx * ox - tilePx * 0.13f, cy + tilePx * oy)
-                    close()
+            listOf(Triple(-0.17f, 0.05f, 0.72f) to Color(0xFF7C3AED), Triple(0.17f, 0.06f, 0.68f) to Color(0xFF0EA5E9), Triple(0f, -0.02f, 0.95f) to Color(0xFFA855F7)).forEach { (cfg, col) ->
+                val (ox, oy, sc) = cfg
+                val c = if (flash) Color.White else col
+                atUnitOrigin(cx + tilePx * ox, cy + tilePx * oy, tilePx * sc) {
+                    drawPath(UNIT_CRYSTAL_MAIN, color = lerp(c, Color(0xFF1D0B38), 0.32f))
+                    atUnitOrigin(0f, -0.01f, 0.92f) {
+                        drawPath(UNIT_CRYSTAL_MAIN, color = c)
+                    }
+                    atUnitOrigin(-0.02f, -0.03f, 0.62f) {
+                        drawPath(UNIT_CRYSTAL_MAIN, color = lerp(c, Color.White, 0.52f))
+                    }
                 }
-                drawPath(p, color = if (flash) Color.White else col)
-                drawPath(p, color = CartoonOutline, style = Stroke(outlineW, join = StrokeJoin.Round))
             }
-            drawCircle(color = Color.White.copy(alpha = 0.9f), radius = tilePx * 0.05f, center = Offset(cx - tilePx * 0.03f, cy - tilePx * 0.22f))
+            drawCandyGloss(cx - tilePx * 0.01f, cy - tilePx * 0.14f, tilePx * 0.16f)
         }
     }
 
@@ -409,7 +395,7 @@ internal fun DrawScope.drawObstacleFancy(
         drawGlossyHpBar(cx = cx, topY = cy + tilePx * 0.30f, width = bw, height = bh, ratio = r, isBoss = false, forceAmber = true)
     }
     if (focused) {
-        drawCircle(color = Color(0xFFFF4D4F), radius = tilePx * 0.45f, center = Offset(cx, cy), style = Stroke(width = 3f))
+        drawCircle(color = Color(0xFFFF4D4F), radius = tilePx * 0.45f, center = Offset(cx, cy), style = Stroke(width = 3.2f))
     }
 }
 
@@ -421,246 +407,322 @@ internal fun DrawScope.drawTowerFancy(
     val useSkin = skin != TowerSkinId.DEFAULT
     val baseColor = if (useSkin) Color(skin.plateHex) else Color(type.colorHex)
     val accent = if (useSkin) Color(skin.accentHex) else Color(type.accentHex)
-    val outlineW = (tilePx * 0.044f).coerceIn(1.4f, 2.6f)
-    val pulse = 1f + tower.pulseAnim * 0.16f
+    val pulse = 1f + tower.pulseAnim * 0.17f
+    val turretCy = cy - tilePx * 0.05f
 
     // Skin glowing rim
     if (useSkin && skin.glowHex != 0L) {
         val gp = (sin(tick * 0.09 + tower.gx + tower.gy) * 0.5 + 0.5).toFloat()
         drawCircle(
-            color = Color(skin.glowHex).copy(alpha = 0.25f + 0.16f * gp),
+            color = Color(skin.glowHex).copy(alpha = 0.28f + 0.18f * gp),
             radius = tilePx * (0.49f + (if (skin.hasCrownRim) 0.07f else 0.03f) * gp),
             center = Offset(cx, cy),
-            style = Stroke(width = if (skin.hasCrownRim) 3.4f else 2f)
+            style = Stroke(width = if (skin.hasCrownRim) 3.4f else 2.2f)
         )
     }
 
     // Aura pulsing floor ring for support aura towers
     if (type.emitsAura) {
         val p = (sin(tick * 0.08 + tower.gx) * 0.5 + 0.5).toFloat()
-        drawCircle(color = accent.copy(alpha = 0.24f + 0.16f * p), radius = tilePx * (0.49f + 0.08f * p), center = Offset(cx, cy), style = Stroke(width = 2.6f))
+        drawCircle(color = accent.copy(alpha = 0.26f + 0.16f * p), radius = tilePx * (0.49f + 0.08f * p), center = Offset(cx, cy), style = Stroke(width = 2.8f))
     }
 
-    // Ground contact shadow + cute cream beveled pedestal
-    drawOval(color = SoftShadow, topLeft = Offset(cx - tilePx * 0.44f, cy + tilePx * 0.16f), size = Size(tilePx * 0.88f, tilePx * 0.30f))
-    val plinthColor = if (selected) Color(0xFFFFE066) else if (useSkin) Color(skin.baseHex) else Color(0xFFFFF6DE)
-    val plinthTL = Offset(cx - tilePx * 0.42f, cy - tilePx * 0.36f)
-    val plinthSz = Size(tilePx * 0.84f, tilePx * 0.76f)
-    drawRoundRect(color = plinthColor, topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.24f, tilePx * 0.24f))
-    drawRoundRect(color = if (selected) Color(0xFFFF7F2A) else CartoonOutline, topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.24f, tilePx * 0.24f), style = Stroke(width = outlineW))
+    // Plant Food Overdrive glowing emerald aura
+    if (tower.overdriveTimer > 0f) {
+        val gp = (sin(tick * 0.28 + tower.gx) * 0.5 + 0.5).toFloat()
+        drawCircle(color = Color(0xFF4ADE80).copy(alpha = 0.28f + 0.22f * gp), radius = tilePx * (0.56f + 0.08f * gp), center = Offset(cx, cy))
+        drawCircle(color = Color(0xFF22C55E), radius = tilePx * (0.56f + 0.08f * gp), center = Offset(cx, cy), style = Stroke(width = (tilePx * 0.065f).coerceAtLeast(2.6f)))
+    }
+
+    // Soft ground contact shadow + plump 3D Emoji Macaron Cushion Pedestal!
+    drawOval(color = SoftShadow, topLeft = Offset(cx - tilePx * 0.45f, cy + tilePx * 0.17f), size = Size(tilePx * 0.90f, tilePx * 0.30f))
+    val plinthBase = if (selected) Color(0xFFFFD84D) else if (tower.overdriveTimer > 0f) Color(0xFF9DF7C0) else if (useSkin) Color(skin.baseHex) else Color(0xFFFFF5DC)
+    val plinthLight = if (selected) Color(0xFFFFF9C4) else if (tower.overdriveTimer > 0f) Color(0xFFE6FFEF) else Color(0xFFFFFFFF)
+    val plinthRim = when {
+        selected -> Color(0xFFFF8800)
+        tower.overdriveTimer > 0f -> Color(0xFF16A34A)
+        else -> lerp(plinthBase, accent, 0.28f)
+    }
+    val plinthTL = Offset(cx - tilePx * 0.42f, cy - tilePx * 0.34f)
+    val plinthSz = Size(tilePx * 0.84f, tilePx * 0.75f)
+    drawEmojiCapsule(
+        topLeft = plinthTL,
+        size = plinthSz,
+        cornerR = tilePx * 0.28f,
+        baseColor = plinthBase,
+        lightColor = plinthLight,
+        rimTint = plinthRim
+    )
 
     // Orbiting sparks for Epic/Mythic skins
     if (skin.hasOrbitSparks) {
         for (i in 0 until 3) {
             val ang = tick * 0.06f + i * (2f * PI.toFloat() / 3f) + tower.gx
-            drawCircle(color = accent, radius = tilePx * 0.07f, center = Offset(cx + cos(ang) * tilePx * 0.45f, cy + sin(ang) * tilePx * 0.45f))
+            drawEmojiSphere(cx + cos(ang) * tilePx * 0.45f, cy + sin(ang) * tilePx * 0.45f, tilePx * 0.072f, accent, Color.White)
         }
     }
 
-    // Unique cute silhouette for EVERY single one of the 20 towers!
-    rotate(degrees = (tower.angleRad * 180f / PI.toFloat()), pivot = Offset(cx, cy)) {
-        drawTowerTurretArt(cx, cy, tilePx * 0.94f * pulse, type, baseColor, accent, tick)
+    // Q弹 jelly squash-and-stretch breathing + firing/upgrade recoil
+    val breathWave = sin(tick * 0.13 + tower.gx * 1.3 + tower.gy * 0.9).toFloat()
+    val fireKick = if (tower.cooldown > 0f && type.attackRate > 0f) {
+        (tower.cooldown * type.attackRate).coerceIn(0f, 1f).let { frac ->
+            if (frac > 0.72f) sin((1f - frac) / 0.28f * PI.toFloat()) * 0.14f else 0f
+        }
+    } else 0f
+    val jellyExpand = breathWave * 0.052f + tower.pulseAnim * 0.17f + fireKick
+    val jScaleX = (1f + jellyExpand).coerceIn(0.83f, 1.25f)
+    val jScaleY = (1f - jellyExpand * 0.82f).coerceIn(0.79f, 1.19f)
+
+    // 3D Emoji Tower Body + Upright Expressive Emoji Face wrapped in Q-bounce jelly transform!
+    scale(scaleX = jScaleX, scaleY = jScaleY, pivot = Offset(cx, cy + tilePx * 0.16f)) {
+        rotate(degrees = (tower.angleRad * 180f / PI.toFloat()), pivot = Offset(cx, turretCy)) {
+            drawTowerTurretArt(cx, turretCy, tilePx * 0.98f * pulse, type, baseColor, accent, tick, drawFace = false)
+        }
+        drawTowerKawaiiFace(cx, turretCy, tilePx * 0.98f * pulse, type, tick + tower.gx * 17L + tower.gy * 31L)
     }
 
     // Boss seal / slow overlay
     if (tower.sealTimer > 0f) {
-        drawRoundRect(color = Color(0xFF90E0EF).copy(alpha = 0.65f), topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.24f, tilePx * 0.24f), style = Stroke(width = 3.5f))
+        drawRoundRect(color = Color(0x6600B4D8), topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.28f, tilePx * 0.28f))
+        drawRoundRect(color = Color(0xFF90E0EF), topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.28f, tilePx * 0.28f), style = Stroke(width = (tilePx * 0.075f).coerceAtLeast(3.2f)))
+        val lockArm = tilePx * 0.28f
+        val lockStroke = (tilePx * 0.075f).coerceAtLeast(2.8f)
+        drawLine(Color(0xFFFFD166), Offset(cx - lockArm, cy - lockArm), Offset(cx + lockArm, cy + lockArm), lockStroke, StrokeCap.Round)
+        drawLine(Color(0xFFFFD166), Offset(cx + lockArm, cy - lockArm), Offset(cx - lockArm, cy + lockArm), lockStroke, StrokeCap.Round)
+        towerBadgePaint.color = android.graphics.Color.rgb(255, 240, 140)
+        towerBadgePaint.textSize = (tilePx * 0.30f).coerceIn(18f, 44f)
+        drawContext.canvas.nativeCanvas.drawText("封", cx, cy + tilePx * 0.10f, towerBadgePaint)
     } else if (tower.slowAuraTimer > 0f) {
-        drawCircle(color = Color(0xFFD05CE3).copy(alpha = 0.65f), radius = tilePx * 0.44f, center = Offset(cx, cy), style = Stroke(width = 2.6f))
+        drawCircle(color = Color(0x44C77DFF), radius = tilePx * 0.45f, center = Offset(cx, cy))
+        drawCircle(color = Color(0xFFD05CE3).copy(alpha = 0.85f), radius = tilePx * 0.45f, center = Offset(cx, cy), style = Stroke(width = (tilePx * 0.06f).coerceAtLeast(2.6f)))
     }
 
-    // Crisp outlined Level badge
-    val paint = android.graphics.Paint().apply {
-        isAntiAlias = true
-        textAlign = android.graphics.Paint.Align.CENTER
-        textSize = (tilePx * 0.23f).coerceIn(8.5f, 14f)
-        isFakeBoldText = true
-        color = android.graphics.Color.WHITE
-    }
-    drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - tilePx * 0.26f, cy + tilePx * 0.22f), size = Size(tilePx * 0.52f, tilePx * 0.23f), cornerRadius = CornerRadius(6f, 6f))
-    drawContext.canvas.nativeCanvas.drawText("L${tower.level}", cx, cy + tilePx * 0.39f, paint)
+    // Crisp large Level badge tucked cleanly at pedestal bottom
+    val lvText = "Lv${tower.level}"
+    val lvTextSize = (tilePx * 0.31f).coerceIn(21f, 48f)
+    val badgeW = tilePx * (if (tower.level >= 10) 0.78f else 0.68f)
+    val badgeH = tilePx * 0.29f
+    val badgeTop = cy + tilePx * 0.21f
+    drawRoundRect(
+        color = Color(0xE82D1B12),
+        topLeft = Offset(cx - badgeW * 0.5f, badgeTop),
+        size = Size(badgeW, badgeH),
+        cornerRadius = CornerRadius(tilePx * 0.11f, tilePx * 0.11f)
+    )
+    drawRoundRect(
+        color = Color(0xFFFFD84D).copy(alpha = 0.90f),
+        topLeft = Offset(cx - badgeW * 0.5f, badgeTop),
+        size = Size(badgeW, badgeH),
+        cornerRadius = CornerRadius(tilePx * 0.11f, tilePx * 0.11f),
+        style = Stroke(width = (tilePx * 0.028f).coerceAtLeast(1.4f))
+    )
+    towerBadgePaint.color = android.graphics.Color.rgb(255, 248, 224)
+    towerBadgePaint.textSize = lvTextSize
+    drawContext.canvas.nativeCanvas.drawText(lvText, cx, badgeTop + badgeH * 0.79f, towerBadgePaint)
 
-    // Stackable aura count badge (top-right)
     if (auraStacks > 0) {
-        drawCircle(color = CartoonOutline, radius = tilePx * 0.165f, center = Offset(cx + tilePx * 0.31f, cy - tilePx * 0.30f))
-        drawCircle(color = Color(0xFFFFD84D), radius = tilePx * 0.14f, center = Offset(cx + tilePx * 0.31f, cy - tilePx * 0.30f))
-        paint.color = android.graphics.Color.rgb(62, 41, 26)
-        paint.textSize = (tilePx * 0.19f).coerceIn(8f, 12f)
-        drawContext.canvas.nativeCanvas.drawText("×$auraStacks", cx + tilePx * 0.31f, cy - tilePx * 0.24f, paint)
+        val badgeCx = cx + tilePx * 0.31f
+        val badgeCy = cy - tilePx * 0.30f
+        drawEmojiSphere(badgeCx, badgeCy, tilePx * 0.165f, Color(0xFFFFD84D), Color(0xFFFFF9C4))
+        towerBadgePaint.color = android.graphics.Color.rgb(62, 41, 26)
+        towerBadgePaint.textSize = (tilePx * 0.23f).coerceIn(14f, 32f)
+        drawContext.canvas.nativeCanvas.drawText("×$auraStacks", badgeCx, badgeCy + tilePx * 0.075f, towerBadgePaint)
     }
-    // Equipped chip count badge (top-left)
     if (soulCount > 0) {
-        drawCircle(color = CartoonOutline, radius = tilePx * 0.145f, center = Offset(cx - tilePx * 0.31f, cy - tilePx * 0.30f))
-        drawCircle(color = Color(0xFF9D4EDD), radius = tilePx * 0.12f, center = Offset(cx - tilePx * 0.31f, cy - tilePx * 0.30f))
-        paint.color = android.graphics.Color.WHITE
-        paint.textSize = (tilePx * 0.17f).coerceIn(7f, 11f)
-        drawContext.canvas.nativeCanvas.drawText("$soulCount", cx - tilePx * 0.31f, cy - tilePx * 0.24f, paint)
+        val badgeCx = cx - tilePx * 0.31f
+        val badgeCy = cy - tilePx * 0.30f
+        drawEmojiSphere(badgeCx, badgeCy, tilePx * 0.155f, Color(0xFF9D4EDD), Color(0xFFE0B8FF))
+        towerBadgePaint.color = android.graphics.Color.WHITE
+        towerBadgePaint.textSize = (tilePx * 0.22f).coerceIn(13f, 30f)
+        drawContext.canvas.nativeCanvas.drawText("$soulCount", badgeCx, badgeCy + tilePx * 0.07f, towerBadgePaint)
     }
 }
 
-/** Shared by both the live Game Map AND the tiny HUD build-bar icons! */
+/** Shared by both the live Game Map AND HUD/Codex badges — Fluent/Apple 3D Glossy Emoji style! */
 internal fun DrawScope.drawTowerTurretArt(
     cx: Float, cy: Float, s: Float, type: TowerType,
     baseColor: Color = Color(type.colorHex),
     accent: Color = Color(type.accentHex),
-    tick: Long = 0L
+    tick: Long = 0L,
+    drawFace: Boolean = true
 ) {
-    val ow = (s * 0.052f).coerceIn(1.2f, 2.4f)
     when (type) {
-        TowerType.KUNAI -> { // 瓶子炮
-            drawRoundRect(color = baseColor, topLeft = Offset(cx - s * 0.02f, cy - s * 0.11f), size = Size(s * 0.40f, s * 0.22f), cornerRadius = CornerRadius(s * 0.07f, s * 0.07f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - s * 0.02f, cy - s * 0.11f), size = Size(s * 0.40f, s * 0.22f), cornerRadius = CornerRadius(s * 0.07f, s * 0.07f), style = Stroke(ow))
-            drawCircle(color = baseColor, radius = s * 0.24f, center = Offset(cx - s * 0.04f, cy))
-            drawCircle(color = accent, radius = s * 0.12f, center = Offset(cx - s * 0.04f, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.24f, center = Offset(cx - s * 0.04f, cy), style = Stroke(ow))
-            drawCircle(color = Color.White.copy(alpha = 0.7f), radius = s * 0.05f, center = Offset(cx - s * 0.11f, cy - s * 0.09f))
+        TowerType.KUNAI -> { // 瓶子炮: 🧪🫧 3D Mint Soda-Candy Blaster Emoji
+            drawEmojiCapsule(
+                Offset(cx + s * 0.01f, cy - s * 0.12f),
+                Size(s * 0.35f, s * 0.24f),
+                s * 0.12f,
+                Color(0xFF34D399),
+                Color(0xFFA7F3D0)
+            )
+            drawEmojiCapsule(
+                Offset(cx + s * 0.27f, cy - s * 0.145f),
+                Size(s * 0.12f, s * 0.29f),
+                s * 0.06f,
+                accent,
+                Color(0xFFFFF9C4)
+            )
+            drawEmojiSphere(cx - s * 0.03f, cy, s * 0.28f, Color(0xFF10B981), Color(0xFF86EFAC))
         }
-        TowerType.TALISMAN -> { // 星星塔
-            val star = makeStarPath(cx, cy, 5, s * 0.34f, s * 0.16f)
-            drawPath(star, color = baseColor)
-            drawPath(star, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawCircle(color = Color.White, radius = s * 0.08f, center = Offset(cx - s * 0.04f, cy - s * 0.04f))
+        TowerType.TALISMAN -> { // 星星塔: ⭐🌟 Puffy 3D Golden-Coral Star Emoji
+            drawEmojiPathShape(cx, cy, s, UNIT_PUFFY_STAR_5, Color(0xFFFF6B9E), Color(0xFFFFD6E4), Color(0xFFB52B5E))
+            drawCandyGloss(cx - s * 0.02f, cy - s * 0.03f, s * 0.25f, alpha = 0.90f)
+            drawEmojiSphere(cx - s * 0.26f, cy - s * 0.23f, s * 0.056f, Color(0xFFFFE066), Color.White)
+            drawEmojiSphere(cx + s * 0.27f, cy - s * 0.19f, s * 0.045f, Color(0xFFFFE066), Color.White)
         }
-        TowerType.FLAME_CANNON -> { // 汽油瓶
-            drawRoundRect(color = baseColor, topLeft = Offset(cx - s * 0.20f, cy - s * 0.18f), size = Size(s * 0.40f, s * 0.40f), cornerRadius = CornerRadius(s * 0.12f, s * 0.12f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - s * 0.20f, cy - s * 0.18f), size = Size(s * 0.40f, s * 0.40f), cornerRadius = CornerRadius(s * 0.12f, s * 0.12f), style = Stroke(ow))
-            drawRoundRect(color = Color(0xFFFFD166), topLeft = Offset(cx - s * 0.09f, cy - s * 0.30f), size = Size(s * 0.18f, s * 0.13f), cornerRadius = CornerRadius(4f, 4f))
-            drawCircle(color = Color(0xFFFFCA3A), radius = s * 0.11f, center = Offset(cx, cy + s * 0.02f))
-            drawCircle(color = Color(0xFFFFF3B0), radius = s * 0.055f, center = Offset(cx, cy + s * 0.04f))
+        TowerType.FLAME_CANNON -> { // 汽油瓶: 🔥🌶️ 3D Glossy Flame-Pepper Bomb Emoji
+            drawEmojiPathShape(cx, cy - s * 0.03f, s, UNIT_FLAME_CROWN, Color(0xFFFF8800), Color(0xFFFFF066), Color(0xFFBF360C))
+            drawEmojiCapsule(
+                Offset(cx - s * 0.26f, cy - s * 0.22f),
+                Size(s * 0.52f, s * 0.48f),
+                s * 0.24f,
+                Color(0xFFFF4D38),
+                Color(0xFFFFAB91),
+                Color(0xFF991B1B)
+            )
+            drawEmojiCapsule(
+                Offset(cx - s * 0.13f, cy - s * 0.27f),
+                Size(s * 0.26f, s * 0.11f),
+                s * 0.055f,
+                Color(0xFFFFD166),
+                Color(0xFFFFF8C4),
+                Color(0xFFB45309)
+            )
+            drawCandyGloss(cx, cy + s * 0.01f, s * 0.24f)
         }
-        TowerType.FROST_ORB -> { // 便便塔 (cute 3-tier swirl!)
-            listOf(Triple(0.14f, 0.26f, 0.14f), Triple(0.01f, 0.20f, 0.13f), Triple(-0.12f, 0.12f, 0.11f)).forEach { (oy, w, h) ->
-                drawOval(color = Color(0xFF8B5E3C), topLeft = Offset(cx - s * w, cy + s * oy - s * h * 0.5f), size = Size(s * w * 2f, s * h))
-                drawOval(color = CartoonOutline, topLeft = Offset(cx - s * w, cy + s * oy - s * h * 0.5f), size = Size(s * w * 2f, s * h), style = Stroke(ow))
-            }
-            drawCircle(color = Color.White, radius = s * 0.055f, center = Offset(cx - s * 0.07f, cy + s * 0.04f))
-            drawCircle(color = Color.White, radius = s * 0.055f, center = Offset(cx + s * 0.07f, cy + s * 0.04f))
-            drawCircle(color = CartoonOutline, radius = s * 0.028f, center = Offset(cx - s * 0.07f, cy + s * 0.04f))
-            drawCircle(color = CartoonOutline, radius = s * 0.028f, center = Offset(cx + s * 0.07f, cy + s * 0.04f))
+        TowerType.FROST_ORB -> { // 便便塔: 💩 Iconic 3D Smiling Poop Emoji + cute sprout 🌱!
+            drawEmojiOval(cx, cy + s * 0.16f, s * 0.31f, s * 0.14f, Color(0xFF7C4D2B), Color(0xFFC48B5C), Color(0xFF45240E), glossAlpha = 0.78f)
+            drawEmojiOval(cx, cy + s * 0.02f, s * 0.25f, s * 0.13f, Color(0xFF8C5832), Color(0xFFD1996B), Color(0xFF4A2710), glossAlpha = 0.85f)
+            drawEmojiOval(cx, cy - s * 0.11f, s * 0.17f, s * 0.11f, Color(0xFF9C663B), Color(0xFFE0AB7D), Color(0xFF522C13), glossAlpha = 0.90f)
+            drawEmojiSphere(cx + s * 0.02f, cy - s * 0.24f, s * 0.075f, Color(0xFFA46E42), Color(0xFFE8B98D))
+            // Tiny emerald sprout 🌱
+            drawEmojiOval(cx + s * 0.10f, cy - s * 0.31f, s * 0.085f, s * 0.045f, Color(0xFF34D399), Color(0xFFA7F3D0))
         }
-        TowerType.POISON_LANTERN -> { // 毒针塔
-            val needle = Path().apply {
-                moveTo(cx + s * 0.36f, cy)
-                lineTo(cx + s * 0.04f, cy - s * 0.10f)
-                lineTo(cx + s * 0.04f, cy + s * 0.10f)
-                close()
-            }
-            drawPath(needle, color = Color(0xFFC5E1A5))
-            drawPath(needle, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawCircle(color = baseColor, radius = s * 0.23f, center = Offset(cx - s * 0.08f, cy))
-            drawCircle(color = accent, radius = s * 0.11f, center = Offset(cx - s * 0.08f, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.23f, center = Offset(cx - s * 0.08f, cy), style = Stroke(ow))
+        TowerType.POISON_LANTERN -> { // 毒针塔: 🍏🧪 3D Candy-Apple Potion Orb Emoji
+            drawEmojiPathShape(cx, cy, s, UNIT_NEEDLE_TIP, Color(0xFFBEF264), Color(0xFFF7FEE7), Color(0xFF3F6212))
+            drawEmojiOval(cx - s * 0.14f, cy - s * 0.26f, s * 0.10f, s * 0.065f, Color(0xFF65A30D), Color(0xFFD9F99D))
+            drawEmojiOval(cx - s * 0.14f, cy + s * 0.26f, s * 0.10f, s * 0.065f, Color(0xFF65A30D), Color(0xFFD9F99D))
+            drawEmojiSphere(cx - s * 0.04f, cy, s * 0.27f, Color(0xFF65C431), Color(0xFFD9F99D), Color(0xFF2D5E16))
         }
-        TowerType.ARMOR_BREAKER -> { // 鱼刺塔
-            drawLine(Color(0xFFFFFDF7), Offset(cx - s * 0.28f, cy), Offset(cx + s * 0.28f, cy), strokeWidth = s * 0.11f, cap = StrokeCap.Round)
-            drawLine(CartoonOutline, Offset(cx - s * 0.28f, cy), Offset(cx + s * 0.28f, cy), strokeWidth = ow, cap = StrokeCap.Round)
-            listOf(-0.14f, 0f, 0.14f).forEach { ox ->
-                drawLine(Color(0xFFFFFDF7), Offset(cx + s * ox, cy - s * 0.18f), Offset(cx + s * ox, cy + s * 0.18f), strokeWidth = s * 0.07f, cap = StrokeCap.Round)
-            }
-            val tip = Path().apply {
-                moveTo(cx + s * 0.36f, cy)
-                lineTo(cx + s * 0.15f, cy - s * 0.16f)
-                lineTo(cx + s * 0.15f, cy + s * 0.16f)
-                close()
-            }
-            drawPath(tip, color = accent)
-            drawPath(tip, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
+        TowerType.ARMOR_BREAKER -> { // 鱼刺塔: 🐳🐟 3D Chubby Blue Whale-Lancer Emoji
+            drawEmojiOval(cx - s * 0.08f, cy - s * 0.25f, s * 0.10f, s * 0.07f, Color(0xFF60A5FA), Color(0xFFDBEAFE))
+            drawEmojiOval(cx - s * 0.08f, cy + s * 0.25f, s * 0.10f, s * 0.07f, Color(0xFF60A5FA), Color(0xFFDBEAFE))
+            drawEmojiCapsule(Offset(cx - s * 0.26f, cy - s * 0.06f), Size(s * 0.50f, s * 0.12f), s * 0.06f, Color(0xFFF8FAFC), Color.White, Color(0xFF94A3B8))
+            drawEmojiPathShape(cx, cy, s, UNIT_SPEAR_TIP, accent, Color(0xFFFFFDE7), Color(0xFFB45309))
+            drawEmojiSphere(cx - s * 0.05f, cy, s * 0.23f, Color(0xFF38BDF8), Color(0xFFBAE6FD), Color(0xFF0369A1))
         }
-        TowerType.GALE_FAN -> { // 太阳花
-            for (i in 0 until 8) {
-                rotate(i * 45f, Offset(cx, cy)) {
-                    drawOval(color = Color(0xFFFFB703), topLeft = Offset(cx - s * 0.09f, cy - s * 0.36f), size = Size(s * 0.18f, s * 0.24f))
-                    drawOval(color = CartoonOutline, topLeft = Offset(cx - s * 0.09f, cy - s * 0.36f), size = Size(s * 0.18f, s * 0.24f), style = Stroke(ow * 0.8f))
+        TowerType.GALE_FAN -> { // 太阳花: 🌻🌞 3D Smiling Sunflower Emoji!
+            val sway = if (tick > 0L) sin(tick * 0.05).toFloat() * 6f else 0f
+            for (i in 0 until 10) {
+                rotate(i * 36f + sway, Offset(cx, cy)) {
+                    val pBase = if (i % 2 == 0) Color(0xFFFF9500) else Color(0xFFFFBE0B)
+                    val pLight = Color(0xFFFFF3B0)
+                    drawEmojiOval(cx, cy - s * 0.28f, s * 0.095f, s * 0.135f, pBase, pLight, Color(0xFFCC6200), glossAlpha = 0.60f)
                 }
             }
-            drawCircle(color = Color(0xFFFFF3A8), radius = s * 0.20f, center = Offset(cx, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.20f, center = Offset(cx, cy), style = Stroke(ow))
-            drawCircle(color = CartoonOutline, radius = s * 0.032f, center = Offset(cx - s * 0.07f, cy - s * 0.03f))
-            drawCircle(color = CartoonOutline, radius = s * 0.032f, center = Offset(cx + s * 0.07f, cy - s * 0.03f))
+            drawEmojiSphere(cx, cy, s * 0.24f, Color(0xFFFFD633), Color(0xFFFFFBE0), Color(0xFFD97706))
         }
-        TowerType.LIGHTNING_PILLAR -> { // 闪电球
-            drawCircle(color = baseColor, radius = s * 0.27f, center = Offset(cx, cy))
-            drawCircle(color = Color(0xFF90E0EF), radius = s * 0.19f, center = Offset(cx, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.27f, center = Offset(cx, cy), style = Stroke(ow))
-            val bolt = Path().apply {
-                moveTo(cx + s * 0.04f, cy - s * 0.18f)
-                lineTo(cx - s * 0.10f, cy + s * 0.01f)
-                lineTo(cx + s * 0.02f, cy + s * 0.01f)
-                lineTo(cx - s * 0.04f, cy + s * 0.18f)
-                lineTo(cx + s * 0.10f, cy - s * 0.01f)
-                lineTo(cx - s * 0.02f, cy - s * 0.01f)
-                close()
-            }
-            drawPath(bolt, color = Color(0xFFFFE066))
+        TowerType.LIGHTNING_PILLAR -> { // 闪电球: 🌩️⚡ 3D Marshmallow Cloud + Electric Orb Emoji
+            drawEmojiSphere(cx - s * 0.23f, cy + s * 0.07f, s * 0.15f, Color(0xFFEDE9FE), Color.White, Color(0xFFA78BFA), glossAlpha = 0.75f)
+            drawEmojiSphere(cx + s * 0.23f, cy + s * 0.07f, s * 0.15f, Color(0xFFEDE9FE), Color.White, Color(0xFFA78BFA), glossAlpha = 0.75f)
+            drawEmojiSphere(cx, cy, s * 0.27f, Color(0xFF7C3AED), Color(0xFFC4B5FD), Color(0xFF4C1D95))
+            drawEmojiPathShape(cx, cy, s, UNIT_LIGHTNING_BOLT, Color(0xFFFFD84D), Color(0xFFFFFBE6), Color(0xFFB45309))
         }
-        TowerType.FOXFIRE -> { // 多重箭
+        TowerType.FOXFIRE -> { // 多重箭: 🦊🏹 3D Mint Kitsune Archer Emoji
             listOf(-22f, 0f, 22f).forEach { deg ->
-                rotate(deg, Offset(cx - s * 0.18f, cy)) {
-                    drawLine(baseColor, Offset(cx - s * 0.20f, cy), Offset(cx + s * 0.28f, cy), strokeWidth = s * 0.08f, cap = StrokeCap.Round)
-                    val head = Path().apply {
-                        moveTo(cx + s * 0.36f, cy)
-                        lineTo(cx + s * 0.20f, cy - s * 0.09f)
-                        lineTo(cx + s * 0.20f, cy + s * 0.09f)
-                        close()
-                    }
-                    drawPath(head, color = accent)
+                rotate(deg, Offset(cx - s * 0.14f, cy)) {
+                    drawLine(Color(0xFF34D399), Offset(cx - s * 0.14f, cy), Offset(cx + s * 0.30f, cy), strokeWidth = s * 0.075f, cap = StrokeCap.Round)
+                    drawEmojiSphere(cx + s * 0.31f, cy, s * 0.068f, accent, Color.White)
                 }
             }
+            drawEmojiSphere(cx - s * 0.05f, cy, s * 0.23f, Color(0xFF14B8A6), Color(0xFF99F6E4), Color(0xFF0F766E))
         }
-        TowerType.BLIZZARD -> { // 冰冻星
-            val flake = makeStarPath(cx, cy, 6, s * 0.34f, s * 0.14f)
-            drawPath(flake, color = Color(0xFF72D5FF))
-            drawPath(flake, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawCircle(color = Color.White, radius = s * 0.10f, center = Offset(cx, cy))
+        TowerType.BLIZZARD -> { // 冰冻星: ❄️🥶 3D Frosted Crystal Snowflake Emoji
+            drawEmojiPathShape(cx, cy, s, UNIT_PUFFY_STAR_6, Color(0xFF38BDF8), Color(0xFFE0F2FE), Color(0xFF0284C7))
+            drawEmojiSphere(cx, cy, s * 0.23f, Color(0xFF7DD3FC), Color(0xFFF0F9FF), Color(0xFF0369A1))
         }
-        TowerType.SOLAR_BEAM -> { // 手电筒
-            drawRoundRect(color = baseColor, topLeft = Offset(cx - s * 0.26f, cy - s * 0.12f), size = Size(s * 0.38f, s * 0.24f), cornerRadius = CornerRadius(6f, 6f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - s * 0.26f, cy - s * 0.12f), size = Size(s * 0.38f, s * 0.24f), cornerRadius = CornerRadius(6f, 6f), style = Stroke(ow))
-            val cone = Path().apply {
-                moveTo(cx + s * 0.08f, cy - s * 0.12f)
-                lineTo(cx + s * 0.30f, cy - s * 0.22f)
-                lineTo(cx + s * 0.30f, cy + s * 0.22f)
-                lineTo(cx + s * 0.08f, cy + s * 0.12f)
-                close()
+        TowerType.SOLAR_BEAM -> { // 手电筒: 🔦💡 3D Honey-Gold Flashlight Emoji
+            drawEmojiPathShape(cx, cy, s, UNIT_SOLAR_CONE, accent, Color.White, Color(0xFFD97706))
+            drawEmojiCapsule(
+                Offset(cx - s * 0.28f, cy - s * 0.20f),
+                Size(s * 0.44f, s * 0.40f),
+                s * 0.20f,
+                Color(0xFFF59E0B),
+                Color(0xFFFEF08A),
+                Color(0xFFB45309)
+            )
+            drawCandyGloss(cx - s * 0.07f, cy, s * 0.22f)
+        }
+        TowerType.METEOR_MORTAR -> { // 火箭炮: 🚀 3D Chubby Toy Rocket Emoji
+            drawEmojiOval(cx - s * 0.19f, cy - s * 0.21f, s * 0.11f, s * 0.075f, Color(0xFFEF4444), Color(0xFFFCA5A5))
+            drawEmojiOval(cx - s * 0.19f, cy + s * 0.21f, s * 0.11f, s * 0.075f, Color(0xFFEF4444), Color(0xFFFCA5A5))
+            drawEmojiSphere(cx - s * 0.28f, cy, s * 0.105f, Color(0xFFFF8800), Color(0xFFFFF59D))
+            drawEmojiPathShape(cx, cy, s, UNIT_ROCKET_BODY, Color(0xFFF8FAFC), Color.White, Color(0xFF94A3B8))
+            drawEmojiOval(cx + s * 0.23f, cy, s * 0.085f, s * 0.10f, Color(0xFFEF4444), Color(0xFFFCA5A5))
+            drawCandyGloss(cx - s * 0.02f, cy, s * 0.24f)
+        }
+        TowerType.LUCKY_CAT -> { // 金元宝: 😺🪙 3D Maneki-Neko + Gold Ingot Emoji
+            drawEmojiPathShape(cx, cy, s, UNIT_INGOT_BOAT, Color(0xFFF59E0B), Color(0xFFFFF7B2), Color(0xFFB45309))
+            drawEmojiSphere(cx, cy - s * 0.06f, s * 0.22f, Color(0xFFFFF8EC), Color.White, Color(0xFFD6B89A))
+            drawEmojiSphere(cx, cy + s * 0.12f, s * 0.068f, Color(0xFFFF4D5E), Color(0xFFFFB5B8))
+        }
+        TowerType.SUSANOO -> { // 超级炮: 🤖🛸 3D Cosmic Mecha-UFO Emoji
+            listOf(-s * 0.14f, s * 0.14f).forEach { oy ->
+                drawEmojiCapsule(Offset(cx - s * 0.02f, cy + oy - s * 0.075f), Size(s * 0.43f, s * 0.15f), s * 0.075f, accent, Color(0xFFE0F2FE), Color(0xFF0E7490))
             }
-            drawPath(cone, color = accent)
-            drawPath(cone, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-        }
-        TowerType.METEOR_MORTAR -> { // 火箭炮
-            val body = Path().apply {
-                moveTo(cx + s * 0.36f, cy)
-                quadraticTo(cx + s * 0.16f, cy - s * 0.20f, cx - s * 0.22f, cy - s * 0.16f)
-                lineTo(cx - s * 0.22f, cy + s * 0.16f)
-                quadraticTo(cx + s * 0.16f, cy + s * 0.20f, cx + s * 0.36f, cy)
-                close()
-            }
-            drawPath(body, color = Color(0xFFFFFDF7))
-            drawPath(body, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawCircle(color = baseColor, radius = s * 0.09f, center = Offset(cx + s * 0.04f, cy))
-            drawOval(color = baseColor, topLeft = Offset(cx + s * 0.12f, cy - s * 0.12f), size = Size(s * 0.18f, s * 0.24f))
-        }
-        TowerType.LUCKY_CAT -> { // 金元宝
-            val ingot = Path().apply {
-                moveTo(cx - s * 0.32f, cy - s * 0.04f)
-                quadraticTo(cx, cy + s * 0.32f, cx + s * 0.32f, cy - s * 0.04f)
-                lineTo(cx + s * 0.16f, cy - s * 0.12f)
-                quadraticTo(cx, cy - s * 0.28f, cx - s * 0.16f, cy - s * 0.12f)
-                close()
-            }
-            drawPath(ingot, brush = Brush.verticalGradient(listOf(Color(0xFFFFEC70), Color(0xFFF5A623))))
-            drawPath(ingot, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawCircle(color = Color.White.copy(alpha = 0.85f), radius = s * 0.06f, center = Offset(cx - s * 0.08f, cy - s * 0.10f))
-        }
-        TowerType.SUSANOO -> { // 超级炮 (twin plasma cannon + gold crown)
-            listOf(-s * 0.13f, s * 0.13f).forEach { oy ->
-                drawRoundRect(color = accent, topLeft = Offset(cx - s * 0.02f, cy + oy - s * 0.06f), size = Size(s * 0.40f, s * 0.12f), cornerRadius = CornerRadius(4f, 4f))
-                drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - s * 0.02f, cy + oy - s * 0.06f), size = Size(s * 0.40f, s * 0.12f), cornerRadius = CornerRadius(4f, 4f), style = Stroke(ow * 0.85f))
-            }
-            drawCircle(color = baseColor, radius = s * 0.26f, center = Offset(cx - s * 0.04f, cy))
-            drawCircle(color = accent, radius = s * 0.13f, center = Offset(cx - s * 0.04f, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.26f, center = Offset(cx - s * 0.04f, cy), style = Stroke(ow))
+            drawEmojiSphere(cx - s * 0.03f, cy, s * 0.28f, Color(0xFF312E81), Color(0xFF818CF8), Color(0xFF1E1B4B))
+            drawEmojiSphere(cx - s * 0.03f, cy - s * 0.23f, s * 0.072f, Color(0xFFFFD84D), Color.White)
         }
     }
+
+    if (drawFace) {
+        drawTowerKawaiiFace(cx, cy, s, type, tick)
+    }
+}
+
+private fun DrawScope.drawTowerKawaiiFace(
+    cx: Float,
+    cy: Float,
+    s: Float,
+    type: TowerType,
+    tick: Long
+) {
+    // 3D Rounded Ears for animal/mascot towers!
+    when (type) {
+        TowerType.LUCKY_CAT -> {
+            listOf(-0.15f, 0.15f).forEach { ox ->
+                drawEmojiOval(cx + s * ox, cy - s * 0.24f, s * 0.085f, s * 0.11f, Color(0xFFFFF8EC), Color.White, Color(0xFFD6B89A), glossAlpha = 0.4f)
+                drawCircle(Color(0xFFFF8FAB), s * 0.042f, Offset(cx + s * ox, cy - s * 0.23f))
+            }
+        }
+        TowerType.FOXFIRE -> {
+            listOf(-0.14f, 0.08f).forEach { ox ->
+                drawEmojiOval(cx + s * ox, cy - s * 0.21f, s * 0.08f, s * 0.11f, Color(0xFF14B8A6), Color(0xFF99F6E4), Color(0xFF0F766E), glossAlpha = 0.4f)
+                drawCircle(Color(0xFFFFB5C8), s * 0.038f, Offset(cx + s * ox, cy - s * 0.20f))
+            }
+        }
+        else -> Unit
+    }
+
+    val faceCx = when (type) {
+        TowerType.KUNAI, TowerType.POISON_LANTERN, TowerType.ARMOR_BREAKER, TowerType.FOXFIRE, TowerType.SUSANOO -> cx - s * 0.04f
+        else -> cx
+    }
+    val eyeY = when (type) {
+        TowerType.LUCKY_CAT -> cy - s * 0.08f
+        TowerType.FROST_ORB -> cy - s * 0.01f
+        else -> cy - s * 0.02f
+    }
+    val mood = when (type) {
+        TowerType.KUNAI, TowerType.TALISMAN, TowerType.LIGHTNING_PILLAR, TowerType.SOLAR_BEAM -> EmojiMood.SPARKLE_HAPPY
+        TowerType.GALE_FAN, TowerType.FROST_ORB -> EmojiMood.BEAMING_SUN
+        TowerType.FLAME_CANNON, TowerType.METEOR_MORTAR, TowerType.SUSANOO -> EmojiMood.COOL_SHADES
+        TowerType.POISON_LANTERN, TowerType.FOXFIRE -> EmojiMood.CHEEKY_WINK
+        TowerType.ARMOR_BREAKER -> EmojiMood.FIERCE_CUTE
+        TowerType.BLIZZARD -> EmojiMood.FROSTY_CHILL
+        TowerType.LUCKY_CAT -> EmojiMood.KITTY_JOY
+    }
+    drawEmojiFace(faceCx, eyeY, s, mood, tick, hasWhiteEyeSclera = (type == TowerType.FROST_ORB))
 }
 
 internal fun DrawScope.drawMonsterFancy(
@@ -669,89 +731,89 @@ internal fun DrawScope.drawMonsterFancy(
     tilePx: Float,
     m: Monster,
     tick: Long,
-    monsterSprite: ImageBitmap? = null
+    @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null
 ) {
     val boss = m.bossType
-    val r = tilePx * (if (boss != null) 0.52f else m.kind.radiusRatio)
-    val phase = sin(tick * 0.16 + m.id).toFloat()
-    val hop = phase * tilePx * (if (boss != null) 0.025f else 0.04f)
+    val r = tilePx * (if (boss != null) 0.54f else m.kind.radiusRatio * 1.06f)
+    val bounceWave = sin(tick * 0.18 + m.id * 1.7).toFloat()
+    val airArc = abs(bounceWave)
+    val hop = airArc * tilePx * (if (boss != null) 0.08f else 0.16f)
     val cyHop = cy - hop
-    val outlineW = (tilePx * 0.048f).coerceIn(1.5f, 2.8f)
 
-    // Contact shadow
-    drawOval(color = SoftShadow, topLeft = Offset(cx - r * 0.88f, cy + r * 0.52f), size = Size(r * 1.76f, r * 0.44f))
+    val hitWobble = if (m.hitFlash > 0f) sin(m.hitFlash * 16f) * 0.17f * m.hitFlash else 0f
+    val jellySquash = (if (airArc < 0.35f) 1.14f - airArc * 0.40f else 1.0f - (airArc - 0.35f) * 0.17f) + hitWobble
+    val shadowScale = (1f - airArc * 0.24f).coerceIn(0.68f, 1.05f)
+
+    // Dynamic contact shadow
+    drawOval(
+        color = SoftShadow,
+        topLeft = Offset(cx - r * 0.88f * shadowScale, cy + r * 0.48f),
+        size = Size(r * 1.76f * shadowScale, r * 0.42f * shadowScale)
+    )
 
     // Boss menacing aura ring
     if (boss != null) {
         val pulse = (sin(tick * 0.14) * 0.5 + 0.5).toFloat()
-        drawCircle(color = Color(boss.ringHex).copy(alpha = 0.65f), radius = r * (1.28f + 0.14f * pulse), center = Offset(cx, cyHop), style = Stroke(width = 3.2f))
+        drawCircle(color = Color(boss.ringHex).copy(alpha = 0.68f), radius = r * (1.28f + 0.14f * pulse), center = Offset(cx, cyHop), style = Stroke(width = 3.2f))
     }
 
-    if (monsterSprite != null) {
-        val squash = 1f + phase * 0.06f
-        val sizeBase = r * (if (boss != null) 2.55f else 2.40f)
-        val drawW = (sizeBase * squash).toInt().coerceAtLeast(16)
-        val drawH = (sizeBase / squash).toInt().coerceAtLeast(16)
-        val filter = when {
-            m.hitFlash > 0.2f -> ColorFilter.tint(Color.White.copy(alpha = 0.78f), BlendMode.SrcAtop)
-            m.freezeTimer > 0f -> ColorFilter.tint(Color(0xFF72D5FF).copy(alpha = 0.55f), BlendMode.SrcAtop)
-            boss != null -> null
-            else -> null
+    val isHit = m.hitFlash > 0.22f
+    val isFrozen = m.freezeTimer > 0f
+    val isStunned = m.stunTimer > 0f
+
+    scale(scaleX = jellySquash, scaleY = 1f / jellySquash, pivot = Offset(cx, cyHop + r * 0.62f)) {
+        if (boss != null) {
+            drawBoss3dEmoji(cx, cyHop, r, boss, tick, isHit, isFrozen)
+        } else {
+            drawMonsterKind3dEmoji(cx, cyHop, r, m.kind, tick, isHit, isFrozen)
         }
-        drawImage(
-            image = monsterSprite,
-            dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.52f).toInt()),
-            dstSize = IntSize(drawW, drawH),
-            colorFilter = filter
-        )
-    } else {
-        val bodyColor = when {
-            m.hitFlash > 0.2f -> Color.White
-            m.freezeTimer > 0f -> Color(0xFF90E0EF)
-            boss != null -> Color(boss.bodyHex)
-            else -> Color(m.kind.bodyHex)
+
+        val mood = when {
+            isHit -> EmojiMood.WINCE_HIT
+            isStunned -> EmojiMood.STUNNED
+            isFrozen -> EmojiMood.FROSTY_CHILL
+            boss != null -> EmojiMood.FIERCE_CUTE
+            else -> when (m.kind) {
+                MonsterKind.NORMAL -> EmojiMood.SPARKLE_HAPPY
+                MonsterKind.FAST -> EmojiMood.BEAMING_SUN
+                MonsterKind.ARMORED -> EmojiMood.FIERCE_CUTE
+                MonsterKind.SHIELDED -> EmojiMood.SPARKLE_HAPPY
+                MonsterKind.SWARM -> EmojiMood.CHEEKY_WINK
+                MonsterKind.ELITE -> EmojiMood.FIERCE_CUTE
+                MonsterKind.BOSS -> EmojiMood.FIERCE_CUTE
+            }
         }
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color.White.copy(alpha = 0.42f), bodyColor, bodyColor),
-                center = Offset(cx - r * 0.30f, cyHop - r * 0.32f),
-                radius = r * 1.35f
-            ),
-            radius = r,
-            center = Offset(cx, cyHop)
-        )
-        drawCircle(color = CartoonOutline, radius = r, center = Offset(cx, cyHop), style = Stroke(width = if (boss != null) outlineW * 1.25f else outlineW))
-        listOf(-0.30f, 0.30f).forEach { ox ->
-            drawCircle(color = Color.White, radius = r * 0.21f, center = Offset(cx + r * ox, cyHop - r * 0.08f))
-            drawCircle(color = CartoonOutline, radius = r * 0.105f, center = Offset(cx + r * ox, cyHop - r * 0.06f))
+        val faceY = if (m.kind == MonsterKind.ARMORED && boss == null) cyHop + r * 0.10f else cyHop - r * 0.04f
+        val faceScale = if (m.kind == MonsterKind.ARMORED && boss == null) r * 2.0f else r * 2.55f
+        drawEmojiFace(cx, faceY, faceScale, mood, tick + m.id * 11L, hasWhiteEyeSclera = (boss != null || m.kind == MonsterKind.SHIELDED || m.kind == MonsterKind.ELITE))
+    }
+
+    // Stunned spinning stars
+    if (isStunned) {
+        for (i in 0 until 3) {
+            val ang = tick * 0.25f + i * (2f * PI.toFloat() / 3f)
+            drawEmojiSphere(cx + cos(ang) * r * 0.62f, cyHop - r * 0.92f + sin(ang) * r * 0.18f, r * 0.14f, Color(0xFFFFD84D), Color.White)
         }
     }
 
     // Shield bubble
     if (m.shield > 0.0) {
-        drawCircle(color = Color(0xFF48CAE4).copy(alpha = 0.20f), radius = r * 1.18f, center = Offset(cx, cyHop))
-        drawCircle(color = Color(0xFF90E0EF), radius = r * 1.18f, center = Offset(cx, cyHop), style = Stroke(width = 2.4f))
+        drawCircle(color = Color(0xFF38BDF8).copy(alpha = 0.20f), radius = r * 1.18f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFA5F3FC), radius = r * 1.18f, center = Offset(cx, cyHop), style = Stroke(width = 2.6f))
+        drawCandyGloss(cx, cyHop, r * 1.14f, alpha = 0.55f)
     }
 
-    // Status dots
-    if (m.burnTimer > 0f) drawCircle(color = Color(0xFFFF6B35), radius = 4f, center = Offset(cx - r * 0.55f, cyHop - r * 0.6f))
-    if (m.poisonTimer > 0f) drawCircle(color = Color(0xFF8AC926), radius = 4f, center = Offset(cx + r * 0.55f, cyHop - r * 0.6f))
-    if (m.armorShred > 0.05f) drawCircle(color = Color(0xFFFFB703), radius = 3.5f, center = Offset(cx, cyHop + r * 0.72f))
+    // Status indicators (3D emoji-sized droplets)
+    if (m.burnTimer > 0f) drawEmojiSphere(cx - r * 0.56f, cyHop - r * 0.58f, r * 0.17f, Color(0xFFFF6B35), Color(0xFFFFE066))
+    if (m.poisonTimer > 0f) drawEmojiSphere(cx + r * 0.56f, cyHop - r * 0.58f, r * 0.17f, Color(0xFF84CC16), Color(0xFFECFCCB))
+    if (m.armorShred > 0.05f) drawEmojiSphere(cx, cyHop + r * 0.72f, r * 0.14f, Color(0xFFFFB703), Color.White)
 
     // Glossy cartoon HP & Shield bar pill
     val bw = r * (if (boss != null) 2.50f else 2.25f)
     val bh = if (boss != null) 10.5f else 7.5f
     val hpRatio = (m.hp / m.maxHp).toFloat().coerceIn(0f, 1f)
-    val barTop = cyHop - r - bh - 5f
-    drawGlossyHpBar(
-        cx = cx,
-        topY = barTop,
-        width = bw,
-        height = bh,
-        ratio = hpRatio,
-        isBoss = boss != null,
-        forceAmber = false
-    )
+    val barTop = cyHop - r - bh - 6f
+    drawGlossyHpBar(cx = cx, topY = barTop, width = bw, height = bh, ratio = hpRatio, isBoss = boss != null, forceAmber = false)
     if (m.shield > 0.0 && m.maxShield > 0.0) {
         val sr = (m.shield / m.maxShield).toFloat().coerceIn(0f, 1f)
         val sbH = 4.6f
@@ -765,17 +827,376 @@ internal fun DrawScope.drawMonsterFancy(
         )
     }
 
-    // Affix gems below creep
     if (m.affixes.isNotEmpty() && boss == null) {
         val startX = cx - (m.affixes.size - 1) * 4.5f
         m.affixes.forEachIndexed { idx, af ->
-            drawCircle(color = CartoonOutline, radius = 4.2f, center = Offset(startX + idx * 9f, cyHop + r + 5.5f))
-            drawCircle(color = Color(af.colorHex), radius = 3.2f, center = Offset(startX + idx * 9f, cyHop + r + 5.5f))
+            drawEmojiSphere(startX + idx * 9f, cyHop + r + 5.5f, 4.0f, Color(af.colorHex), Color.White)
         }
     }
 }
 
-private fun DrawScope.drawGlossyHpBar(
+private fun DrawScope.drawMonsterKind3dEmoji(
+    cx: Float,
+    cy: Float,
+    r: Float,
+    kind: MonsterKind,
+    tick: Long,
+    isHit: Boolean,
+    isFrozen: Boolean
+) {
+    fun tint(base: Color) = when {
+        isHit -> Color.White
+        isFrozen -> lerp(base, Color(0xFF72D5FF), 0.55f)
+        else -> base
+    }
+    when (kind) {
+        MonsterKind.NORMAL -> { // 🍡粉泥怪: Strawberry mochi dome emoji
+            drawEmojiOval(cx, cy + r * 0.06f, r * 1.04f, r * 0.94f, tint(Color(0xFFFF6699)), Color(0xFFFFD6E5), Color(0xFFC92A63))
+        }
+        MonsterKind.FAST -> { // 🐰闪电兔: Mint turbo bunny emoji with floppy 3D ears
+            val earWiggle = sin(tick * 0.25).toFloat() * 8f
+            rotate(-14f + earWiggle, Offset(cx - r * 0.36f, cy - r * 0.65f)) {
+                drawEmojiOval(cx - r * 0.36f, cy - r * 1.05f, r * 0.22f, r * 0.48f, tint(Color(0xFF34D399)), Color(0xFFA7F3D0), Color(0xFF047857))
+                drawEmojiOval(cx - r * 0.36f, cy - r * 1.02f, r * 0.11f, r * 0.30f, Color(0xFFFF9EBB), Color(0xFFFFE5EE), glossAlpha = 0.2f)
+            }
+            rotate(14f - earWiggle, Offset(cx + r * 0.36f, cy - r * 0.65f)) {
+                drawEmojiOval(cx + r * 0.36f, cy - r * 1.05f, r * 0.22f, r * 0.48f, tint(Color(0xFF34D399)), Color(0xFFA7F3D0), Color(0xFF047857))
+                drawEmojiOval(cx + r * 0.36f, cy - r * 1.02f, r * 0.11f, r * 0.30f, Color(0xFFFF9EBB), Color(0xFFFFE5EE), glossAlpha = 0.2f)
+            }
+            drawEmojiSphere(cx, cy, r * 0.96f, tint(Color(0xFF2EC47A)), Color(0xFFA7F3D0), Color(0xFF065F46))
+            drawEmojiSphere(cx + r * 0.64f, cy - r * 0.05f, r * 0.20f, Color(0xFFFFD84D), Color.White)
+        }
+        MonsterKind.ARMORED -> { // 🐢铁甲龟: Plump emerald-steel armored turtle emoji
+            drawEmojiOval(cx, cy - r * 0.12f, r * 1.08f, r * 0.90f, tint(Color(0xFF475569)), Color(0xFFCBD5E1), Color(0xFF1E293B))
+            // Golden shell spikes
+            listOf(-0.62f to -0.62f, 0f to -0.92f, 0.62f to -0.62f).forEach { (ox, oy) ->
+                drawEmojiSphere(cx + r * ox, cy + r * oy, r * 0.19f, Color(0xFFFFC300), Color(0xFFFFF59D))
+            }
+            drawEmojiOval(cx, cy + r * 0.22f, r * 0.78f, r * 0.62f, tint(Color(0xFF4ADE80)), Color(0xFFDCFCE7), Color(0xFF15803D))
+        }
+        MonsterKind.SHIELDED -> { // 🫧泡泡怪: Glossy aqua jelly inside iridescent soap bubble
+            drawEmojiSphere(cx, cy + r * 0.04f, r * 0.74f, tint(Color(0xFF0EA5E9)), Color(0xFFBAE6FD), Color(0xFF0369A1))
+            drawCircle(color = Color(0x3838BDF8), radius = r * 1.08f, center = Offset(cx, cy))
+            drawCircle(color = Color(0xCCBAE6FD), radius = r * 1.08f, center = Offset(cx, cy), style = Stroke(width = (r * 0.10f).coerceAtLeast(2.0f)))
+            drawCandyGloss(cx, cy, r * 1.04f, alpha = 0.85f)
+        }
+        MonsterKind.SWARM -> { // 🦇小飞鼠: Flapping golden-winged berry bat-squirrel emoji
+            val flap = sin(tick * 0.45 + cx).toFloat() * 16f
+            rotate(-18f + flap, Offset(cx - r * 0.62f, cy)) {
+                drawEmojiOval(cx - r * 1.02f, cy, r * 0.48f, r * 0.25f, tint(Color(0xFFFFC300)), Color(0xFFFFF59D), Color(0xFFB45309))
+            }
+            rotate(18f - flap, Offset(cx + r * 0.62f, cy)) {
+                drawEmojiOval(cx + r * 1.02f, cy, r * 0.48f, r * 0.25f, tint(Color(0xFFFFC300)), Color(0xFFFFF59D), Color(0xFFB45309))
+            }
+            drawEmojiOval(cx - r * 0.46f, cy - r * 0.72f, r * 0.24f, r * 0.30f, tint(Color(0xFFFF595E)), Color(0xFFFFB5B8))
+            drawEmojiOval(cx + r * 0.46f, cy - r * 0.72f, r * 0.24f, r * 0.30f, tint(Color(0xFFFF595E)), Color(0xFFFFB5B8))
+            drawEmojiSphere(cx, cy, r * 0.94f, tint(Color(0xFFFF595E)), Color(0xFFFFCAD4), Color(0xFF9F1239))
+        }
+        MonsterKind.ELITE -> { // 👹尖角王: Crimson oni-devil emoji with curved gold horns
+            listOf(-0.48f, 0.48f).forEach { ox ->
+                drawEmojiOval(cx + r * ox, cy - r * 0.85f, r * 0.21f, r * 0.34f, Color(0xFFFFC300), Color(0xFFFFF59D), Color(0xFFB45309))
+            }
+            drawEmojiSphere(cx, cy, r, tint(Color(0xFFEF233C)), Color(0xFFFF9EBB), Color(0xFF880D1E))
+        }
+        MonsterKind.BOSS -> {
+            drawEmojiSphere(cx, cy, r, tint(Color(kind.bodyHex)), Color(0xFFD8B4FE))
+        }
+    }
+}
+
+private fun DrawScope.drawBoss3dEmoji(
+    cx: Float,
+    cy: Float,
+    r: Float,
+    boss: BossType,
+    tick: Long,
+    isHit: Boolean,
+    isFrozen: Boolean
+) {
+    fun tint(base: Color) = when {
+        isHit -> Color.White
+        isFrozen -> lerp(base, Color(0xFF72D5FF), 0.55f)
+        else -> base
+    }
+    val body = tint(Color(boss.bodyHex))
+    val light = lerp(body, Color.White, 0.48f)
+    val acc = Color(boss.accentHex)
+
+    when (boss) {
+        BossType.OROCHI -> { // 🐍👑 剧毒蟒王: Purple serpent + golden 3-prong crown
+            listOf(-0.74f, 0.74f).forEach { ox ->
+                drawEmojiSphere(cx + r * ox, cy + r * 0.14f, r * 0.36f, body, light)
+            }
+            drawEmojiSphere(cx, cy, r, body, light)
+            listOf(-0.36f, 0f, 0.36f).forEach { ox ->
+                drawEmojiSphere(cx + r * ox, cy - r * 0.98f, r * 0.18f, Color(0xFFFFD84D), Color.White)
+            }
+        }
+        BossType.TENGU -> { // 🦅🌪️ 飓风鹰王: Sky eagle + spread teal-gold wings
+            val flap = sin(tick * 0.25).toFloat() * 12f
+            rotate(-15f + flap, Offset(cx - r * 0.75f, cy)) {
+                drawEmojiOval(cx - r * 1.15f, cy, r * 0.55f, r * 0.30f, acc, Color.White)
+            }
+            rotate(15f - flap, Offset(cx + r * 0.75f, cy)) {
+                drawEmojiOval(cx + r * 1.15f, cy, r * 0.55f, r * 0.30f, acc, Color.White)
+            }
+            drawEmojiSphere(cx, cy, r, body, light)
+            drawEmojiOval(cx, cy + r * 0.22f, r * 0.22f, r * 0.16f, Color(0xFFFFC300), Color(0xFFFFF59D))
+        }
+        BossType.IBARAKI -> { // 🗿🔥 巨岩魔像: Craggy stone golem + lava horns
+            listOf(-0.55f, 0.55f).forEach { ox ->
+                drawEmojiOval(cx + r * ox, cy - r * 0.85f, r * 0.24f, r * 0.36f, Color(0xFFFF6B35), Color(0xFFFFE066))
+            }
+            drawEmojiCapsule(Offset(cx - r * 1.02f, cy - r * 0.96f), Size(r * 2.04f, r * 1.92f), r * 0.62f, body, light, Color(0xFF2B2118))
+        }
+        BossType.YUKI_ONNA -> { // ❄️👸 冰霜女王: Glacier ice queen + crystal crown
+            atUnitOrigin(cx, cy, r * 3.1f) {
+                drawPath(UNIT_PUFFY_STAR_6, color = Color(0xFF7DD3FC).copy(alpha = 0.65f))
+            }
+            drawEmojiSphere(cx, cy, r * 0.96f, body, Color(0xFFE0F7FA))
+            drawEmojiSphere(cx, cy - r * 0.98f, r * 0.22f, Color(0xFFA5F3FC), Color.White)
+        }
+        BossType.SHUTEN -> { // 🦏🔥 烈焰犀王: Scarlet flame rhino + giant golden horn
+            drawEmojiSphere(cx, cy, r, body, Color(0xFFFF9E9E))
+            drawEmojiOval(cx, cy - r * 0.92f, r * 0.22f, r * 0.42f, Color(0xFFFFD84D), Color.White)
+            drawEmojiSphere(cx - r * 0.65f, cy - r * 0.45f, r * 0.22f, Color(0xFFFF8800), Color(0xFFFFE066))
+            drawEmojiSphere(cx + r * 0.65f, cy - r * 0.45f, r * 0.22f, Color(0xFFFF8800), Color(0xFFFFE066))
+        }
+        BossType.TAMAMO -> { // 🦊✨ 幻影狐王: Crimson nine-tail kitsune + puffy fox ears
+            listOf(-0.56f, 0.56f).forEach { ox ->
+                drawEmojiOval(cx + r * ox, cy - r * 0.88f, r * 0.26f, r * 0.40f, body, light)
+                drawCircle(Color(0xFFFFD166), r * 0.12f, Offset(cx + r * ox, cy - r * 0.82f))
+            }
+            drawEmojiSphere(cx, cy, r, body, Color(0xFFFFB3C6))
+        }
+        BossType.ARAKAWA -> { // 🐋🌊 深海巨鲸: Ocean whale lord + water spout crown
+            drawEmojiOval(cx - r * 0.26f, cy - r * 1.02f, r * 0.18f, r * 0.24f, Color(0xFF7DD3FC), Color.White)
+            drawEmojiOval(cx + r * 0.26f, cy - r * 1.02f, r * 0.18f, r * 0.24f, Color(0xFF7DD3FC), Color.White)
+            drawEmojiSphere(cx, cy, r, body, Color(0xFFBAE6FD))
+            drawEmojiOval(cx, cy + r * 0.36f, r * 0.72f, r * 0.34f, Color(0xFFE0F7FA), Color.White)
+        }
+    }
+}
+
+private fun DrawScope.drawEmojiSphere(
+    cx: Float,
+    cy: Float,
+    r: Float,
+    baseColor: Color,
+    lightColor: Color = lerp(baseColor, Color.White, 0.54f),
+    rimTint: Color = lerp(baseColor, Color(0xFF1F122B), 0.38f),
+    glossAlpha: Float = 0.90f
+) {
+    // 1. Soft tinted depth rim
+    drawCircle(color = rimTint, radius = r, center = Offset(cx, cy + r * 0.025f))
+    // 2. Plump candy base sphere
+    drawCircle(color = baseColor, radius = r * 0.955f, center = Offset(cx, cy))
+    // 3. Soft 3D upper-left lit dome
+    drawCircle(color = lerp(baseColor, lightColor, 0.48f), radius = r * 0.80f, center = Offset(cx - r * 0.08f, cy - r * 0.10f))
+    // 4. Creamy top-left highlight bloom
+    drawCircle(color = lightColor.copy(alpha = 0.65f), radius = r * 0.54f, center = Offset(cx - r * 0.18f, cy - r * 0.22f))
+    // 5. Warm bottom rim bounce light
+    drawOval(color = lightColor.copy(alpha = 0.28f), topLeft = Offset(cx - r * 0.44f, cy + r * 0.48f), size = Size(r * 0.88f, r * 0.24f))
+    // 6. Subtle tinted anti-aliased edge
+    drawCircle(color = rimTint.copy(alpha = 0.34f), radius = r * 0.97f, center = Offset(cx, cy), style = Stroke(width = (r * 0.055f).coerceIn(1.0f, 2.0f)))
+    // 7. Double glossy specular glare
+    if (glossAlpha > 0.05f) {
+        drawCandyGloss(cx, cy, r, glossAlpha)
+    }
+}
+
+private fun DrawScope.drawEmojiOval(
+    cx: Float,
+    cy: Float,
+    rx: Float,
+    ry: Float,
+    baseColor: Color,
+    lightColor: Color = lerp(baseColor, Color.White, 0.54f),
+    rimTint: Color = lerp(baseColor, Color(0xFF1F122B), 0.36f),
+    glossAlpha: Float = 0.72f
+) {
+    drawOval(color = rimTint, topLeft = Offset(cx - rx, cy - ry + ry * 0.04f), size = Size(rx * 2f, ry * 2f))
+    drawOval(color = baseColor, topLeft = Offset(cx - rx * 0.955f, cy - ry * 0.955f), size = Size(rx * 1.91f, ry * 1.91f))
+    drawOval(color = lerp(baseColor, lightColor, 0.50f), topLeft = Offset(cx - rx * 0.84f, cy - ry * 0.88f), size = Size(rx * 1.56f, ry * 1.46f))
+    drawOval(color = lightColor.copy(alpha = 0.55f), topLeft = Offset(cx - rx * 0.62f, cy - ry * 0.72f), size = Size(rx * 0.95f, ry * 0.75f))
+    if (glossAlpha > 0.05f) {
+        drawCandyGloss(cx, cy, kotlin.math.min(rx, ry), glossAlpha)
+    }
+}
+
+private fun DrawScope.drawEmojiCapsule(
+    topLeft: Offset,
+    size: Size,
+    cornerR: Float,
+    baseColor: Color,
+    lightColor: Color = lerp(baseColor, Color.White, 0.54f),
+    rimTint: Color = lerp(baseColor, Color(0xFF1F122B), 0.35f)
+) {
+    val cr = CornerRadius(cornerR, cornerR)
+    drawRoundRect(color = rimTint, topLeft = Offset(topLeft.x, topLeft.y + size.height * 0.05f), size = size, cornerRadius = cr)
+    drawRoundRect(color = baseColor, topLeft = topLeft, size = size, cornerRadius = cr)
+    drawRoundRect(
+        color = lerp(baseColor, lightColor, 0.52f),
+        topLeft = Offset(topLeft.x + size.width * 0.06f, topLeft.y + size.height * 0.05f),
+        size = Size(size.width * 0.88f, size.height * 0.60f),
+        cornerRadius = cr
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.68f),
+        topLeft = Offset(topLeft.x + size.width * 0.14f, topLeft.y + size.height * 0.08f),
+        size = Size(size.width * 0.62f, (size.height * 0.16f).coerceAtLeast(2.2f)),
+        cornerRadius = cr
+    )
+    drawRoundRect(color = rimTint.copy(alpha = 0.32f), topLeft = topLeft, size = size, cornerRadius = cr, style = Stroke(width = 1.2f))
+}
+
+private fun DrawScope.drawEmojiPathShape(
+    cx: Float,
+    cy: Float,
+    s: Float,
+    unitPath: Path,
+    baseColor: Color,
+    lightColor: Color,
+    rimTint: Color
+) {
+    atUnitOrigin(cx, cy + s * 0.02f, s) {
+        drawPath(unitPath, color = rimTint)
+    }
+    atUnitOrigin(cx, cy, s * 0.96f) {
+        drawPath(unitPath, color = baseColor)
+    }
+    atUnitOrigin(cx - s * 0.02f, cy - s * 0.03f, s * 0.72f) {
+        drawPath(unitPath, color = lerp(baseColor, lightColor, 0.62f))
+    }
+}
+
+private fun DrawScope.drawCandyGloss(
+    cx: Float,
+    cy: Float,
+    r: Float,
+    alpha: Float = 0.90f
+) {
+    rotate(degrees = -32f, pivot = Offset(cx - r * 0.36f, cy - r * 0.44f)) {
+        drawOval(
+            color = Color.White.copy(alpha = alpha),
+            topLeft = Offset(cx - r * 0.56f, cy - r * 0.56f),
+            size = Size(r * 0.44f, r * 0.21f)
+        )
+    }
+    drawCircle(
+        color = Color.White.copy(alpha = alpha * 0.92f),
+        radius = (r * 0.105f).coerceAtLeast(1.8f),
+        center = Offset(cx - r * 0.62f, cy - r * 0.18f)
+    )
+}
+
+/** Expressive Apple/Fluent-Emoji-style face renderer used by both Towers and Monsters! */
+private fun DrawScope.drawEmojiFace(
+    cx: Float,
+    eyeY: Float,
+    s: Float,
+    mood: EmojiMood,
+    tick: Long,
+    hasWhiteEyeSclera: Boolean = false
+) {
+    val blinking = tick > 0L && (tick % 115L) in 0L..4L
+    val eyeSpread = s * 0.105f
+    val eyeR = (s * 0.056f).coerceAtLeast(2.0f)
+    val ink = Color(0xFF331D15)
+    val sw = (s * 0.028f).coerceAtLeast(1.3f)
+
+    // Rosy 3D gradient-like blush cheeks
+    val cheekY = eyeY + s * 0.070f
+    drawOval(color = Color(0xFFFF6B9E).copy(alpha = 0.56f), topLeft = Offset(cx - eyeSpread - s * 0.082f, cheekY - s * 0.028f), size = Size(s * 0.102f, s * 0.056f))
+    drawOval(color = Color(0xFFFF6B9E).copy(alpha = 0.56f), topLeft = Offset(cx + eyeSpread - s * 0.020f, cheekY - s * 0.028f), size = Size(s * 0.102f, s * 0.056f))
+
+    when {
+        mood == EmojiMood.WINCE_HIT -> {
+            // Cute "> <" wince when hit!
+            drawLine(ink, Offset(cx - eyeSpread - s * 0.035f, eyeY - s * 0.028f), Offset(cx - eyeSpread + s * 0.028f, eyeY), sw, StrokeCap.Round)
+            drawLine(ink, Offset(cx - eyeSpread + s * 0.028f, eyeY), Offset(cx - eyeSpread - s * 0.035f, eyeY + s * 0.028f), sw, StrokeCap.Round)
+            drawLine(ink, Offset(cx + eyeSpread + s * 0.035f, eyeY - s * 0.028f), Offset(cx + eyeSpread - s * 0.028f, eyeY), sw, StrokeCap.Round)
+            drawLine(ink, Offset(cx + eyeSpread - s * 0.028f, eyeY), Offset(cx + eyeSpread + s * 0.035f, eyeY + s * 0.028f), sw, StrokeCap.Round)
+            drawCircle(ink, s * 0.034f, Offset(cx, eyeY + s * 0.082f))
+        }
+        mood == EmojiMood.STUNNED -> {
+            // Cute "x x" dizzy stunned emoji!
+            listOf(-eyeSpread, eyeSpread).forEach { ox ->
+                val d = s * 0.032f
+                drawLine(ink, Offset(cx + ox - d, eyeY - d), Offset(cx + ox + d, eyeY + d), sw, StrokeCap.Round)
+                drawLine(ink, Offset(cx + ox + d, eyeY - d), Offset(cx + ox - d, eyeY + d), sw, StrokeCap.Round)
+            }
+            drawOval(color = ink, topLeft = Offset(cx - s * 0.035f, eyeY + s * 0.068f), size = Size(s * 0.070f, s * 0.040f))
+        }
+        mood == EmojiMood.COOL_SHADES -> {
+            // 😎 3D Glossy Sunglasses!
+            drawLine(ink, Offset(cx - s * 0.17f, eyeY), Offset(cx + s * 0.17f, eyeY), sw * 1.1f, StrokeCap.Round)
+            listOf(-eyeSpread, eyeSpread).forEach { ox ->
+                val lx = cx + ox - s * 0.072f
+                val ly = eyeY - s * 0.044f
+                drawRoundRect(color = Color(0xFF1F1633), topLeft = Offset(lx, ly), size = Size(s * 0.144f, s * 0.092f), cornerRadius = CornerRadius(s * 0.038f, s * 0.038f))
+                drawLine(Color.White.copy(alpha = 0.72f), Offset(lx + s * 0.025f, ly + s * 0.070f), Offset(lx + s * 0.065f, ly + s * 0.018f), sw * 0.7f, StrokeCap.Round)
+            }
+            drawLine(ink, Offset(cx - s * 0.05f, eyeY + s * 0.088f), Offset(cx + s * 0.05f, eyeY + s * 0.072f), sw, StrokeCap.Round)
+        }
+        blinking || mood == EmojiMood.BEAMING_SUN || mood == EmojiMood.KITTY_JOY -> {
+            // 😄 / 😺 Happy arched crescent eyes!
+            listOf(-eyeSpread, eyeSpread).forEach { ox ->
+                drawLine(ink, Offset(cx + ox - s * 0.040f, eyeY + s * 0.012f), Offset(cx + ox, eyeY - s * 0.028f), sw * 1.1f, StrokeCap.Round)
+                drawLine(ink, Offset(cx + ox, eyeY - s * 0.028f), Offset(cx + ox + s * 0.040f, eyeY + s * 0.012f), sw * 1.1f, StrokeCap.Round)
+            }
+            if (mood == EmojiMood.KITTY_JOY) {
+                drawCircle(Color(0xFFFF6B9E), s * 0.024f, Offset(cx, eyeY + s * 0.048f))
+                drawLine(ink, Offset(cx - s * 0.046f, eyeY + s * 0.075f), Offset(cx, eyeY + s * 0.102f), sw * 0.9f, StrokeCap.Round)
+                drawLine(ink, Offset(cx, eyeY + s * 0.102f), Offset(cx + s * 0.046f, eyeY + s * 0.075f), sw * 0.9f, StrokeCap.Round)
+            } else {
+                // Big joyful D-grin with pink tongue!
+                drawArc(color = ink, startAngle = 0f, sweepAngle = 180f, useCenter = true, topLeft = Offset(cx - s * 0.068f, eyeY + s * 0.048f), size = Size(s * 0.136f, s * 0.092f))
+                drawArc(color = Color(0xFFFF6B8B), startAngle = 20f, sweepAngle = 140f, useCenter = true, topLeft = Offset(cx - s * 0.042f, eyeY + s * 0.074f), size = Size(s * 0.084f, s * 0.056f))
+            }
+        }
+        mood == EmojiMood.CHEEKY_WINK -> {
+            // 😜 Left sparkling eye, right ">" wink, sticking out pink tongue!
+            val lc = Offset(cx - eyeSpread, eyeY)
+            drawCircle(ink, eyeR, lc)
+            drawCircle(Color.White, eyeR * 0.45f, Offset(lc.x - eyeR * 0.28f, lc.y - eyeR * 0.28f))
+            drawLine(ink, Offset(cx + eyeSpread + s * 0.036f, eyeY - s * 0.026f), Offset(cx + eyeSpread - s * 0.024f, eyeY), sw * 1.05f, StrokeCap.Round)
+            drawLine(ink, Offset(cx + eyeSpread - s * 0.024f, eyeY), Offset(cx + eyeSpread + s * 0.036f, eyeY + s * 0.026f), sw * 1.05f, StrokeCap.Round)
+            drawLine(ink, Offset(cx - s * 0.055f, eyeY + s * 0.078f), Offset(cx + s * 0.055f, eyeY + s * 0.078f), sw, StrokeCap.Round)
+            drawOval(color = Color(0xFFFF5C8A), topLeft = Offset(cx - s * 0.01f, eyeY + s * 0.075f), size = Size(s * 0.062f, s * 0.066f))
+        }
+        else -> {
+            // Sparkling anime/emoji eyes (with optional white sclera for 💩/Bosses!)
+            listOf(-eyeSpread, eyeSpread).forEach { ox ->
+                val ec = Offset(cx + ox, eyeY)
+                if (hasWhiteEyeSclera) {
+                    drawCircle(Color.White, eyeR * 1.25f, ec)
+                    drawCircle(ink, eyeR * 0.78f, Offset(ec.x, ec.y + eyeR * 0.06f))
+                    drawCircle(Color.White, eyeR * 0.34f, Offset(ec.x - eyeR * 0.24f, ec.y - eyeR * 0.24f))
+                } else {
+                    drawCircle(if (mood == EmojiMood.FROSTY_CHILL) Color(0xFF1D4E89) else ink, eyeR, ec)
+                    drawCircle(Color.White, eyeR * 0.46f, Offset(ec.x - eyeR * 0.28f, ec.y - eyeR * 0.30f))
+                    drawCircle(Color.White.copy(alpha = 0.80f), eyeR * 0.21f, Offset(ec.x + eyeR * 0.26f, ec.y + eyeR * 0.26f))
+                }
+            }
+            if (mood == EmojiMood.FIERCE_CUTE) {
+                // Cute angled determined brows 😤
+                drawLine(ink, Offset(cx - eyeSpread - s * 0.045f, eyeY - s * 0.070f), Offset(cx - eyeSpread + s * 0.036f, eyeY - s * 0.044f), sw, StrokeCap.Round)
+                drawLine(ink, Offset(cx + eyeSpread + s * 0.045f, eyeY - s * 0.070f), Offset(cx + eyeSpread - s * 0.036f, eyeY - s * 0.044f), sw, StrokeCap.Round)
+                drawLine(ink, Offset(cx - s * 0.045f, eyeY + s * 0.088f), Offset(cx, eyeY + s * 0.068f), sw, StrokeCap.Round)
+                drawLine(ink, Offset(cx, eyeY + s * 0.068f), Offset(cx + s * 0.045f, eyeY + s * 0.088f), sw, StrokeCap.Round)
+            } else {
+                // Sweet "w" / smile mouth
+                val mY = eyeY + s * 0.076f
+                val mW = s * 0.046f
+                drawLine(ink, Offset(cx - mW, mY - s * 0.01f), Offset(cx, mY + s * 0.024f), sw * 0.9f, StrokeCap.Round)
+                drawLine(ink, Offset(cx, mY + s * 0.024f), Offset(cx + mW, mY - s * 0.01f), sw * 0.9f, StrokeCap.Round)
+            }
+        }
+    }
+}
+
+internal fun DrawScope.drawGlossyHpBar(
     cx: Float,
     topY: Float,
     width: Float,
@@ -789,28 +1210,14 @@ private fun DrawScope.drawGlossyHpBar(
     val pad = (height * 0.17f).coerceIn(1.3f, 2.2f)
     val clamped = ratio.coerceIn(0f, 1f)
 
-    // Soft drop shadow
-    drawRoundRect(
-        color = Color(0x452A1B12),
-        topLeft = Offset(left, topY + 1.5f),
-        size = Size(width, height),
-        cornerRadius = CornerRadius(r, r)
-    )
-    // Outer cartoon outline
-    drawRoundRect(
-        color = CartoonOutline,
-        topLeft = Offset(left, topY),
-        size = Size(width, height),
-        cornerRadius = CornerRadius(r, r)
-    )
-    // Recessed dark track
+    drawRoundRect(color = Color(0x452A1B12), topLeft = Offset(left, topY + 1.5f), size = Size(width, height), cornerRadius = CornerRadius(r, r))
+    drawRoundRect(color = CartoonOutline, topLeft = Offset(left, topY), size = Size(width, height), cornerRadius = CornerRadius(r, r))
     drawRoundRect(
         color = Color(0xFF33221C),
         topLeft = Offset(left + pad, topY + pad),
         size = Size((width - pad * 2f).coerceAtLeast(0f), (height - pad * 2f).coerceAtLeast(1f)),
         cornerRadius = CornerRadius(r, r)
     )
-    // Gradient fill shifting by HP%
     val fillW = (width - pad * 2f) * clamped
     val fillH = (height - pad * 2f).coerceAtLeast(1.5f)
     if (fillW > 0.5f) {
@@ -827,7 +1234,6 @@ private fun DrawScope.drawGlossyHpBar(
             size = Size(fillW, fillH),
             cornerRadius = CornerRadius(r, r)
         )
-        // Glossy top white reflection strip
         drawRoundRect(
             color = Color.White.copy(alpha = 0.52f),
             topLeft = Offset(left + pad + 1f, topY + pad + 0.5f),
@@ -835,28 +1241,105 @@ private fun DrawScope.drawGlossyHpBar(
             cornerRadius = CornerRadius(r, r)
         )
     }
-    // Subtle 4-segment notches on Boss HP bars
     if (isBoss) {
         for (i in 1..3) {
             val nx = left + width * (i / 4f)
-            drawLine(
-                color = CartoonOutline.copy(alpha = 0.65f),
-                start = Offset(nx, topY + pad),
-                end = Offset(nx, topY + height - pad),
-                strokeWidth = 1.4f
-            )
+            drawLine(color = CartoonOutline.copy(alpha = 0.65f), start = Offset(nx, topY + pad), end = Offset(nx, topY + height - pad), strokeWidth = 1.4f)
         }
     }
 }
 
-private fun makeStarPath(cx: Float, cy: Float, points: Int, outerR: Float, innerR: Float): Path = Path().apply {
-    val step = PI.toFloat() / points
-    for (i in 0 until points * 2) {
+private fun makeRoundedStarPath(points: Int, outerR: Float, innerR: Float): Path = Path().apply {
+    val total = points * 2
+    val pts = Array(total) { i ->
         val rad = if (i % 2 == 0) outerR else innerR
-        val ang = -PI.toFloat() / 2f + i * step
-        val x = cx + cos(ang) * rad
-        val y = cy + sin(ang) * rad
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
+        val ang = -PI.toFloat() / 2f + i * (PI.toFloat() / points)
+        Offset(cos(ang) * rad, sin(ang) * rad)
+    }
+    for (i in 0 until total) {
+        val prev = pts[(i - 1 + total) % total]
+        val curr = pts[i]
+        val next = pts[(i + 1) % total]
+        val pIn = Offset(curr.x * 0.72f + prev.x * 0.28f, curr.y * 0.72f + prev.y * 0.28f)
+        val pOut = Offset(curr.x * 0.72f + next.x * 0.28f, curr.y * 0.72f + next.y * 0.28f)
+        if (i == 0) moveTo(pIn.x, pIn.y) else lineTo(pIn.x, pIn.y)
+        quadraticTo(curr.x, curr.y, pOut.x, pOut.y)
     }
     close()
+}
+
+internal fun DrawScope.drawSunOrbFancy(
+    cx: Float,
+    cy: Float,
+    tilePx: Float,
+    orb: SunOrb,
+    tick: Long
+) {
+    val bob = sin(tick * 0.14 + orb.id).toFloat() * tilePx * 0.06f
+    val y = cy + bob
+    val blinkAlpha = if (orb.life < 2.2f && ((tick / 4L) % 2L == 0L)) 0.48f else 1f
+    val coreR = tilePx * 0.29f
+    val rayR = tilePx * 0.43f
+
+    drawCircle(color = Color(0xFFFFE066).copy(alpha = 0.36f * blinkAlpha), radius = tilePx * 0.52f, center = Offset(cx, y))
+    val baseAngle = tick * 0.05f + orb.id
+    for (i in 0 until 8) {
+        val ang = baseAngle + i * (PI.toFloat() / 4f)
+        drawEmojiSphere(cx + cos(ang) * rayR, y + sin(ang) * rayR, tilePx * 0.088f, Color(0xFFFFB703).copy(alpha = blinkAlpha), Color(0xFFFFF8D6), glossAlpha = 0.4f)
+    }
+    drawEmojiSphere(cx, y, coreR, Color(0xFFFFD84D).copy(alpha = blinkAlpha), Color(0xFFFFFBE6), Color(0xFFD97706), glossAlpha = 0.90f * blinkAlpha)
+
+    towerBadgePaint.color = android.graphics.Color.argb((255 * blinkAlpha).toInt(), 62, 41, 26)
+    towerBadgePaint.textSize = (tilePx * 0.24f).coerceIn(15f, 34f)
+    drawContext.canvas.nativeCanvas.drawText("+${orb.goldValue}", cx, y + tilePx * 0.08f, towerBadgePaint)
+}
+
+internal fun DrawScope.drawLawnmowerFancy(
+    cx: Float,
+    cy: Float,
+    tilePx: Float,
+    tick: Long,
+    isActive: Boolean
+) {
+    val jitter = if (isActive) sin(tick * 0.85).toFloat() * tilePx * 0.04f else 0f
+    val y = cy + jitter
+    val bw = tilePx * 0.62f
+    val bh = tilePx * 0.42f
+
+    drawOval(color = SoftShadow, topLeft = Offset(cx - bw * 0.55f, y + bh * 0.25f), size = Size(bw * 1.1f, tilePx * 0.20f))
+    drawLine(Color(0xFFE2E8F0), Offset(cx + bw * 0.30f, y - bh * 0.20f), Offset(cx + bw * 0.56f, y - bh * 0.66f), (tilePx * 0.06f).coerceAtLeast(2.2f), StrokeCap.Round)
+    drawEmojiCapsule(Offset(cx - bw * 0.48f, y - bh * 0.44f), Size(bw * 0.90f, bh * 0.82f), tilePx * 0.14f, Color(0xFFE63946), Color(0xFFFF9EBB), Color(0xFF9F1239))
+    drawEmojiSphere(cx - bw * 0.06f, y - bh * 0.06f, tilePx * 0.11f, Color(0xFFF1F5F9), Color.White)
+    listOf(-bw * 0.28f, bw * 0.26f).forEach { wx ->
+        val wc = Offset(cx + wx, y + bh * 0.36f)
+        drawEmojiSphere(wc.x, wc.y, tilePx * 0.11f, Color(0xFF1E293B), Color(0xFF94A3B8), glossAlpha = 0.5f)
+        drawCircle(color = Color(0xFFCBD5E1), radius = tilePx * 0.045f, center = wc)
+    }
+    if (isActive) {
+        drawEmojiSphere(cx + bw * 0.56f, y, tilePx * 0.12f, Color(0xFFFFD166), Color.White)
+    }
+}
+
+/** Codex helper: renders any MonsterKind or BossType in 3D Glossy Emoji style! */
+internal fun DrawScope.drawCodexMonsterBadgeArt(
+    cx: Float,
+    cy: Float,
+    s: Float,
+    kind: MonsterKind,
+    boss: BossType? = null
+) {
+    val r = s * 0.34f
+    if (boss != null) {
+        drawBoss3dEmoji(cx, cy + s * 0.03f, r, boss, 0L, isHit = false, isFrozen = false)
+        drawEmojiFace(cx, cy, r * 2.55f, EmojiMood.FIERCE_CUTE, 0L, hasWhiteEyeSclera = true)
+    } else {
+        drawMonsterKind3dEmoji(cx, cy + s * 0.03f, r, kind, 0L, isHit = false, isFrozen = false)
+        val mood = when (kind) {
+            MonsterKind.NORMAL, MonsterKind.SHIELDED -> EmojiMood.SPARKLE_HAPPY
+            MonsterKind.FAST -> EmojiMood.BEAMING_SUN
+            MonsterKind.SWARM -> EmojiMood.CHEEKY_WINK
+            else -> EmojiMood.FIERCE_CUTE
+        }
+        drawEmojiFace(cx, cy, r * 2.4f, mood, 0L, hasWhiteEyeSclera = (kind == MonsterKind.SHIELDED || kind == MonsterKind.ELITE))
+    }
 }
