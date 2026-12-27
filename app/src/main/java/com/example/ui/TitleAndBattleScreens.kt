@@ -1590,7 +1590,7 @@ private fun TowerInspectorCard(
                     }
                     append("攻${BalanceFormulas.formatCompact(stats.damage)} 速${String.format("%.2f", stats.attackRate)} $critStr 破${(stats.pierce * 100).toInt()}%")
                     if (tower.type.emitsAura) {
-                        append(" · 全能环+${(stats.emitAtkBonus * 100).toInt()}%攻/${(stats.emitSpdBonus * 100).toInt()}%速/${(stats.emitCritRateBonus * 100).toInt()}%暴/${(stats.emitRangeBonus * 100).toInt()}%程")
+                        append(" · 全能环+${(stats.emitAtkBonus * 100).toInt()}%攻/${(stats.emitSpdBonus * 100).toInt()}%速/${(stats.emitPierceBonus * 100).toInt()}%破/${(stats.emitRangeBonus * 100).toInt()}%程")
                     }
                     if (equippedSouls.isNotEmpty()) {
                         append(" · 技:${equippedSouls.joinToString("/") { it.set.displayName }}")
@@ -1710,7 +1710,7 @@ private fun TowerEvolutionDialog(
     onPick: (TowerEvolution) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val choices = remember(tower.type.category) { TowerEvolution.forCategory(tower.type.category) }
+    val choices = remember(tower.type) { TowerEvolution.forTower(tower.type) }
     val isSecondPick = tower.evolutions.isNotEmpty()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

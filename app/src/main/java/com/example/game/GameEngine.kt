@@ -93,12 +93,12 @@ class GameEngine(
 
     fun reset(newMap: GameMapDef = map) {
         val perms = permBuffLevelsProvider()
-        val bonusStartGold = (perms[PermBuffId.PERM_START_GOLD] ?: 0) * 35
+        val bonusStartGold = (perms[PermBuffId.PERM_START_GOLD] ?: 0) * 20
         val bonusCoreHp = (perms[PermBuffId.PERM_CORE_HP] ?: 0) * 2
         map = newMap
         wave = 1
         status = GameStatus.PREPARING
-        gold = 260 + bonusStartGold
+        gold = 135 + bonusStartGold
         coreHp = 20 + bonusCoreHp
         maxCoreHp = 20 + bonusCoreHp
         kills = 0
@@ -309,7 +309,7 @@ class GameEngine(
     fun evolveTower(towerId: String, evo: TowerEvolution): Boolean {
         val tower = towers.firstOrNull { it.id == towerId } ?: return false
         if (!tower.canEvolveNow()) return false
-        if (evo.category != tower.type.category) return false
+        if (evo !in TowerEvolution.forTower(tower.type)) return false
         tower.evolutions = tower.evolutions + evo
         tower.pulseAnim = 1.2f
         val stacks = tower.evolutionStacks(evo)
@@ -506,7 +506,7 @@ class GameEngine(
             }
             RelicId.SOUL_MAGNET -> onEssenceEarned(35)
             RelicId.LUCKY_CHARM -> {
-                addGold(110)
+                addGold(65)
                 onEssenceEarned(25)
             }
             else -> Unit
@@ -533,7 +533,7 @@ class GameEngine(
         val permSpd = (perms[PermBuffId.PERM_SPD] ?: 0) * 0.04f
         val permCrit = (perms[PermBuffId.PERM_CRIT] ?: 0) * 0.025f
         val permCritDmg = (perms[PermBuffId.PERM_CRIT_DMG] ?: 0) * 0.08f
-        val permPierce = (perms[PermBuffId.PERM_PIERCE] ?: 0) * 0.04f
+        val permPierce = (perms[PermBuffId.PERM_PIERCE] ?: 0) * 0.02f
         val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
         val permAura = (perms[PermBuffId.PERM_AURA] ?: 0) * 0.06f
         val permGold = (perms[PermBuffId.PERM_GOLD_GAIN] ?: 0) * 0.04f
@@ -542,7 +542,7 @@ class GameEngine(
         val relicSpd = RelicCatalog.totalStacks(relics, RelicId.GLOBAL_SPD) * 0.14f + permSpd
         val relicCrit = RelicCatalog.totalStacks(relics, RelicId.CRIT_BLESSING) * 0.09f + permCrit
         val relicCritDmg = RelicCatalog.totalStacks(relics, RelicId.CRIT_BLESSING) * 0.25f + permCritDmg
-        val relicPierce = RelicCatalog.totalStacks(relics, RelicId.ARMOR_CRACK) * 0.16f + permPierce
+        val relicPierce = RelicCatalog.totalStacks(relics, RelicId.ARMOR_CRACK) * 0.08f + permPierce
         val relicReach = RelicCatalog.totalStacks(relics, RelicId.LONG_REACH) * 0.12f + permReach
         val synergies = computeActiveSynergies()
         val atkSynBonus = when (synergies.firstOrNull { it.id == "atk" }?.tier ?: 0) {
@@ -561,6 +561,8 @@ class GameEngine(
 
         // Tower Evolution stat bonuses
         val evoCritCannon = tower.evolutionStacks(TowerEvolution.CRIT_CANNON)
+        val evoRapid = tower.evolutionStacks(TowerEvolution.RAPID_OVERCLOCK)
+        val evoBlast = tower.evolutionStacks(TowerEvolution.BLAST_EXPAND)
         val evoShatter = tower.evolutionStacks(TowerEvolution.SHATTER_ICE)
         val evoPulse = tower.evolutionStacks(TowerEvolution.PULSE_RING)
         val evoMegaAura = tower.evolutionStacks(TowerEvolution.MEGA_AURA)
@@ -595,9 +597,8 @@ class GameEngine(
         for (other in towers) {
             if (other.id == tower.id || !other.type.emitsAura) continue
             val otherMitama = MitamaGenerator.computeBonus(equippedSoulsProvider(other.id))
-            val otherMegaAura = other.evolutionStacks(TowerEvolution.MEGA_AURA)
             val otherWarDrum = other.evolutionStacks(TowerEvolution.WAR_DRUM)
-            val otherRange = other.type.rangeTiles * (1f + otherMitama.rangePct + relicReach + otherMegaAura * 0.35f)
+            val otherRange = getAuraRangeTiles(other)
             val dist = hypot((tower.gx - other.gx).toFloat(), (tower.gy - other.gy).toFloat())
             if (dist <= otherRange + 0.05f) {
                 val amp = (1f + otherMitama.auraAmp + relicAuraOverdrive) * (if (other.overdriveTimer > 0f) 1.8f else 1f)
@@ -613,7 +614,7 @@ class GameEngine(
 
         val overdriveDmgMult = if (tower.overdriveTimer > 0f) 1.65 else 1.0
         val overdriveRateMult = if (tower.overdriveTimer > 0f) 2.6f else 1.0f
-        val overdrivePierceBonus = if (tower.overdriveTimer > 0f) 0.30f else 0f
+        val overdrivePierceBonus = if (tower.overdriveTimer > 0f) 0.15f else 0f
 
         val comboAtkBonus = when {
             comboCount >= 100 -> 0.35f
@@ -640,7 +641,7 @@ class GameEngine(
             else -> 0f
         }
 
-        val rawCritRate = 0.05f + relicCrit + sumCritRate + comboCritBonus + mixCritBonus + eventCritBonus + evoCritCannon * 0.20f
+        val rawCritRate = 0.05f + relicCrit + sumCritRate + comboCritBonus + mixCritBonus + eventCritBonus + evoCritCannon * 0.22f
         val totalCritRate = rawCritRate.coerceIn(0f, 1f)
         val excessCrit = (rawCritRate - 1f).coerceAtLeast(0f)
         val convInfo = equipSkillInfo(souls, MitamaSet.CRIT_CONVERTER)
@@ -649,19 +650,23 @@ class GameEngine(
 
         // Pure skill-based equipment: zero flat/percent stat bloat from items!
         val baseDmg = BalanceFormulas.towerDamageAtLevel(type.baseDamage, tower.level)
-        val totalDmg = baseDmg * (1f + relicAtk + sumAtk + comboAtkBonus + atkSynBonus + evoShatter * 0.45f + critConvBonus) * overdriveDmgMult
+        val totalDmg = baseDmg * (1f + relicAtk + sumAtk + comboAtkBonus + atkSynBonus + evoShatter * 0.45f + evoBlast * 0.36f + critConvBonus) * overdriveDmgMult
 
         val baseRate = BalanceFormulas.towerRateAtLevel(type.attackRate, tower.level)
         val debuffMult = if (tower.slowAuraTimer > 0f) (1f - tower.slowAuraFactor).coerceAtLeast(0.35f) else 1f
-        val totalRate = baseRate * (1f + relicSpd + sumSpd + comboSpdBonus + eventSpdBonus + evoPulse * 0.45f) * debuffMult * overdriveRateMult
+        val totalRate = baseRate * (1f + relicSpd + sumSpd + comboSpdBonus + eventSpdBonus + evoPulse * 0.38f + evoRapid * 0.35f) * debuffMult * overdriveRateMult
 
-        val totalRange = type.rangeTiles * (1f + relicReach + sumRange + evoShatter * 0.18f + evoMegaAura * 0.35f)
+        val totalRange = if (type.emitsAura) {
+            getAuraRangeTiles(tower)
+        } else {
+            type.rangeTiles * (1f + relicReach + sumRange + evoShatter * 0.20f + evoRapid * 0.15f)
+        }
 
-        val trueSpark = RelicCatalog.totalStacks(relics, RelicId.TRUE_SPARK) * 0.10f
+        val trueSpark = RelicCatalog.totalStacks(relics, RelicId.TRUE_SPARK) * 0.05f
         val totalPierce = (type.basePierce + relicPierce + sumPierce + trueSpark + overdrivePierceBonus)
             .coerceIn(0f, 0.92f)
 
-        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.EXTRA_BOUNTY) * 0.18f + permGold + comboGoldBonus + mixGoldBonus + evoGoldRain * 0.25f
+        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.EXTRA_BOUNTY) * 0.18f + permGold + comboGoldBonus + mixGoldBonus + evoGoldRain * 0.30f
 
         return ComputedTowerStats(
             damage = totalDmg,
@@ -707,13 +712,27 @@ class GameEngine(
         return power to anyRadiant
     }
 
+    fun getAuraRangeTiles(aura: TowerInstance): Float {
+        if (!aura.type.emitsAura) return aura.type.rangeTiles
+        val perms = permBuffLevelsProvider()
+        val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
+        val relicReach = RelicCatalog.totalStacks(relics, RelicId.LONG_REACH) * 0.12f
+        val megaAura = aura.evolutionStacks(TowerEvolution.MEGA_AURA)
+        return aura.type.rangeTiles * (1f + relicReach + permReach + megaAura * 0.35f)
+    }
+
+    fun getBuildPreviewRange(type: TowerType): Float {
+        val perms = permBuffLevelsProvider()
+        val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
+        val relicReach = RelicCatalog.totalStacks(relics, RelicId.LONG_REACH) * 0.12f
+        return type.rangeTiles * (1f + relicReach + permReach)
+    }
+
     fun getAuraLinks(): List<Triple<TowerInstance, TowerInstance, Long>> {
         val links = mutableListOf<Triple<TowerInstance, TowerInstance, Long>>()
-        val relicReach = RelicCatalog.totalStacks(relics, RelicId.LONG_REACH) * 0.12f
         for (aura in towers) {
             if (!aura.type.emitsAura) continue
-            val auraMitama = MitamaGenerator.computeBonus(equippedSoulsProvider(aura.id))
-            val r = aura.type.rangeTiles * (1f + auraMitama.rangePct + relicReach)
+            val r = getAuraRangeTiles(aura)
             for (target in towers) {
                 if (target.id == aura.id) continue
                 val d = hypot((target.gx - aura.gx).toFloat(), (target.gy - aura.gy).toFloat())
@@ -788,7 +807,7 @@ class GameEngine(
             val goldRushScale = if (activeWaveEvent == WaveEvent.GOLD_RUSH) 0.58f else 1f
             sunSpawnTimer = (10.0f - sunflowers.size * 1.9f).coerceAtLeast(4.2f) * goldRushScale
             if (sunOrbs.size < if (activeWaveEvent == WaveEvent.GOLD_RUSH) 6 else 3) {
-                val sunVal = (25 + wave).coerceAtMost(45)
+                val sunVal = (18 + wave * 0.8f).toInt().coerceAtMost(36)
                 val (sx, sy) = if (sunflowers.isNotEmpty() && Random.nextFloat() < 0.72f) {
                     val f = sunflowers[Random.nextInt(sunflowers.size)]
                     (f.gx + 0.5f + (Random.nextFloat() - 0.5f) * 0.7f).coerceIn(0.8f, map.cols - 0.8f) to
@@ -1063,6 +1082,10 @@ class GameEngine(
             if (m.frenzyTimer > 0f) m.frenzyTimer = (m.frenzyTimer - dt).coerceAtLeast(0f)
             if (m.damageReductionTimer > 0f) m.damageReductionTimer = (m.damageReductionTimer - dt).coerceAtLeast(0f)
             if (m.grievousWoundsTimer > 0f) m.grievousWoundsTimer = (m.grievousWoundsTimer - dt).coerceAtLeast(0f)
+            if (m.vulnTimer > 0f) {
+                m.vulnTimer = (m.vulnTimer - dt).coerceAtLeast(0f)
+                if (m.vulnTimer <= 0f) m.vulnRatio = 0f
+            }
 
             // REGEN affix (capped softer on Bosses, and reduced 75% under Morello 重伤)
             if (MonsterAffix.REGEN in m.affixes && m.hp < m.maxHp) {
@@ -1522,8 +1545,9 @@ class GameEngine(
                             m.burnTimer = maxOf(m.burnTimer, 3.0f)
                             applySecondaryDamage(m, burnBurst, DamageType.TRUE, stats.pierce, tower)
                         }
-                        towers.filter { it.id != tower.id && hypot((it.gx - tower.gx).toFloat(), (it.gy - tower.gy).toFloat()) <= 2.6f }
-                            .forEach { ally -> ally.cooldown = (ally.cooldown - 0.35f).coerceAtLeast(0f) }
+                        val cdShave = if (sunfireInfo.second) 0.75f else 0.50f
+                        towers.filter { it.id != tower.id && hypot((it.gx - tower.gx).toFloat(), (it.gy - tower.gy).toFloat()) <= 2.8f }
+                            .forEach { ally -> ally.cooldown = (ally.cooldown - cdShave).coerceAtLeast(0f) }
                         spawnFloatingText(tx, ty - 0.25f, "☀️圣焰", 0xFFF97316)
                     }
                 }
@@ -1593,8 +1617,8 @@ class GameEngine(
             tower.cooldown = 1f / stats.attackRate
             tower.attackCount++
 
-            // Skill: 魔力水滴 (COMP_TEAR): 18% chance to halve cooldown
-            if (MitamaSet.COMP_TEAR in stats.activeTwoSets && Random.nextFloat() < 0.18f) {
+            // Skill: 魔力水滴 (COMP_TEAR): 25% chance to halve cooldown
+            if (MitamaSet.COMP_TEAR in stats.activeTwoSets && Random.nextFloat() < 0.25f) {
                 tower.cooldown *= 0.5f
             }
 
@@ -1621,7 +1645,7 @@ class GameEngine(
                 Random.nextFloat() < (if (shojinInfo.second) 0.60f else 0.40f)
             ) {
                 tower.cooldown *= 0.72f
-                val waveDmg = stats.damage * 0.90 * shojinInfo.first
+                val waveDmg = stats.damage * 0.95 * shojinInfo.first
                 rings.add(RingEffect(nextId(), targetMonster.x, targetMonster.y, 1.45f, 0xFF29B6F6, 0.26f, 0.26f))
                 beams.add(BeamEffect(nextId(), listOf(tx to ty, targetMonster.x to targetMonster.y), 0xFF38BDF8, 0.22f, 0.22f, 3.6f))
                 monsters.filter { it.hp > 0.0 && hypot(it.x - targetMonster.x, it.y - targetMonster.y) <= 1.55f }
@@ -1654,15 +1678,15 @@ class GameEngine(
                     }
             }
 
-            // Skill: 速射弓弦 (COMP_BOW): 20% chance to fire 1 extra 60% arrow
-            if (MitamaSet.COMP_BOW in stats.activeTwoSets && targetMonster != null && Random.nextFloat() < 0.20f) {
+            // Skill: 速射弓弦 (COMP_BOW): 28% chance to fire 1 extra 65% arrow
+            if (MitamaSet.COMP_BOW in stats.activeTwoSets && targetMonster != null && Random.nextFloat() < 0.28f) {
                 projectiles.add(
                     Projectile(
                         id = nextId(), towerId = tower.id, type = tower.type,
                         x = tx, y = ty, startX = tx, startY = ty,
                         targetMonsterId = targetMonster.id, targetObstacleId = null,
                         targetX = targetMonster.x, targetY = targetMonster.y, speedTilesPerSec = 13f,
-                        damage = stats.damage * 0.60, isCrit = false, pierce = stats.pierce,
+                        damage = stats.damage * 0.65, isCrit = false, pierce = stats.pierce,
                         effectHit = stats.effectHit, goldPerHit = 0, triggerEquipSkill = false
                     )
                 )
@@ -1700,7 +1724,7 @@ class GameEngine(
         var dmg = stats.damage * (if (isCrit) stats.critDmg.toDouble() else 1.0)
         if (tower.type.isLaser) {
             if (targetMonster != null && tower.lastTargetId == targetMonster.id) {
-                tower.laserRamp = (tower.laserRamp + 0.14f).coerceAtMost(1.8f)
+                tower.laserRamp = (tower.laserRamp + 0.16f).coerceAtMost(2.0f)
             } else {
                 tower.laserRamp = 0f
                 tower.lastTargetId = targetMonster?.id
@@ -1715,13 +1739,17 @@ class GameEngine(
         }
         onSfx(fireSfx)
 
+        val evoBlast = tower.evolutionStacks(TowerEvolution.BLAST_EXPAND)
+        val clusterStacks = tower.evolutionStacks(TowerEvolution.CLUSTER_CORE)
+
         when {
             tower.type.isPulse -> {
-                val r = tower.type.splashRadiusTiles * splashAmp
+                val r = if (tower.type.emitsAura) stats.rangeTiles else stats.rangeTiles * splashAmp * (1f + evoBlast * 0.38f)
                 rings.add(RingEffect(nextId(), tx, ty, r, tower.type.accentHex, 0.34f, 0.34f))
                 val targets = monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= r }
+                val clusterMult = if (clusterStacks > 0) 1.0 + (targets.size - 1).coerceIn(0, 6) * 0.12 * clusterStacks else 1.0
                 targets.forEachIndexed { idx, m ->
-                    applyHitToMonster(tower, stats, m, dmg * splashAmp, isCrit, stats.pierce, triggerEquipSkill = idx == 0)
+                    applyHitToMonster(tower, stats, m, dmg * splashAmp * clusterMult, isCrit, stats.pierce, triggerEquipSkill = idx == 0)
                 }
                 if (targets.isEmpty() && targetObstacle != null) {
                     val obsTargets = obstacles
@@ -1737,20 +1765,27 @@ class GameEngine(
             }
 
             tower.type.chainCount > 0 && targetMonster != null -> {
-                val jumps = tower.type.chainCount + extraChain
+                val jumps = tower.type.chainCount + extraChain + evoBlast * 2
                 val points = mutableListOf(tx to ty)
                 val hitIds = mutableSetOf<Long>()
+                val chainedTargets = mutableListOf<Monster>()
                 var current: Monster? = targetMonster
-                var bounceDmg = dmg
-                repeat(jumps) { jumpIdx ->
+                repeat(jumps) {
                     val m = current ?: return@repeat
                     hitIds.add(m.id)
                     points.add(m.x to m.y)
-                    applyHitToMonster(tower, stats, m, bounceDmg, isCrit, stats.pierce, triggerEquipSkill = jumpIdx == 0)
-                    bounceDmg *= 0.86
+                    chainedTargets.add(m)
                     current = monsters
-                        .filter { it.hp > 0.0 && it.id !in hitIds && hypot(it.x - m.x, it.y - m.y) <= 2.9f }
+                        .filter { it.hp > 0.0 && it.id !in hitIds && hypot(it.x - m.x, it.y - m.y) <= 3.1f }
                         .minByOrNull { hypot(it.x - m.x, it.y - m.y) }
+                }
+                val clusterMult = if (clusterStacks > 0) 1.0 + (chainedTargets.size - 1).coerceIn(0, 6) * 0.12 * clusterStacks else 1.0
+                val multiChainBonus = if (tower.type == TowerType.LIGHTNING_PILLAR && chainedTargets.size >= 3) 1.12 else 1.0
+                val decay = if (tower.type == TowerType.LIGHTNING_PILLAR) 0.93 else 0.87
+                var bounceDmg = dmg * clusterMult * multiChainBonus
+                chainedTargets.forEachIndexed { jumpIdx, m ->
+                    applyHitToMonster(tower, stats, m, bounceDmg, isCrit, stats.pierce, triggerEquipSkill = jumpIdx == 0)
+                    bounceDmg *= decay
                 }
                 beams.add(
                     BeamEffect(
@@ -1803,7 +1838,7 @@ class GameEngine(
 
             else -> {
                 val projSpeed = when (tower.type) {
-                    TowerType.METEOR_MORTAR -> 7.6f
+                    TowerType.METEOR_MORTAR -> 11.5f
                     TowerType.KUNAI, TowerType.ARMOR_BREAKER -> 14f
                     else -> 10.5f
                 }
@@ -1835,21 +1870,11 @@ class GameEngine(
                         x = tx, y = ty, startX = tx, startY = ty,
                         targetMonsterId = alt.id, targetObstacleId = null,
                         targetX = alt.x, targetY = alt.y,
-                        speedTilesPerSec = 11.5f, damage = dmg * 0.55, isCrit = isCrit,
+                        speedTilesPerSec = 11.5f, damage = dmg * 0.60, isCrit = isCrit,
                         pierce = stats.pierce, effectHit = stats.effectHit, goldPerHit = tower.type.goldPerHit,
                         triggerEquipSkill = false
                     )
                 )
-            }
-        }
-        // Evolution: PULSE_RING adds a shockwave burst on every attack!
-        val pulseStacks = tower.evolutionStacks(TowerEvolution.PULSE_RING)
-        if (pulseStacks > 0) {
-            val r = (1.65f + pulseStacks * 0.35f) * splashAmp
-            rings.add(RingEffect(nextId(), tx, ty, r, 0xFF3B82F6, 0.28f, 0.28f))
-            val pulseDmg = stats.damage * (0.35 + pulseStacks * 0.20)
-            monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= r }.forEach { m ->
-                applySecondaryDamage(m, pulseDmg, DamageType.MAGIC, stats.pierce, tower)
             }
         }
     }
@@ -1878,11 +1903,14 @@ class GameEngine(
                 val tower = towers.firstOrNull { it.id == p.towerId }
                 val stats = tower?.let { computeTowerStats(it) }
                 if (p.type.splashRadiusTiles > 0f && stats != null && tower != null) {
-                    val r = p.type.splashRadiusTiles * splashAmp
+                    val evoBlast = tower.evolutionStacks(TowerEvolution.BLAST_EXPAND)
+                    val clusterStacks = tower.evolutionStacks(TowerEvolution.CLUSTER_CORE)
+                    val r = p.type.splashRadiusTiles * splashAmp * (1f + evoBlast * 0.38f)
                     rings.add(RingEffect(nextId(), p.targetX, p.targetY, r, p.type.accentHex, 0.28f, 0.28f))
                     val hitList = monsters.filter { it.hp > 0.0 && hypot(it.x - p.targetX, it.y - p.targetY) <= r }
+                    val clusterMult = if (clusterStacks > 0) 1.0 + (hitList.size - 1).coerceIn(0, 6) * 0.12 * clusterStacks else 1.0
                     hitList.forEachIndexed { idx, m ->
-                        applyHitToMonster(tower, stats, m, p.damage * splashAmp, p.isCrit, p.pierce, triggerEquipSkill = p.triggerEquipSkill && idx == 0)
+                        applyHitToMonster(tower, stats, m, p.damage * splashAmp * clusterMult, p.isCrit, p.pierce, triggerEquipSkill = p.triggerEquipSkill && idx == 0)
                     }
                     if (targetO != null) applyHitToObstacle(targetO, p.damage, tower)
                 } else {
@@ -1978,14 +2006,20 @@ class GameEngine(
         val hpRatio = (monster.hp / monster.maxHp).toFloat()
         var dmg = rawDamage
 
+        // TALISMAN (星星塔): +35% bonus damage vs fast or <55% HP enemies!
+        if (tower.type == TowerType.TALISMAN && (hpRatio < 0.55f || monster.kind == MonsterKind.FAST)) {
+            dmg *= 1.35
+        }
+
         // CRIT_GUARD affix reduces crit bonus
         if (isCrit && MonsterAffix.CRIT_GUARD in monster.affixes) {
             dmg *= 0.70
         }
 
         val bossStacks = RelicCatalog.totalStacks(relics, RelicId.BOSS_SLAYER)
-        if (bossStacks > 0 && (monster.kind == MonsterKind.BOSS || monster.kind == MonsterKind.ELITE)) {
-            dmg *= (1.0 + bossStacks * 0.32)
+        val critCannonBossStacks = tower.evolutionStacks(TowerEvolution.CRIT_CANNON)
+        if ((bossStacks > 0 || critCannonBossStacks > 0) && (monster.kind == MonsterKind.BOSS || monster.kind == MonsterKind.ELITE)) {
+            dmg *= (1.0 + bossStacks * 0.32 + critCannonBossStacks * 0.32)
         }
 
         // BLOOD_FRENZY affix increases armor as HP falls
@@ -2021,36 +2055,19 @@ class GameEngine(
             finalDmg *= 0.65
         }
 
-        // 控制链 synergy vulnerability bonus!
+        // 控制链 synergy vulnerability bonus + VULN_CURSE debuff!
         val ctrlTier = computeActiveSynergies().firstOrNull { it.id == "ctrl" }?.tier ?: 0
         if (ctrlTier > 0) {
             finalDmg *= if (ctrlTier == 2) 1.35 else 1.15
         }
-        // Evolution: CHAIN_ARC adds purple chain lightning bounce on hit!
-        val chainEvo = tower.evolutionStacks(TowerEvolution.CHAIN_ARC)
-        if (chainEvo > 0) {
-            val arcDmg = rawDamage * (0.35 + chainEvo * 0.22)
-            monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 2.8f }
-                .take(1 + chainEvo)
-                .forEach { other ->
-                    applySecondaryDamage(other, arcDmg, DamageType.MAGIC, pierce, tower)
-                    beams.add(BeamEffect(nextId(), listOf(monster.x to monster.y, other.x to other.y), 0xFF8B5CF6, 0.20f, 0.20f, 3.4f))
-                }
+        if (monster.vulnTimer > 0f && monster.vulnRatio > 0f) {
+            finalDmg *= (1.0 + monster.vulnRatio)
         }
-        // Evolution: CRIT_CANNON splashes around crits!
-        val critCannonEvo = tower.evolutionStacks(TowerEvolution.CRIT_CANNON)
-        if (isCrit && critCannonEvo > 0) {
-            val splashR = 1.35f + critCannonEvo * 0.25f
-            rings.add(RingEffect(nextId(), monster.x, monster.y, splashR, 0xFFEF4444, 0.26f, 0.26f))
-            val splashDmg = finalDmg * (0.35 + critCannonEvo * 0.15)
-            monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= splashR }.forEach { other ->
-                applySecondaryDamage(other, splashDmg, DamageType.TRUE, pierce, tower)
-            }
-        }
+
         // Evolution: SHATTER_ICE shreds armor on hit!
         val shatterEvo = tower.evolutionStacks(TowerEvolution.SHATTER_ICE)
         if (shatterEvo > 0) {
-            monster.armorShred = maxOf(monster.armorShred, (0.20f * shatterEvo).coerceAtMost(0.55f))
+            monster.armorShred = maxOf(monster.armorShred, (0.22f * shatterEvo).coerceAtMost(0.55f))
         }
 
         // Absorb with matching typed shield ONLY (physical / magic / true)!
@@ -2065,14 +2082,26 @@ class GameEngine(
             else -> onSfx(GameSfx.MONSTER_HIT)
         }
 
+        // Evolution: AFTERSHOCK (群攻分支余震裂变) detonates 1.65-tile 65% TRUE shockwave + 20% shred!
+        val aftershockEvo = tower.evolutionStacks(TowerEvolution.AFTERSHOCK)
+        if (aftershockEvo > 0 && triggerEquipSkill) {
+            val shockDmg = stats.damage * 0.65 * aftershockEvo
+            rings.add(RingEffect(nextId(), monster.x, monster.y, 1.65f, 0xFF8B5CF6, 0.30f, 0.30f))
+            monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.65f }.forEach { other ->
+                other.armorShred = maxOf(other.armorShred, (0.20f * aftershockEvo).coerceAtMost(0.50f))
+                applySecondaryDamage(other, shockDmg, DamageType.TRUE, pierce, tower)
+            }
+            spawnFloatingText(monster.x, monster.y - 0.38f, "🌋余震-${BalanceFormulas.formatCompact(shockDmg)}", 0xFFC084FC)
+        }
+
         // ─── Pure Skill-Based Equipment Effects (NO raw stat bloat!) ───
         val towerSouls = equippedSoulsProvider(tower.id)
 
-        // 1) 末世破败刃 (GIANT_SLAYER): every hit deals 4% (Radiant 6%) current-HP physical damage!
+        // 1) 末世破败刃 (GIANT_SLAYER): every hit deals 5.5% (Radiant 8.25%) current-HP physical damage!
         val botrkInfo = equipSkillInfo(towerSouls, MitamaSet.GIANT_SLAYER)
         if (botrkInfo.first > 0f && monster.hp > 0.0) {
-            val pct = 0.04 * botrkInfo.first
-            val rawBotrk = (monster.hp * pct).coerceAtMost(stats.damage * (if (monster.bossType != null) 4.2 else 6.0) * botrkInfo.first)
+            val pct = 0.055 * botrkInfo.first
+            val rawBotrk = (monster.hp * pct).coerceAtMost(stats.damage * (if (monster.bossType != null) 4.8 else 6.8) * botrkInfo.first)
             if (rawBotrk > 1.0) {
                 applySecondaryDamage(monster, rawBotrk, DamageType.PHYSICAL, pierce, tower)
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 0.72f, 0xFFE53935, 0.18f, 0.18f))
@@ -2082,7 +2111,7 @@ class GameEngine(
             }
         }
 
-        // 2) 冥火破盾套 (JEWELED_GAUNTLET): every hit deals 55% (Radiant 85%) MAGIC burst (2x vs shields!)
+        // 2) 冥火破盾套 (JEWELED_GAUNTLET): every hit deals 55% (Radiant 82%) MAGIC burst (2x vs shields!)
         val jeweledInfo = equipSkillInfo(towerSouls, MitamaSet.JEWELED_GAUNTLET)
         if (jeweledInfo.first > 0f && monster.hp > 0.0) {
             val hasTypedShield = monster.physShield > 0.0 || monster.magicShield > 0.0 || monster.trueShield > 0.0
@@ -2094,46 +2123,46 @@ class GameEngine(
             }
         }
 
-        // 3) 聚宝点金剑 (BLOOD_GOLD): +3g (Radiant +5g) per hit (kill blast handled in handleMonsterDeath)
+        // 3) 聚宝点金剑 (BLOOD_GOLD): +2g (Radiant +3g) per hit (kill blast handled in handleMonsterDeath)
         val bloodGoldInfo = equipSkillInfo(towerSouls, MitamaSet.BLOOD_GOLD)
         if (bloodGoldInfo.first > 0f && triggerEquipSkill) {
-            addGold(if (bloodGoldInfo.second) 5 else 3)
+            addGold(if (bloodGoldInfo.second) 3 else 2)
         }
 
-        // 4) 鬼书炼狱炎 (MORELLO): 1.3g/1.7g dark burn (max 5 stacks) + 75% Grievous Wounds (heal block)
+        // 4) 鬼书炼狱炎 (MORELLO): 1.3g/1.7g dark burn (max 5 stacks, 5.0s) + 75% Grievous Wounds (heal block)
         val morelloInfo = equipSkillInfo(towerSouls, MitamaSet.MORELLO)
         if (morelloInfo.first > 0f && monster.hp > 0.0) {
             val burnR = if (morelloInfo.second) 1.7f else 1.3f
-            val burnRate = stats.damage * 0.34 * morelloInfo.first
+            val burnRate = stats.damage * 0.36 * morelloInfo.first
             monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= burnR }.forEach { other ->
                 other.burnStacks = (other.burnStacks + 1).coerceAtMost(5)
                 other.burnDps = maxOf(other.burnDps, burnRate)
-                other.burnTimer = 4.0f
-                other.grievousWoundsTimer = maxOf(other.grievousWoundsTimer, 4.0f)
+                other.burnTimer = 5.0f
+                other.grievousWoundsTimer = maxOf(other.grievousWoundsTimer, 5.0f)
             }
         }
 
         // Component mini-skills on hit:
         if (MitamaSet.COMP_ROD in stats.activeTwoSets && monster.hp > 0.0) {
-            val rodDmg = stats.damage * 0.35
+            val rodDmg = stats.damage * 0.40
             monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 0.85f }
                 .forEach { other -> applySecondaryDamage(other, rodDmg, DamageType.MAGIC, pierce, tower) }
         }
-        if (MitamaSet.COMP_GLOVE in stats.activeTwoSets && triggerEquipSkill && Random.nextFloat() < 0.22f) {
+        if (MitamaSet.COMP_GLOVE in stats.activeTwoSets && triggerEquipSkill && Random.nextFloat() < 0.28f) {
             val sparkTarget = monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 2.4f }.firstOrNull()
             if (sparkTarget != null) {
                 beams.add(BeamEffect(nextId(), listOf(monster.x to monster.y, sparkTarget.x to sparkTarget.y), 0xFFEC4899, 0.16f, 0.16f, 2.4f))
-                applySecondaryDamage(sparkTarget, stats.damage * 0.50, DamageType.MAGIC, pierce, tower)
+                applySecondaryDamage(sparkTarget, stats.damage * 0.55, DamageType.MAGIC, pierce, tower)
             }
         }
         if (MitamaSet.COMP_BELT in stats.activeTwoSets && monster.hp > 0.0) {
             monster.burnStacks = maxOf(monster.burnStacks, 1)
-            monster.burnDps = maxOf(monster.burnDps, stats.damage * 0.18)
-            monster.burnTimer = maxOf(monster.burnTimer, 2.5f)
+            monster.burnDps = maxOf(monster.burnDps, stats.damage * 0.22)
+            monster.burnTimer = maxOf(monster.burnTimer, 3.0f)
         }
-        if (MitamaSet.COMP_ARMOR in stats.activeTwoSets && monster.hp > 0.0 && Random.nextFloat() < 0.20f) {
+        if (MitamaSet.COMP_ARMOR in stats.activeTwoSets && monster.hp > 0.0 && Random.nextFloat() < 0.25f) {
             monster.slowAmount = maxOf(monster.slowAmount, 0.25f)
-            monster.slowTimer = maxOf(monster.slowTimer, 1.2f)
+            monster.slowTimer = maxOf(monster.slowTimer, 1.6f)
         }
         if (MitamaSet.COMP_SPATULA in stats.activeTwoSets && triggerEquipSkill && Random.nextFloat() < 0.30f) {
             addGold(2)
@@ -2143,12 +2172,12 @@ class GameEngine(
         if (triggerEquipSkill) {
             val atkNum = tower.attackCount.coerceAtLeast(1)
 
-            // 电刀 (STATIKK_SHIV): every 3rd (Radiant 2nd) attack chains 4/5 enemies for 110%*pwr MAGIC + breaks 1 hitShield + shreds 25% armor
+            // 电刀 (STATIKK_SHIV): every 2nd (Radiant every) attack chains 4/5 enemies for 115%*pwr MAGIC + breaks 1 hitShield + shreds 25% armor
             val shivInfo = equipSkillInfo(towerSouls, MitamaSet.STATIKK_SHIV)
-            val shivFreq = if (shivInfo.second) 2 else 3
+            val shivFreq = if (shivInfo.second) 1 else 2
             if (shivInfo.first > 0f && atkNum % shivFreq == 0) {
                 val bounces = if (shivInfo.second) 5 else 4
-                val arcDmg = stats.damage * 1.10 * shivInfo.first
+                val arcDmg = stats.damage * 1.15 * shivInfo.first
                 val pts = mutableListOf(monster.x to monster.y)
                 val arcTargets = monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 3.1f }
                     .sortedBy { if (it.id == monster.id) -1f else hypot(it.x - monster.x, it.y - monster.y) }
@@ -2164,9 +2193,9 @@ class GameEngine(
                 }
             }
 
-            // 卢登的回响 (RABADON): every 3rd (Radiant 2nd) attack blasts 1.85-tile 145%*pwr MAGIC + launches 4/6 missiles!
+            // 卢登的回响 (RABADON): every 2nd (Radiant every) attack blasts 1.85-tile 145%*pwr MAGIC + launches 4/6 missiles!
             val ludenInfo = equipSkillInfo(towerSouls, MitamaSet.RABADON)
-            val ludenFreq = if (ludenInfo.second) 2 else 3
+            val ludenFreq = if (ludenInfo.second) 1 else 2
             if (ludenInfo.first > 0f && atkNum % ludenFreq == 0) {
                 val blastDmg = stats.damage * 1.45 * ludenInfo.first
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 1.85f, 0xFF7C3AED, 0.34f, 0.34f))
@@ -2185,26 +2214,27 @@ class GameEngine(
                 spawnFloatingText(monster.x, monster.y - 0.42f, "🔮回响!", 0xFFC084FC, isLarge = true)
             }
 
-            // 无尽天罚剑 (INFINITY_EDGE): every 4th (Radiant 3rd) attack deals 240%*pwr TRUE cleave in 1.25 tiles!
+            // 无尽天罚剑 (INFINITY_EDGE): every 3rd (Radiant 2nd) attack deals 240%*pwr TRUE cleave in 1.35 tiles!
             val ieInfo = equipSkillInfo(towerSouls, MitamaSet.INFINITY_EDGE)
-            val ieFreq = if (ieInfo.second) 3 else 4
+            val ieFreq = if (ieInfo.second) 2 else 3
             if (ieInfo.first > 0f && atkNum % ieFreq == 0) {
                 val cleaveDmg = stats.damage * 2.40 * ieInfo.first
-                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.25f, 0xFFFFA000, 0.32f, 0.32f))
-                monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.25f }.forEach { other ->
+                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.35f, 0xFFFFA000, 0.32f, 0.32f))
+                monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.35f }.forEach { other ->
                     applySecondaryDamage(other, cleaveDmg, DamageType.TRUE, pierce, tower)
                 }
                 spawnFloatingText(monster.x, monster.y - 0.44f, "🗡️天罚!${BalanceFormulas.formatCompact(cleaveDmg)}", 0xFFFFD166, isLarge = true)
             }
 
-            // 鬼索幻影刃 (GUINSOO): stacks 1..5, at 5 fires 2/3 phantom bolts (75%*pwr TRUE)
+            // 鬼索幻影刃 (GUINSOO): stacks 1..3 (Radiant 2), fires 2/3 phantom bolts (85%*pwr TRUE)
             val guinsooInfo = equipSkillInfo(towerSouls, MitamaSet.GUINSOO)
             if (guinsooInfo.first > 0f) {
                 tower.guinsooStacks++
-                if (tower.guinsooStacks >= 5) {
+                val targetStacks = if (guinsooInfo.second) 2 else 3
+                if (tower.guinsooStacks >= targetStacks) {
                     tower.guinsooStacks = 0
                     val bolts = if (guinsooInfo.second) 3 else 2
-                    val boltDmg = stats.damage * 0.75 * guinsooInfo.first
+                    val boltDmg = stats.damage * 0.85 * guinsooInfo.first
                     monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 3.0f }
                         .take(bolts)
                         .ifEmpty { if (monster.hp > 0.0) listOf(monster) else emptyList() }
@@ -2216,26 +2246,26 @@ class GameEngine(
                 }
             }
 
-            // 穿甲狙击弓 (LAST_WHISPER): every 3rd (Radiant 2nd) attack deals 160%*pwr TRUE snipe + shreds 40% armor!
+            // 穿甲狙击弓 (LAST_WHISPER): every 2nd (Radiant every) attack deals 165%*pwr TRUE snipe + shreds 40% armor!
             val lwInfo = equipSkillInfo(towerSouls, MitamaSet.LAST_WHISPER)
-            val lwFreq = if (lwInfo.second) 2 else 3
+            val lwFreq = if (lwInfo.second) 1 else 2
             if (lwInfo.first > 0f && atkNum % lwFreq == 0 && monster.hp > 0.0) {
                 monster.armorShred = maxOf(monster.armorShred, 0.40f)
-                val snipeDmg = stats.damage * 1.60 * lwInfo.first
+                val snipeDmg = stats.damage * 1.65 * lwInfo.first
                 applySecondaryDamage(monster, snipeDmg, DamageType.TRUE, pierce, tower)
                 beams.add(BeamEffect(nextId(), listOf(tower.gx + 0.5f to tower.gy + 0.5f, monster.x to monster.y), 0xFFFB7185, 0.20f, 0.20f, 3.6f))
                 spawnFloatingText(monster.x, monster.y - 0.34f, "🎯穿甲!${BalanceFormulas.formatCompact(snipeDmg)}", 0xFFFDA4AF)
             }
 
-            // 极寒冰心甲 (FROZEN_HEART): every 3rd (Radiant 2nd) attack triggers 1.9-tile frost nova!
+            // 极寒冰心甲 (FROZEN_HEART): every 2nd (Radiant every) attack triggers 1.9-tile frost nova!
             val fhInfo = equipSkillInfo(towerSouls, MitamaSet.FROZEN_HEART)
-            val fhFreq = if (fhInfo.second) 2 else 3
+            val fhFreq = if (fhInfo.second) 1 else 2
             if (fhInfo.first > 0f && atkNum % fhFreq == 0) {
                 val freezeChance = if (fhInfo.second) 0.55f else 0.38f
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 1.9f, 0xFF0EA5E9, 0.34f, 0.34f))
                 monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.9f }.forEach { other ->
                     other.slowAmount = maxOf(other.slowAmount, 0.55f)
-                    other.slowTimer = maxOf(other.slowTimer, 2.5f)
+                    other.slowTimer = maxOf(other.slowTimer, 2.8f)
                     if (MonsterAffix.UNSTOPPABLE !in other.affixes && Random.nextFloat() < freezeChance) {
                         other.freezeTimer = maxOf(other.freezeTimer, 1.2f)
                     }
@@ -2243,9 +2273,9 @@ class GameEngine(
                 }
             }
 
-            // 神雷金铲冠 (SPATULA_CROWN): every 4th (Radiant 3rd) attack drops sky thunder on strongest enemy!
+            // 神雷金铲冠 (SPATULA_CROWN): every 3rd (Radiant 2nd) attack drops sky thunder on strongest enemy!
             val crownInfo = equipSkillInfo(towerSouls, MitamaSet.SPATULA_CROWN)
-            val crownFreq = if (crownInfo.second) 3 else 4
+            val crownFreq = if (crownInfo.second) 2 else 3
             if (crownInfo.first > 0f && atkNum % crownFreq == 0) {
                 val target = monsters.filter { it.hp > 0.0 }.maxByOrNull { it.hp }
                 if (target != null) {
@@ -2287,18 +2317,18 @@ class GameEngine(
                 }
             }
 
-            // 破刃小刀 (COMP_SWORD) mini-skill: every 3rd attack adds 100% physical cleave
-            if (MitamaSet.COMP_SWORD in stats.activeTwoSets && atkNum % 3 == 0 && monster.hp > 0.0) {
-                applySecondaryDamage(monster, stats.damage, DamageType.PHYSICAL, pierce, tower)
+            // 破刃小刀 (COMP_SWORD) mini-skill: every 2nd attack adds 90% physical cleave
+            if (MitamaSet.COMP_SWORD in stats.activeTwoSets && atkNum % 2 == 0 && monster.hp > 0.0) {
+                applySecondaryDamage(monster, stats.damage * 0.90, DamageType.PHYSICAL, pierce, tower)
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 0.8f, 0xFFF59E0B, 0.18f, 0.18f))
             }
 
-            // 溢暴转攻刃 (CRIT_CONVERTER): when crit exceeds 100%, triggers crimson true-damage cleave!
+            // 溢暴转攻刃 (CRIT_CONVERTER): triggers crimson true-damage cleave on crit (scales with overcapped crit)!
             val convInfo = equipSkillInfo(towerSouls, MitamaSet.CRIT_CONVERTER)
-            if (convInfo.first > 0f && stats.overcappedCrit > 0f) {
-                val cleaveDmg = stats.damage * (0.40 + minOf(stats.overcappedCrit, 2.0f) * 0.65) * convInfo.first
-                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.0f, 0xFFE11D48, 0.24f, 0.24f))
-                monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.0f }.forEach { other ->
+            if (convInfo.first > 0f && isCrit) {
+                val cleaveDmg = stats.damage * (0.45 + minOf(stats.overcappedCrit, 2.0f) * 0.65) * convInfo.first
+                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.15f, 0xFFE11D48, 0.24f, 0.24f))
+                monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.15f }.forEach { other ->
                     applySecondaryDamage(other, cleaveDmg, DamageType.TRUE, pierce, tower)
                 }
                 spawnFloatingText(monster.x, monster.y - 0.36f, "💢溢暴-${BalanceFormulas.formatCompact(cleaveDmg)}", 0xFFFB7185)
@@ -2313,25 +2343,40 @@ class GameEngine(
             }
         }
 
-        // Debuffs with HASTE_RESIST & UNSTOPPABLE
+        // Debuffs with HASTE_RESIST, UNSTOPPABLE & PULSE_RING duration scaling
         val resist = if (MonsterAffix.HASTE_RESIST in monster.affixes) 0.55f else 1.0f
         val unstoppable = MonsterAffix.UNSTOPPABLE in monster.affixes
         val slowBoost = 1f + RelicCatalog.totalStacks(relics, RelicId.SLOW_BOOST) * 0.25f
+        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.35f
+
+        val vulnEvo = tower.evolutionStacks(TowerEvolution.VULN_CURSE)
+        if (vulnEvo > 0) {
+            monster.vulnRatio = maxOf(monster.vulnRatio, (0.18f * vulnEvo).coerceAtMost(0.36f))
+            monster.vulnTimer = maxOf(monster.vulnTimer, 3.5f * ctrlDurScale)
+        }
 
         if (tower.type.slowPercent > 0f) {
             val s = (tower.type.slowPercent * slowBoost).coerceAtMost(0.70f)
             if (s >= monster.slowAmount) monster.slowAmount = s
-            monster.slowTimer = maxOf(monster.slowTimer, tower.type.slowDuration * resist)
+            monster.slowTimer = maxOf(monster.slowTimer, tower.type.slowDuration * resist * ctrlDurScale)
         }
         if (tower.type.burnDpsRatio > 0f) {
+            val alreadyMaxBurn = monster.burnStacks >= 3
             monster.burnStacks = (monster.burnStacks + 1).coerceAtMost(3)
             monster.burnDps = maxOf(monster.burnDps, rawDamage * tower.type.burnDpsRatio)
             monster.burnTimer = 3.5f
+            if (tower.type == TowerType.FLAME_CANNON && alreadyMaxBurn && monster.hp > 0.0) {
+                val popDmg = rawDamage * 0.60
+                applySecondaryDamage(monster, popDmg, DamageType.TRUE, pierce, tower)
+                if (triggerEquipSkill) {
+                    spawnFloatingText(monster.x, monster.y - 0.34f, "🔥爆燃-${BalanceFormulas.formatCompact(popDmg)}", 0xFFFF9F1C)
+                }
+            }
         }
         if (tower.type.poisonDpsRatio > 0f && monster.hp > 0.0) {
             monster.poisonCritRate = maxOf(monster.poisonCritRate, stats.critRate)
             monster.poisonCritDmg = maxOf(monster.poisonCritDmg, stats.critDmg)
-            monster.poisonTimer = 4.5f
+            monster.poisonTimer = maxOf(monster.poisonTimer, 4.5f * ctrlDurScale)
             if (monster.poisonTickTimer <= 0f) monster.poisonTickTimer = 1.0f
             monster.poisonStacks = (monster.poisonStacks + 1).coerceAtMost(5)
             if (monster.poisonStacks >= 5) {
@@ -2368,10 +2413,10 @@ class GameEngine(
         val hitBonus = 1f + stats.effectHit
         if (!unstoppable) {
             if (tower.type.freezeChance > 0f && Random.nextFloat() < tower.type.freezeChance * hitBonus) {
-                monster.freezeTimer = maxOf(monster.freezeTimer, 1.15f * slowBoost * resist)
+                monster.freezeTimer = maxOf(monster.freezeTimer, 1.15f * slowBoost * resist * ctrlDurScale)
             }
             if (tower.type.stunChance > 0f && Random.nextFloat() < tower.type.stunChance * hitBonus) {
-                monster.stunTimer = maxOf(monster.stunTimer, tower.type.stunDuration * resist)
+                monster.stunTimer = maxOf(monster.stunTimer, tower.type.stunDuration * resist * ctrlDurScale)
             }
             val freezeTouchStacks = RelicCatalog.totalStacks(relics, RelicId.FREEZE_TOUCH)
             if (freezeTouchStacks > 0 && Random.nextFloat() < freezeTouchStacks * 0.06f) {
@@ -2380,9 +2425,6 @@ class GameEngine(
         }
 
         if (!tower.type.isPulse && tower.type.goldPerHit > 0) addGold(tower.type.goldPerHit)
-        // Evolution: FROST_GOLD grants extra gold on every hit!
-        val frostGoldEvo = tower.evolutionStacks(TowerEvolution.FROST_GOLD)
-        if (frostGoldEvo > 0) addGold(frostGoldEvo * 2)
 
         if (isCrit && finalDmg > 0.5) {
             spawnFloatingText(
@@ -2588,14 +2630,14 @@ class GameEngine(
         onSfx(if (monster.kind == MonsterKind.BOSS) GameSfx.BOSS_WARN else GameSfx.MONSTER_KO)
         spawnFloatingText(monster.x, monster.y - 0.1f, "+$extraGold", 0xFFFFE066)
 
-        // 聚宝点金剑 (BLOOD_GOLD): golden kill explosion +8/+12 gold!
+        // 聚宝点金剑 (BLOOD_GOLD): golden kill explosion +5/+8 gold!
         if (killer != null) {
             val kSouls = equippedSoulsProvider(killer.id)
             val bgInfo = equipSkillInfo(kSouls, MitamaSet.BLOOD_GOLD)
             if (bgInfo.first > 0f) {
                 val kStats = computeTowerStats(killer)
                 val blastDmg = kStats.damage * 0.70 * bgInfo.first
-                val killGold = if (bgInfo.second) 12 else 8
+                val killGold = if (bgInfo.second) 8 else 5
                 addGold(killGold)
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 1.5f, 0xFFF59E0B, 0.28f, 0.28f))
                 monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 1.5f }.forEach { other ->
@@ -2696,14 +2738,14 @@ class GameEngine(
         val interestRelic = RelicCatalog.totalStacks(relics, RelicId.WAVE_INTEREST) * 0.05f
         val totalInterestRate = interestRelic.coerceAtMost(0.20f)
         if (totalInterestRate > 0f) {
-            val interestGold = (gold * totalInterestRate).roundToInt().coerceAtMost(90)
+            val interestGold = (gold * totalInterestRate).roundToInt().coerceAtMost(60)
             if (interestGold > 0) addGold(interestGold)
         }
-        // 👑神雷金铲冠 wave-end gold bonus (+25 / Radiant +38 per crown)
+        // 👑神雷金铲冠 wave-end gold bonus (+16 / Radiant +24 per crown)
         towers.forEach { t ->
             val crownInfo = equipSkillInfo(equippedSoulsProvider(t.id), MitamaSet.SPATULA_CROWN)
             if (crownInfo.first > 0f) {
-                addGold(if (crownInfo.second) 38 else 25)
+                addGold(if (crownInfo.second) 24 else 16)
             }
         }
         // Reset per-wave Guinsoo stacks so each wave ramps cleanly
@@ -2711,14 +2753,17 @@ class GameEngine(
 
         val supportGoldTowers = towers.filter { it.type == TowerType.GALE_FAN || it.type == TowerType.LUCKY_CAT }
         if (supportGoldTowers.isNotEmpty()) {
-            val supGold = supportGoldTowers.sumOf { (6 + it.level * 1.4).roundToInt().coerceAtMost(28) }
+            val supGold = supportGoldTowers.sumOf {
+                val rainMult = 1f + it.evolutionStacks(TowerEvolution.GOLD_RAIN) * 0.30f
+                ((4 + it.level * 1.0) * rainMult).roundToInt().coerceAtMost(22)
+            }
             addGold(supGold)
         }
         // Evolution: GOLD_RAIN support towers spawn a fat sun orb every cleared wave!
         towers.filter { it.evolutionStacks(TowerEvolution.GOLD_RAIN) > 0 }.forEach { t ->
             val st = t.evolutionStacks(TowerEvolution.GOLD_RAIN)
-            val valSun = (40 + wave * 2) * st
-            sunOrbs.add(SunOrb(nextId(), t.gx + 0.5f, t.gy + 0.5f, valSun.coerceAtMost(220), 11f, 11f))
+            val valSun = (28 + wave * 1.5).roundToInt() * st
+            sunOrbs.add(SunOrb(nextId(), t.gx + 0.5f, t.gy + 0.5f, valSun.coerceAtMost(140), 11f, 11f))
         }
 
         onEssenceEarned(4 + (wave / 5))

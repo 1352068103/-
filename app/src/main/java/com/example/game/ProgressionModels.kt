@@ -86,10 +86,10 @@ enum class PermBuffId(
     PERM_SPD("疾速发条", "全体防御塔基础攻速 +4%/级", 0xFF1E847F),
     PERM_CRIT("幸运四叶", "全体防御塔暴击率 +2.5%/级", 0xFFE63946),
     PERM_CRIT_DMG("爆裂核心", "全体防御塔暴击伤害 +8%/级", 0xFFFF8C24),
-    PERM_PIERCE("穿甲尖峰", "全体防御塔破甲 +4%/级", 0xFF5B4B9E),
+    PERM_PIERCE("穿甲尖峰", "全体防御塔破甲 +2%/级", 0xFF5B4B9E),
     PERM_RANGE("望远镜片", "全体防御塔射程 +3%/级", 0xFF264653),
     PERM_AURA("共振水晶", "所有辅助光环效果 +6%/级", 0xFFF5B727),
-    PERM_START_GOLD("开局存钱", "每局初始金币 +35/级", 0xFFE09F3E),
+    PERM_START_GOLD("开局存钱", "每局初始金币 +20/级", 0xFFE09F3E),
     PERM_CORE_HP("超级肥料", "萝卜核心初始生命 +2/级", 0xFF26A65B),
     PERM_GOLD_GAIN("金豆收益", "击杀怪物金币 +4%/级", 0xFFD99B26)
 }

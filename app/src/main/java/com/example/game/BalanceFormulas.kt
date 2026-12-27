@@ -58,28 +58,30 @@ object BalanceFormulas {
      * Anti-inflation gold per kill: grows logarithmically so wave 100 doesn't drop 10,000 coins per creep!
      */
     fun goldPerKill(wave: Int, kind: MonsterKind, goldBonusPct: Float): Int {
-        val base = 2.6 + ln(1.0 + wave * 0.9) * 1.50 + (wave * 0.12).coerceAtMost(14.0)
+        val base = 1.8 + ln(1.0 + wave * 0.7) * 1.10 + (wave * 0.08).coerceAtMost(9.5)
         val raw = base * kind.goldMult * (1f + goldBonusPct)
-        return raw.roundToInt().coerceAtLeast(2)
+        return raw.roundToInt().coerceAtLeast(1)
     }
 
     /**
      * Modest wave-clear bonus (also anti-inflationary).
      */
     fun waveClearGold(wave: Int): Int {
-        val bonus = 16.0 + ln(1.0 + wave) * 9.5 + (wave * 0.75).coerceAtMost(90.0)
-        val bossBonus = if (wave % 10 == 0) 45.0 else 0.0
+        val bonus = 11.0 + ln(1.0 + wave) * 6.5 + (wave * 0.50).coerceAtMost(60.0)
+        val bossBonus = if (wave % 10 == 0) 32.0 else 0.0
         return (bonus + bossBonus).roundToInt()
     }
 
     /**
      * Unlimited tower upgrade cost curve:
-     * Keeps gold tight and meaningful even at high waves.
+     * Low-cost starter towers upgrade much more cheaply so they spike early to Lv.5/Lv.10!
      */
     fun upgradeCost(type: TowerType, currentLevel: Int): Int {
-        val base = type.cost * 0.62
-        val raw = base * currentLevel.toDouble().pow(1.38)
-        return raw.roundToInt().coerceAtLeast(20)
+        val isCheap = type.cost <= 75
+        val base = type.cost * (if (isCheap) 0.50 else 0.64)
+        val exp = if (isCheap) 1.26 else 1.40
+        val raw = base * currentLevel.toDouble().pow(exp)
+        return raw.roundToInt().coerceAtLeast(if (isCheap) 14 else 24)
     }
 
     /**

@@ -218,13 +218,14 @@ fun GameMapCanvas(
         }
     }
 
-    val auraLinks = remember(snapshot.towers.size, snapshot.towers, equippedMap, snapshot.relics.size) {
+    val towerStateSig = snapshot.towers.sumOf { it.level + it.evolutions.size * 31 }
+    val auraLinks = remember(snapshot.towers.size, towerStateSig, equippedMap, snapshot.relics.size, snapshot.wave) {
         engine.getAuraLinks()
     }
     val auraCountByTowerId = remember(auraLinks) {
         auraLinks.groupingBy { it.second.id }.eachCount()
     }
-    val selectedTowerStats = remember(selectedTowerId, snapshot.towers, equippedMap, snapshot.relics.size, snapshot.gold / 100, snapshot.coreHp) {
+    val selectedTowerStats = remember(selectedTowerId, snapshot.towers.size, towerStateSig, equippedMap, snapshot.relics.size, snapshot.gold / 100, snapshot.coreHp, snapshot.wave) {
         snapshot.towers.firstOrNull { it.id == selectedTowerId }?.let { engine.computeTowerStats(it) }
     }
     val backdropBrush = remember(theme) {
@@ -570,8 +571,9 @@ fun GameMapCanvas(
                         selectedBuildType.emitsAura -> Color(selectedBuildType.accentHex)
                         else -> Color(0xFF7CF0A8)
                     }
-                    val rx = selectedBuildType.rangeTiles * tileW
-                    val ry = selectedBuildType.rangeTiles * tileH
+                    val previewRange = engine.getBuildPreviewRange(selectedBuildType)
+                    val rx = previewRange * tileW
+                    val ry = previewRange * tileH
                     drawOval(
                         color = ringColor.copy(alpha = 0.16f),
                         topLeft = Offset(cx - rx, cy - ry),
@@ -590,7 +592,7 @@ fun GameMapCanvas(
                     if (selectedBuildType.emitsAura) {
                         snapshot.towers.forEach { t ->
                             val d = kotlin.math.hypot((t.gx - px).toFloat(), (t.gy - py).toFloat())
-                            if (d <= selectedBuildType.rangeTiles + 0.05f) {
+                            if (d <= previewRange + 0.05f) {
                                 drawLine(
                                     color = Color(selectedBuildType.accentHex).copy(alpha = 0.85f),
                                     start = Offset(cx, cy),
@@ -601,8 +603,9 @@ fun GameMapCanvas(
                         }
                     }
                     snapshot.towers.filter { it.type.emitsAura }.forEach { a ->
+                        val aRange = engine.getAuraRangeTiles(a)
                         val d = kotlin.math.hypot((a.gx - px).toFloat(), (a.gy - py).toFloat())
-                        if (d <= a.type.rangeTiles + 0.05f) {
+                        if (d <= aRange + 0.05f) {
                             drawLine(
                                 color = Color(a.type.accentHex).copy(alpha = 0.85f),
                                 start = Offset(originX + (a.gx + 0.5f) * tileW, originY + (a.gy + 0.5f) * tileH),
