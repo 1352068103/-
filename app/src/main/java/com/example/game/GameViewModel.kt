@@ -323,18 +323,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun handleTileTap(gx: Int, gy: Int) {
-        val existingTower = engine.towers.firstOrNull { it.gx == gx && it.gy == gy }
-        if (existingTower != null) {
-            _ui.update { it.copy(selectedTowerId = existingTower.id, pendingBuildTile = null) }
+        val obstacleMsg = engine.tapObstacleAt(gx, gy)
+        if (obstacleMsg != null) {
+            _ui.update { it.copy(selectedTowerId = null, pendingBuildTile = null) }
+            showToast(obstacleMsg)
             refreshSnapshot()
             return
         }
 
-        val obstacle = engine.obstacles.firstOrNull { it.gx == gx && it.gy == gy }
-        if (obstacle != null) {
-            engine.focusedObstacleId = if (engine.focusedObstacleId == obstacle.id) null else obstacle.id
-            _ui.update { it.copy(pendingBuildTile = null) }
-            showToast(if (engine.focusedObstacleId != null) "集火清除：${obstacle.kind.label}" else "取消集火")
+        val existingTower = engine.towers.firstOrNull { it.gx == gx && it.gy == gy }
+        if (existingTower != null) {
+            _ui.update { it.copy(selectedTowerId = existingTower.id, pendingBuildTile = null) }
             refreshSnapshot()
             return
         }

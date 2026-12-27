@@ -15,26 +15,28 @@ import kotlin.math.roundToInt
 object BalanceFormulas {
 
     /**
-     * Exact multiplier that doubles every 20 waves:
+     * Progressive infinite scaling multiplier (doubles every 11 waves):
      * Wave 1  -> 1.00x
-     * Wave 21 -> 2.00x
-     * Wave 41 -> 4.00x
-     * Wave 61 -> 8.00x ...
+     * Wave 12 -> 2.00x
+     * Wave 23 -> 4.00x
+     * Wave 34 -> 8.00x ...
      */
     fun twentyWaveDoubleMultiplier(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
-        return 2.0.pow(w / 15.0)
+        return 2.0.pow(w / 11.0)
     }
 
     fun monsterBaseHp(wave: Int): Double {
+        val w = (wave - 1).coerceAtLeast(0)
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyRamp = 1.0 + (wave - 1) * 0.24
-        return (98.0 * earlyRamp * tierDouble)
+        val earlyRamp = 1.0 + w * 0.34 + w * w * 0.006
+        return (185.0 * earlyRamp * tierDouble)
     }
 
     fun monsterBaseArmor(wave: Int): Double {
+        val w = (wave - 1).coerceAtLeast(0)
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyBase = 16.0 + (wave - 1) * 2.4
+        val earlyBase = 24.0 + w * 3.8
         return earlyBase * tierDouble
     }
 

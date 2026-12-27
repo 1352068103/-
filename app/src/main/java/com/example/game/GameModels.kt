@@ -302,13 +302,13 @@ enum class MonsterKind(
     val accentHex: Long,
     val coreDamage: Int
 ) {
-    NORMAL("粉泥怪", 1.0, 1.0, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1),
-    FAST("闪电兔", 0.78, 0.65, 1.52f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1),
-    ARMORED("铁甲龟", 2.15, 2.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1),
-    SHIELDED("泡泡怪", 1.65, 1.9, 0.98f, 1.30f, 0.32f, 0xFF2A6F97, 0xFF90E0EF, 1),
-    SWARM("小飞鼠", 0.62, 0.55, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1),
-    ELITE("尖角王", 4.8, 2.4, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2),
-    BOSS("巨型首领", 24.0, 3.2, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5)
+    NORMAL("粉泥怪", 1.15, 1.15, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1),
+    FAST("闪电兔", 0.95, 0.80, 1.52f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1),
+    ARMORED("铁甲龟", 2.75, 3.6, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1),
+    SHIELDED("泡泡怪", 2.15, 2.3, 0.98f, 1.30f, 0.32f, 0xFF2A6F97, 0xFF90E0EF, 1),
+    SWARM("小飞鼠", 0.78, 0.70, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1),
+    ELITE("尖角王", 6.4, 3.0, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2),
+    BOSS("巨型首领", 34.0, 4.2, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5)
 }
 
 data class Monster(
@@ -346,7 +346,8 @@ data class Monster(
     val isSummoned: Boolean = false,
     val pathIndex: Int = 0,
     var poleVaultUsed: Boolean = false,
-    var impThrowUsed: Boolean = false
+    var impThrowUsed: Boolean = false,
+    var tileAttackCooldown: Float = 0f
 )
 
 enum class ObstacleKind(val label: String, val baseHp: Double, val goldBonus: Int, val colorHex: Long) {
@@ -354,7 +355,8 @@ enum class ObstacleKind(val label: String, val baseHp: Double, val goldBonus: In
     BAMBOO_CLUMP("小树丛", 130.0, 28, 0xFF3D9957),
     STONE_LANTERN("彩灯柱", 190.0, 42, 0xFFC0A078),
     GOLDEN_CHEST("黄金宝箱", 260.0, 68, 0xFFF5B727),
-    SHRINE_SEAL("紫晶矿", 340.0, 55, 0xFF9B5DE5)
+    SHRINE_SEAL("紫晶矿", 340.0, 55, 0xFF9B5DE5),
+    BOSS_BLOCK("封锁方块", 420.0, 35, 0xFFE63946)
 }
 
 data class MapObstacle(

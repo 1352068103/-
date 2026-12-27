@@ -386,6 +386,39 @@ internal fun DrawScope.drawObstacleFancy(
             }
             drawCandyGloss(cx - tilePx * 0.01f, cy - tilePx * 0.14f, tilePx * 0.16f)
         }
+        ObstacleKind.BOSS_BLOCK -> {
+            // 3D Glossy Crimson-Obsidian Boss Lock Block 🔒
+            val boxTL = Offset(cx - tilePx * 0.36f, cy - tilePx * 0.32f)
+            val boxSz = Size(tilePx * 0.72f, tilePx * 0.66f)
+            drawEmojiCapsule(
+                topLeft = boxTL,
+                size = boxSz,
+                cornerR = tilePx * 0.16f,
+                baseColor = if (flash) Color.White else Color(0xFFB91C1C),
+                lightColor = Color(0xFFFF8FA3),
+                rimTint = Color(0xFF450A0A)
+            )
+            // Glowing warning X seal chains
+            val arm = tilePx * 0.21f
+            val chainSw = (tilePx * 0.07f).coerceAtLeast(2.4f)
+            drawLine(Color(0xFFFFD166).copy(alpha = 0.85f), Offset(cx - arm, cy - arm), Offset(cx + arm, cy + arm), chainSw, StrokeCap.Round)
+            drawLine(Color(0xFFFFD166).copy(alpha = 0.85f), Offset(cx + arm, cy - arm), Offset(cx - arm, cy + arm), chainSw, StrokeCap.Round)
+            // Central 3D golden padlock emblem
+            drawCircle(
+                color = Color(0xFFFFE066),
+                radius = tilePx * 0.11f,
+                center = Offset(cx, cy - tilePx * 0.07f),
+                style = Stroke(width = (tilePx * 0.045f).coerceAtLeast(2f))
+            )
+            drawEmojiCapsule(
+                topLeft = Offset(cx - tilePx * 0.14f, cy - tilePx * 0.04f),
+                size = Size(tilePx * 0.28f, tilePx * 0.21f),
+                cornerR = tilePx * 0.07f,
+                baseColor = Color(0xFFF59E0B),
+                lightColor = Color(0xFFFFF59D),
+                rimTint = Color(0xFF92400E)
+            )
+        }
     }
 
     if (obs.hp < obs.maxHp) {

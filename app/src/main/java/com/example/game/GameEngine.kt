@@ -657,9 +657,9 @@ class GameEngine(
         var speedMult = bossType?.speedMult ?: kind.speedMult
         var goldMult = kind.goldMult
         var shieldRatio = when {
-            bossType != null -> 0.20
-            kind == MonsterKind.SHIELDED -> 0.32
-            kind == MonsterKind.ELITE -> 0.14
+            bossType != null -> 0.28
+            kind == MonsterKind.SHIELDED -> 0.42
+            kind == MonsterKind.ELITE -> 0.22
             else -> 0.0
         }
 
@@ -719,7 +719,8 @@ class GameEngine(
                 skillCooldown = bossType?.skillCooldown?.times(0.35f) ?: 0f,
                 skillMaxCooldown = bossType?.skillCooldown ?: 0f,
                 isSummoned = isSummoned,
-                pathIndex = safeIdx
+                pathIndex = safeIdx,
+                tileAttackCooldown = if (bossType != null) 1.5f else 0f
             )
         )
     }
@@ -768,13 +769,18 @@ class GameEngine(
                 continue
             }
 
-            // Boss exclusive active skill tick!
+            // Boss exclusive active skill & tile-blocking attack ticks!
             val boss = m.bossType
             if (boss != null) {
                 m.skillCooldown -= dt
                 if (m.skillCooldown <= 0f) {
                     triggerBossSkill(m, boss)
                     m.skillCooldown = boss.skillCooldown
+                }
+                m.tileAttackCooldown -= dt
+                if (m.tileAttackCooldown <= 0f) {
+                    triggerBossTileBlockAttack(m, boss)
+                    m.tileAttackCooldown = (3.6f - wave * 0.015f).coerceAtLeast(2.4f)
                 }
             }
 
@@ -1022,12 +1028,100 @@ class GameEngine(
         }
     }
 
+    private fun triggerBossTileBlockAttack(m: Monster, boss: BossType) {
+        val maxBossBlocks = 8
+        val currentBossBlocks = obstacles.count { it.kind == ObstacleKind.BOSS_BLOCK }
+        if (currentBossBlocks >= maxBossBlocks) return
+
+        val wanted = (if (wave >= 30) 3 else 2).coerceAtMost(maxBossBlocks - currentBossBlocks)
+        val targets = mutableListOf<Pair<Int, Int>>()
+
+        // Optionally encase 1 tower tile if at least 2 unblocked towers remain (no soft-lock!)
+        val unblockedTowers = towers.filter { t -> obstacles.none { it.gx == t.gx && it.gy == t.gy } }
+        if (unblockedTowers.size >= 2 && Random.nextFloat() < 0.48f) {
+            val victimTower = unblockedTowers
+                .filter { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) <= 5.5f }
+                .minByOrNull { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) }
+            if (victimTower != null) {
+                targets.add(victimTower.gx to victimTower.gy)
+            }
+        }
+
+        // Fill remaining slots with empty buildable tiles near Boss/path
+        val emptyCandidates = mutableListOf<Pair<Int, Int>>()
+        for (gy in 0 until map.rows) {
+            for (gx in 0 until map.cols) {
+                if (canBuildAt(gx, gy) && (gx to gy) !in targets) {
+                    emptyCandidates.add(gx to gy)
+                }
+            }
+        }
+        emptyCandidates.sortBy { (gx, gy) ->
+            val dBoss = hypot(gx + 0.5f - m.x, gy + 0.5f - m.y)
+            if (dBoss <= 5.5f) dBoss else dBoss + 10f
+        }
+        for (pt in emptyCandidates) {
+            if (targets.size >= wanted) break
+            targets.add(pt)
+        }
+
+        if (targets.isEmpty()) return
+        val blockHp = (BalanceFormulas.monsterBaseHp(wave) * 1.45).coerceAtLeast(320.0)
+        targets.forEach { (gx, gy) ->
+            val hasTower = towers.any { it.gx == gx && it.gy == gy }
+            obstacles.add(
+                MapObstacle(
+                    id = nextId(),
+                    gx = gx,
+                    gy = gy,
+                    kind = ObstacleKind.BOSS_BLOCK,
+                    maxHp = blockHp,
+                    hp = blockHp
+                )
+            )
+            val tx = gx + 0.5f
+            val ty = gy + 0.5f
+            beams.add(BeamEffect(nextId(), listOf(m.x to m.y, tx to ty), boss.ringHex, 0.55f, 0.55f, 4.6f))
+            rings.add(RingEffect(nextId(), tx, ty, 1.45f, 0xFFFF4D5E, 0.45f, 0.45f))
+            spawnFloatingText(tx, ty - 0.1f, if (hasTower) "塔被封锁!" else "封锁地块!", 0xFFFF6B6B, isLarge = true)
+        }
+        onSfx(GameSfx.SHOOT_BOOM)
+        if (bossSkillBanner == null) {
+            showBossBanner("${boss.displayName}封锁地块！点击方块集火解地", 2.2f)
+        }
+        frameVersion++
+    }
+
+    /** Tap an obstacle: Boss blocks take direct tap damage + lock tower focus; normal obstacles toggle focus. */
+    fun tapObstacleAt(gx: Int, gy: Int): String? {
+        val obstacle = obstacles.firstOrNull { it.gx == gx && it.gy == gy } ?: return null
+        if (obstacle.kind == ObstacleKind.BOSS_BLOCK) {
+            focusedObstacleId = obstacle.id
+            val tapDmg = (obstacle.maxHp * 0.09).coerceAtLeast(30.0)
+            val ox = obstacle.gx + 0.5f
+            val oy = obstacle.gy + 0.5f
+            rings.add(RingEffect(nextId(), ox, oy, 0.9f, 0xFFFFD84D, 0.25f, 0.25f))
+            applyHitToObstacle(obstacle, tapDmg, null)
+            val stillAlive = obstacles.any { it.id == obstacle.id }
+            if (stillAlive) {
+                spawnFloatingText(ox, oy - 0.15f, "-${BalanceFormulas.formatCompact(tapDmg)}", 0xFFFFE066)
+            }
+            frameVersion++
+            return if (stillAlive) "集火破块解地！" else "解地成功！"
+        } else {
+            focusedObstacleId = if (focusedObstacleId == obstacle.id) null else obstacle.id
+            frameVersion++
+            return if (focusedObstacleId != null) "集火清除：${obstacle.kind.label}" else "取消集火"
+        }
+    }
+
     private fun updateTowers(dt: Float, allowMonsters: Boolean) {
         val splashAmp = 1f + RelicCatalog.totalStacks(relics, RelicId.SPLASH_AMP) * 0.18f
         val extraChain = RelicCatalog.totalStacks(relics, RelicId.CHAIN_PLUS)
 
         for (tower in towers) {
             if (tower.sealTimer > 0f) continue
+            if (obstacles.any { it.gx == tower.gx && it.gy == tower.gy }) continue
             val stats = computeTowerStats(tower)
             if (stats.attackRate <= 0f || stats.damage <= 0.0) continue
             tower.cooldown -= dt
@@ -1052,12 +1146,13 @@ class GameEngine(
                 }
             } else null
 
-            // Auto-farm nearby gold mines/chests/obstacles whenever no monsters are in range!
+            // Auto-clear Boss blocks first, then gold mines/chests whenever no monsters are in range!
             val autoObstacleTarget = if (focusedTarget == null && monsterTarget == null) {
                 obstacles
                     .filter { hypot(it.gx + 0.5f - tx, it.gy + 0.5f - ty) <= stats.rangeTiles }
                     .minWithOrNull(
-                        compareByDescending<MapObstacle> { it.kind.goldBonus }
+                        compareByDescending<MapObstacle> { it.kind == ObstacleKind.BOSS_BLOCK }
+                            .thenByDescending { it.kind.goldBonus }
                             .thenBy { hypot(it.gx + 0.5f - tx, it.gy + 0.5f - ty) }
                     )
             } else null
@@ -1069,7 +1164,8 @@ class GameEngine(
                 val len = map.paths[m.pathIndex.coerceIn(0, map.paths.lastIndex)].lastIndex.coerceAtLeast(1)
                 m.progress / len
             } ?: 0f
-            if (focusedTarget != null && (monsterTarget == null || monsterFrac < 0.72f)) {
+            val monsterThreshold = if (focusedTarget?.kind == ObstacleKind.BOSS_BLOCK) 0.86f else 0.72f
+            if (focusedTarget != null && (monsterTarget == null || monsterFrac < monsterThreshold)) {
                 targetMonster = null
                 targetObstacle = focusedTarget
             } else if (monsterTarget != null) {
@@ -1480,7 +1576,7 @@ class GameEngine(
         }
     }
 
-    private fun applyHitToObstacle(obstacle: MapObstacle, dmg: Double, tower: TowerInstance) {
+    private fun applyHitToObstacle(obstacle: MapObstacle, dmg: Double, @Suppress("UNUSED_PARAMETER") tower: TowerInstance?) {
         obstacle.hp -= dmg
         obstacle.hitFlash = 1f
         onSfx(GameSfx.MONSTER_HIT)
@@ -1491,16 +1587,30 @@ class GameEngine(
                 if (focusedObstacleId == obstacle.id) focusedObstacleId = null
                 val reward = obstacle.kind.goldBonus
                 addGold(reward)
-                spawnFloatingText(obstacle.gx + 0.5f, obstacle.gy + 0.2f, "+${reward}金", 0xFFFFD166, true)
-                rings.add(RingEffect(nextId(), obstacle.gx + 0.5f, obstacle.gy + 0.5f, 1.6f, 0xFFF5C542, 0.45f, 0.45f))
-                if (obstacle.kind == ObstacleKind.SHRINE_SEAL || obstacle.kind == ObstacleKind.GOLDEN_CHEST || Random.nextFloat() < 0.35f) {
-                    dropMitamaSoul(guaranteedHigh = obstacle.kind == ObstacleKind.SHRINE_SEAL)
-                    onEssenceEarned(12)
-                    if ((obstacle.kind == ObstacleKind.SHRINE_SEAL || obstacle.kind == ObstacleKind.GOLDEN_CHEST) &&
-                        plantFood < 5 && Random.nextFloat() < 0.35f
-                    ) {
-                        plantFood++
-                        spawnFloatingText(obstacle.gx + 0.5f, obstacle.gy - 0.1f, "+1 能量豆!", 0xFF4ADE80, true)
+                if (obstacle.kind == ObstacleKind.BOSS_BLOCK) {
+                    val freedTower = towers.firstOrNull { it.gx == obstacle.gx && it.gy == obstacle.gy }
+                    if (freedTower != null) freedTower.pulseAnim = 1f
+                    spawnFloatingText(
+                        obstacle.gx + 0.5f,
+                        obstacle.gy + 0.2f,
+                        if (freedTower != null) "解地救塔 +${reward}金!" else "解地成功 +${reward}金!",
+                        0xFF4ADE80,
+                        true
+                    )
+                    rings.add(RingEffect(nextId(), obstacle.gx + 0.5f, obstacle.gy + 0.5f, 1.8f, 0xFF4ADE80, 0.48f, 0.48f))
+                    onEssenceEarned(5)
+                } else {
+                    spawnFloatingText(obstacle.gx + 0.5f, obstacle.gy + 0.2f, "+${reward}金", 0xFFFFD166, true)
+                    rings.add(RingEffect(nextId(), obstacle.gx + 0.5f, obstacle.gy + 0.5f, 1.6f, 0xFFF5C542, 0.45f, 0.45f))
+                    if (obstacle.kind == ObstacleKind.SHRINE_SEAL || obstacle.kind == ObstacleKind.GOLDEN_CHEST || Random.nextFloat() < 0.35f) {
+                        dropMitamaSoul(guaranteedHigh = obstacle.kind == ObstacleKind.SHRINE_SEAL)
+                        onEssenceEarned(12)
+                        if ((obstacle.kind == ObstacleKind.SHRINE_SEAL || obstacle.kind == ObstacleKind.GOLDEN_CHEST) &&
+                            plantFood < 5 && Random.nextFloat() < 0.35f
+                        ) {
+                            plantFood++
+                            spawnFloatingText(obstacle.gx + 0.5f, obstacle.gy - 0.1f, "+1 能量豆!", 0xFF4ADE80, true)
+                        }
                     }
                 }
             }

@@ -512,8 +512,8 @@ fun GameMapCanvas(
                 )
             }
 
-            // 6. Destructible Obstacles (Carrot Fantasy style!)
-            snapshot.obstacles.forEach { obs ->
+            // 6. Regular Destructible Obstacles (Carrot Fantasy style!)
+            snapshot.obstacles.filter { it.kind != ObstacleKind.BOSS_BLOCK }.forEach { obs ->
                 val cx = originX + (obs.gx + 0.5f) * tileW
                 val cy = originY + (obs.gy + 0.5f) * tileH
                 drawObstacleFancy(cx, cy, tilePx, obs, obs.id == snapshot.focusedObstacleId)
@@ -645,6 +645,13 @@ fun GameMapCanvas(
                 val auraCount = auraCountByTowerId[tower.id] ?: 0
                 val soulCount = equippedMap[tower.id]?.size ?: 0
                 drawTowerFancy(cx, cy, tilePx, tower, tower.id == selectedTowerId, auraCount, soulCount, activeSkin, frameTick)
+            }
+
+            // 9.5 Boss Tile-Blocking Lock Cubes (drawn above towers so encased towers are clearly blocked!)
+            snapshot.obstacles.filter { it.kind == ObstacleKind.BOSS_BLOCK }.forEach { obs ->
+                val cx = originX + (obs.gx + 0.5f) * tileW
+                val cy = originY + (obs.gy + 0.5f) * tileH
+                drawObstacleFancy(cx, cy, tilePx, obs, obs.id == snapshot.focusedObstacleId)
             }
 
             // 10. Ring effects (AoE / pulse / boss skills)
