@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.MitamaDatabase
 import com.example.data.MitamaRepository
 import com.example.data.PlayerProfileEntity
+import com.example.data.serializeMapBestWaves
 import com.example.data.serializePermBuffs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class HubTab(val label: String) {
+    STORY("主线剧情"),
     GACHA("幸运扭蛋"),
     SKINS("塔的外观"),
     ACHIEVEMENTS("成就堂")
@@ -23,7 +25,8 @@ enum class HubTab(val label: String) {
 
 data class UiControlState(
     val screen: AppScreen = AppScreen.TITLE,
-    val selectedBuildType: TowerType? = TowerType.KUNAI,
+    val selectedBuildType: TowerType? = null,
+    val pendingBuildTile: Pair<Int, Int>? = null,
     val selectedCategory: TowerCategory = TowerCategory.ATTACK,
     val selectedTowerId: String? = null,
     val shrineTargetTowerId: String? = null,
@@ -37,7 +40,8 @@ data class UiControlState(
     val hubReturnScreen: AppScreen = AppScreen.TITLE,
     val gachaResults: List<GachaPullResult> = emptyList(),
     val bgmEnabled: Boolean = true,
-    val sfxEnabled: Boolean = true
+    val sfxEnabled: Boolean = true,
+    val showStoryIntro: Boolean = false
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -89,22 +93,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         },
         onWaveMilestone = { wave, kills ->
+            val activeMapId = engine.map.id
             viewModelScope.launch {
                 repository.updateProfile { p ->
+                    val mapWaves = p.mapBestWaves().toMutableMap()
+                    mapWaves[activeMapId] = maxOf(mapWaves[activeMapId] ?: 0, wave)
                     p.copy(
                         bestWave = maxOf(p.bestWave, wave),
-                        totalKills = maxOf(p.totalKills, kills)
+                        totalKills = maxOf(p.totalKills, kills),
+                        mapBestWavesSerialized = serializeMapBestWaves(mapWaves)
                     )
                 }
             }
         },
         onRunEnded = { wave, kills ->
+            val activeMapId = engine.map.id
             viewModelScope.launch {
                 repository.updateProfile { profile ->
+                    val mapWaves = profile.mapBestWaves().toMutableMap()
+                    mapWaves[activeMapId] = maxOf(mapWaves[activeMapId] ?: 0, wave)
                     profile.copy(
                         bestWave = maxOf(profile.bestWave, wave),
                         totalKills = profile.totalKills + kills,
-                        runsPlayed = profile.runsPlayed + 1
+                        runsPlayed = profile.runsPlayed + 1,
+                        mapBestWavesSerialized = serializeMapBestWaves(mapWaves)
                     )
                 }
             }
@@ -154,25 +166,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == targetId } ?: MapDefinitions.SAKURA_GARDEN
         _equippedMap.value = emptyMap()
         engine.reset(mapDef)
+        audioEngine.setTrack(mapDef.theme.bgmTrack)
         _ui.update {
             it.copy(
                 screen = AppScreen.BATTLE,
                 selectedTowerId = null,
                 shrineTargetTowerId = null,
-                selectedBuildType = TowerType.KUNAI,
+                selectedBuildType = null,
+                pendingBuildTile = null,
                 selectedCategory = TowerCategory.ATTACK,
                 showRelicSheet = false,
-                showCodexSheet = false
+                showCodexSheet = false,
+                showStoryIntro = true
             )
         }
         refreshSnapshot()
     }
 
+    fun dismissStoryIntro() {
+        _ui.update { it.copy(showStoryIntro = false) }
+    }
+
     fun goToTitle() {
-        _ui.update { it.copy(screen = AppScreen.TITLE, selectedTowerId = null) }
+        audioEngine.setTrack(BgmTrack.LOBBY)
+        _ui.update { it.copy(screen = AppScreen.TITLE, selectedTowerId = null, showStoryIntro = false) }
     }
 
     fun openShrine(forTowerId: String? = null) {
+        audioEngine.setTrack(BgmTrack.LOBBY)
         _ui.update {
             it.copy(
                 screen = AppScreen.SHRINE,
@@ -188,6 +209,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             AppScreen.BATTLE
         }
+        audioEngine.setTrack(if (returnScreen == AppScreen.BATTLE) engine.map.theme.bgmTrack else BgmTrack.LOBBY)
         _ui.update { it.copy(screen = returnScreen) }
         refreshSnapshot()
     }
@@ -195,6 +217,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun openHub(tab: HubTab) {
         val current = _ui.value.screen
         val backTarget = if (current == AppScreen.HUB) _ui.value.hubReturnScreen else current
+        audioEngine.setTrack(BgmTrack.LOBBY)
         _ui.update { it.copy(screen = AppScreen.HUB, hubTab = tab, hubReturnScreen = backTarget) }
     }
 
@@ -203,7 +226,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun closeHub() {
-        _ui.update { it.copy(screen = it.hubReturnScreen) }
+        val dest = _ui.value.hubReturnScreen
+        audioEngine.setTrack(if (dest == AppScreen.BATTLE) engine.map.theme.bgmTrack else BgmTrack.LOBBY)
+        _ui.update { it.copy(screen = dest) }
         refreshSnapshot()
     }
 
@@ -212,13 +237,64 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectBuildType(type: TowerType?) {
-        _ui.update { it.copy(selectedBuildType = type, selectedTowerId = null) }
+        val pending = _ui.value.pendingBuildTile
+        // Classic Carrot Fantasy workflow: if player already tapped an empty buildable tile,
+        // tapping any tower card immediately builds it right there with zero extra confirmation!
+        if (type != null && pending != null && engine.canBuildAt(pending.first, pending.second)) {
+            placeTowerAt(type, pending.first, pending.second, keepBuildMode = false)
+            return
+        }
+        _ui.update {
+            it.copy(
+                selectedBuildType = type,
+                selectedTowerId = null,
+                pendingBuildTile = if (type == null) null else it.pendingBuildTile
+            )
+        }
+    }
+
+    fun clearPlacement() {
+        _ui.update { it.copy(selectedBuildType = null, pendingBuildTile = null, selectedTowerId = null) }
+    }
+
+    fun confirmPendingBuild() {
+        val type = _ui.value.selectedBuildType ?: return
+        val tile = _ui.value.pendingBuildTile ?: return
+        placeTowerAt(type, tile.first, tile.second, keepBuildMode = false)
+    }
+
+    private fun placeTowerAt(type: TowerType, gx: Int, gy: Int, keepBuildMode: Boolean) {
+        if (!engine.canBuildAt(gx, gy)) {
+            showToast("这里无法建造炮塔")
+            _ui.update { it.copy(pendingBuildTile = null) }
+            return
+        }
+        val placed = engine.placeTower(type, gx, gy)
+        if (placed != null) {
+            _ui.update {
+                it.copy(
+                    pendingBuildTile = null,
+                    selectedTowerId = null,
+                    selectedBuildType = if (keepBuildMode && engine.gold >= type.cost) type else null
+                )
+            }
+            val count = engine.towers.size
+            if (count > profileFlow.value.maxTowersBuiltRun) {
+                viewModelScope.launch {
+                    repository.updateProfile { it.copy(maxTowersBuiltRun = maxOf(it.maxTowersBuiltRun, count)) }
+                }
+            }
+            checkAuraAchievement(placed)
+            refreshSnapshot()
+        } else {
+            showToast("金币不足，需要 ${type.cost} 金")
+        }
     }
 
     fun handleTileTap(gx: Int, gy: Int) {
         val existingTower = engine.towers.firstOrNull { it.gx == gx && it.gy == gy }
         if (existingTower != null) {
-            _ui.update { it.copy(selectedTowerId = existingTower.id) }
+            _ui.update { it.copy(selectedTowerId = existingTower.id, pendingBuildTile = null) }
             refreshSnapshot()
             return
         }
@@ -226,29 +302,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val obstacle = engine.obstacles.firstOrNull { it.gx == gx && it.gy == gy }
         if (obstacle != null) {
             engine.focusedObstacleId = if (engine.focusedObstacleId == obstacle.id) null else obstacle.id
+            _ui.update { it.copy(pendingBuildTile = null) }
             showToast(if (engine.focusedObstacleId != null) "集火清除：${obstacle.kind.label}" else "取消集火")
             refreshSnapshot()
             return
         }
 
         val buildType = _ui.value.selectedBuildType
-        if (buildType != null && engine.canBuildAt(gx, gy)) {
-            val placed = engine.placeTower(buildType, gx, gy)
-            if (placed != null) {
-                _ui.update { it.copy(selectedTowerId = placed.id) }
-                val count = engine.towers.size
-                if (count > profileFlow.value.maxTowersBuiltRun) {
-                    viewModelScope.launch {
-                        repository.updateProfile { it.copy(maxTowersBuiltRun = maxOf(it.maxTowersBuiltRun, count)) }
-                    }
-                }
-                checkAuraAchievement(placed)
-                refreshSnapshot()
+        val canBuild = engine.canBuildAt(gx, gy)
+        if (!canBuild) {
+            _ui.update { it.copy(selectedTowerId = null, pendingBuildTile = null) }
+            val conveyor = engine.map.conveyorTiles[gx to gy]
+            if (conveyor != null && buildType == null) {
+                showToast(
+                    if (conveyor == ConveyorKind.BOOST) "顺风加速带：怪兽经过移速 ×1.85"
+                    else "逆流减速带：怪兽经过移速 ×0.62"
+                )
             } else {
-                showToast("金币不足，需要 ${buildType.cost} 金")
+                showToast("道路/水域/障碍上不能放塔")
             }
+            return
+        }
+
+        if (buildType != null) {
+            // Instant single-tap build with zero two-step confirmation!
+            placeTowerAt(buildType, gx, gy, keepBuildMode = false)
         } else {
-            _ui.update { it.copy(selectedTowerId = null) }
+            // Carrot Fantasy tap-empty-tile-first workflow: highlight tile and prompt tower selection!
+            _ui.update { it.copy(selectedTowerId = null, pendingBuildTile = gx to gy) }
         }
     }
 
@@ -430,6 +511,35 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun claimStoryReward(tier: StoryRewardTier) {
+        val profile = profileFlow.value
+        val claimed = profile.claimedStoryRewards()
+        if (tier.id in claimed) return
+        if (profile.bestWaveForMap(tier.mapId) < tier.targetWave) {
+            showToast("该地图需守住第 ${tier.targetWave} 波")
+            return
+        }
+        val nextClaimed = claimed + tier.id
+        val bonusChip = tier.rewardChipRarity?.let { rarity ->
+            MitamaGenerator.generate(wave = maxOf(tier.targetWave, 15), forcedRarity = rarity)
+        }
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            if (bonusChip != null) repository.saveSoul(bonusChip)
+            repository.updateProfile { p ->
+                p.copy(
+                    magatama = p.magatama + tier.rewardDiamonds,
+                    soulEssence = p.soulEssence + tier.rewardEssence,
+                    claimedStorySerialized = nextClaimed.joinToString(","),
+                    totalSoulsObtained = p.totalSoulsObtained + (if (bonusChip != null) 1 else 0),
+                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || (bonusChip != null)
+                )
+            }
+            val chipTip = bonusChip?.let { " + ${it.rarity.label}·${it.set.displayName}" } ?: ""
+            showToast("领取【${tier.label}】：+${tier.rewardDiamonds}钻石 +${tier.rewardEssence}星尘$chipTip")
+        }
+    }
+
     // ---- Mitama Shrine Actions ----
 
     fun selectSoul(soulId: String?) {
@@ -478,8 +588,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val preferredSet = when (tower.type.category) {
-            TowerCategory.AURA -> MitamaSet.NURI
-            TowerCategory.ECONOMY -> MitamaSet.FORTUNE_CAT
+            TowerCategory.SUPPORT -> if (tower.type == TowerType.LUCKY_CAT) MitamaSet.FORTUNE_CAT else MitamaSet.NURI
             TowerCategory.CONTROL -> MitamaSet.SNOW_SPIRIT
             TowerCategory.ATTACK -> MitamaSet.SED_GIRL
         }

@@ -49,7 +49,7 @@ object BalanceFormulas {
     fun monsterSpeed(wave: Int, kind: MonsterKind): Float {
         // Slight speed pressure capped gently so long map stays fair
         val waveSpeedBonus = (1f + (wave - 1) * 0.004f).coerceAtMost(1.42f)
-        return 1.38f * kind.speedMult * waveSpeedBonus
+        return 1.08f * kind.speedMult * waveSpeedBonus
     }
 
     /**

@@ -10,6 +10,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -19,42 +20,50 @@ enum class GameSfx(val minIntervalMs: Long, val volume: Float) {
     UI_CLICK(45L, 0.42f),
     BUILD(70L, 0.55f),
     UPGRADE(80L, 0.58f),
-    SHOOT_POP(85L, 0.24f),
-    SHOOT_ZAP(95L, 0.26f),
-    SHOOT_BOOM(110L, 0.34f),
-    HIT_CRIT(110L, 0.28f),
-    MONSTER_KO(95L, 0.30f),
+    SHOOT_POP(85L, 0.22f),
+    SHOOT_ZAP(95L, 0.24f),
+    SHOOT_BOOM(110L, 0.32f),
+    MONSTER_HIT(68L, 0.30f),
+    SHIELD_HIT(75L, 0.28f),
+    HIT_CRIT(105L, 0.32f),
+    MONSTER_KO(95L, 0.32f),
     COIN(110L, 0.25f),
     WAVE_START(250L, 0.55f),
     BOSS_WARN(400L, 0.65f),
-    CORE_HIT(180L, 0.60f),
+    CORE_HIT(180L, 0.62f),
     GACHA_WISH(250L, 0.68f)
 }
 
 /**
  * Self-contained synthesized Audio Engine (zero external MP3/OGG assets required).
- * - Sunny garden marimba/harp looping BGM via AudioTrack MODE_STATIC.
- * - Low-latency polyphonic SFX via SoundPool backed by cached PCM WAV files.
+ * - 6 unique themed looping BGMs (Lobby + 5 distinct Map biomes) via AudioTrack MODE_STATIC.
+ * - Low-latency polyphonic SFX (including bouncy Monster Hit & Shield Hit) via SoundPool.
  */
 class GameAudioEngine(context: Context) {
     private val appContext = context.applicationContext
     private val sampleRate = 22050
+    private val bgmExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "CarrotGuardBgm").apply { isDaemon = true }
+    }
 
     private var soundPool: SoundPool? = null
     private val sfxIds = ConcurrentHashMap<GameSfx, Int>()
     private val lastPlayed = ConcurrentHashMap<GameSfx, Long>()
 
+    private val bgmCache = ConcurrentHashMap<BgmTrack, ShortArray>()
     private var bgmTrack: AudioTrack? = null
+    @Volatile private var currentTrack: BgmTrack = BgmTrack.LOBBY
+    @Volatile private var loadedTrack: BgmTrack? = null
     @Volatile private var bgmEnabled = true
     @Volatile private var sfxEnabled = true
     @Volatile private var isForeground = true
     @Volatile private var released = false
 
     init {
-        Thread({
+        bgmExecutor.execute {
             initSoundPool()
-            initBgm()
-        }, "CarrotGuardAudioInit").apply { isDaemon = true }.start()
+            loadAndApplyTrack(currentTrack)
+        }
     }
 
     fun isBgmEnabled(): Boolean = bgmEnabled
@@ -67,6 +76,17 @@ class GameAudioEngine(context: Context) {
 
     fun setSfxEnabled(enabled: Boolean) {
         sfxEnabled = enabled
+    }
+
+    fun setTrack(track: BgmTrack) {
+        if (track == currentTrack && loadedTrack == track) return
+        currentTrack = track
+        if (released) return
+        bgmExecutor.execute {
+            if (!released && currentTrack == track) {
+                loadAndApplyTrack(track)
+            }
+        }
     }
 
     fun onAppResume() {
@@ -92,7 +112,7 @@ class GameAudioEngine(context: Context) {
                 }
             }
         } catch (_: IllegalStateException) {
-            // Ignore race during release
+            // Safe no-op during race with release
         }
     }
 
@@ -105,6 +125,8 @@ class GameAudioEngine(context: Context) {
         val id = sfxIds[sfx] ?: return
         val pool = soundPool ?: return
         val pitch = when (sfx) {
+            GameSfx.MONSTER_HIT -> 0.88f + Random.nextFloat() * 0.28f
+            GameSfx.SHIELD_HIT -> 0.94f + Random.nextFloat() * 0.16f
             GameSfx.SHOOT_POP, GameSfx.MONSTER_KO -> 0.94f + Random.nextFloat() * 0.14f
             GameSfx.UI_CLICK -> 0.97f + Random.nextFloat() * 0.08f
             else -> 1.0f
@@ -118,17 +140,23 @@ class GameAudioEngine(context: Context) {
 
     fun release() {
         released = true
+        bgmExecutor.shutdownNow()
+        releaseCurrentBgm()
+        try {
+            soundPool?.release()
+        } catch (_: Throwable) {
+        }
+        soundPool = null
+    }
+
+    private fun releaseCurrentBgm() {
         try {
             bgmTrack?.stop()
             bgmTrack?.release()
         } catch (_: Throwable) {
         }
         bgmTrack = null
-        try {
-            soundPool?.release()
-        } catch (_: Throwable) {
-        }
-        soundPool = null
+        loadedTrack = null
     }
 
     private fun initSoundPool() {
@@ -138,7 +166,7 @@ class GameAudioEngine(context: Context) {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         val pool = SoundPool.Builder()
-            .setMaxStreams(10)
+            .setMaxStreams(12)
             .setAudioAttributes(attrs)
             .build()
         soundPool = pool
@@ -146,7 +174,7 @@ class GameAudioEngine(context: Context) {
         GameSfx.entries.forEach { sfx ->
             if (released) return
             val pcm = synthesizeSfx(sfx)
-            val file = File(appContext.cacheDir, "sfx_${sfx.name.lowercase()}.wav")
+            val file = File(appContext.cacheDir, "sfx_v2_${sfx.name.lowercase()}.wav")
             try {
                 file.writeBytes(wrapWav(pcm, sampleRate))
                 val sid = pool.load(file.absolutePath, 1)
@@ -157,10 +185,13 @@ class GameAudioEngine(context: Context) {
         }
     }
 
-    private fun initBgm() {
-        if (released) return
+    private fun loadAndApplyTrack(target: BgmTrack) {
+        if (released || loadedTrack == target) return
         try {
-            val pcm = synthesizeGardenBgm()
+            val pcm = bgmCache.getOrPut(target) { synthesizeBgm(target) }
+            if (released || currentTrack != target) return
+            releaseCurrentBgm()
+
             val byteSize = pcm.size * 2
             val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -180,8 +211,9 @@ class GameAudioEngine(context: Context) {
             val written = track.write(pcm, 0, pcm.size)
             if (written > 0) {
                 track.setLoopPoints(0, pcm.size, -1)
-                track.setVolume(0.24f)
+                track.setVolume(if (target == BgmTrack.LOBBY) 0.22f else 0.24f)
                 bgmTrack = track
+                loadedTrack = target
                 updateBgmPlayback()
             } else {
                 track.release()
@@ -201,11 +233,16 @@ class GameAudioEngine(context: Context) {
             listOf(Triple(0.0, 0.08, 523.3), Triple(0.06, 0.09, 659.3), Triple(0.12, 0.18, 784.0)),
             0.58f
         )
-        GameSfx.SHOOT_POP -> genToneSweep(0.07, 740.0, 310.0, 0.42f, decay = 22.0)
-        GameSfx.SHOOT_ZAP -> genZap(0.09, 1320.0, 420.0, 0.38f)
-        GameSfx.SHOOT_BOOM -> genBoom(0.16, 175.0, 48.0, 0.58f)
-        GameSfx.HIT_CRIT -> genNotes(listOf(Triple(0.0, 0.11, 1174.7), Triple(0.03, 0.11, 1568.0)), 0.36f)
-        GameSfx.MONSTER_KO -> genToneSweep(0.095, 420.0, 880.0, 0.40f, decay = 18.0)
+        GameSfx.SHOOT_POP -> genToneSweep(0.065, 760.0, 320.0, 0.40f, decay = 23.0)
+        GameSfx.SHOOT_ZAP -> genZap(0.09, 1320.0, 420.0, 0.36f)
+        GameSfx.SHOOT_BOOM -> genBoom(0.16, 175.0, 48.0, 0.56f)
+        GameSfx.MONSTER_HIT -> genMonsterHit(0.075, 0.52f)
+        GameSfx.SHIELD_HIT -> genNotes(
+            listOf(Triple(0.0, 0.06, 1046.5), Triple(0.02, 0.07, 1480.0)),
+            0.34f
+        )
+        GameSfx.HIT_CRIT -> genNotes(listOf(Triple(0.0, 0.11, 1174.7), Triple(0.03, 0.11, 1568.0)), 0.38f)
+        GameSfx.MONSTER_KO -> genToneSweep(0.095, 420.0, 880.0, 0.42f, decay = 18.0)
         GameSfx.COIN -> genNotes(listOf(Triple(0.0, 0.07, 1318.5), Triple(0.055, 0.14, 1760.0)), 0.35f)
         GameSfx.WAVE_START -> genNotes(
             listOf(Triple(0.0, 0.11, 523.3), Triple(0.09, 0.11, 659.3), Triple(0.18, 0.24, 784.0)),
@@ -228,78 +265,193 @@ class GameAudioEngine(context: Context) {
         )
     }
 
-    /** Cheerful 8-bar sunny garden marimba/harp loop (120 BPM, 16 seconds total, seamless loop). */
-    private fun synthesizeGardenBgm(): ShortArray {
-        val bpm = 120.0
-        val beatSec = 60.0 / bpm // 0.5s per beat
-        val totalBeats = 16       // 8 seconds clean snappy loop
-        val totalSamples = (totalBeats * beatSec * sampleRate).toInt()
-        val buf = FloatArray(totalSamples)
+    private fun synthesizeBgm(track: BgmTrack): ShortArray = when (track) {
+        BgmTrack.LOBBY -> synthesizeLobbyBgm()
+        BgmTrack.ORCHARD -> synthesizeOrchardBgm()
+        BgmTrack.DESERT -> synthesizeDesertBgm()
+        BgmTrack.SNOW -> synthesizeSnowBgm()
+        BgmTrack.SAKURA -> synthesizeSakuraBgm()
+        BgmTrack.VOLCANO -> synthesizeVolcanoBgm()
+    }
 
-        // Bright C-major -> A-minor -> F-major -> G-major pentatonic melody (note freq, startBeat, durBeats)
+    /** Gentle warm music-box theme for Lobby / Shrine / Hub (98 BPM). */
+    private fun synthesizeLobbyBgm(): ShortArray {
         val melody = listOf(
-            // Bar 1 (C)
+            Triple(523.25, 0.0, 1.0), Triple(659.25, 1.0, 1.0), Triple(783.99, 2.0, 1.5), Triple(659.25, 3.5, 0.5),
+            Triple(698.46, 4.0, 1.0), Triple(659.25, 5.0, 1.0), Triple(587.33, 6.0, 2.0),
+            Triple(493.88, 8.0, 1.0), Triple(587.33, 9.0, 1.0), Triple(659.25, 10.0, 1.5), Triple(587.33, 11.5, 0.5),
+            Triple(523.25, 12.0, 2.0), Triple(392.00, 14.0, 2.0)
+        )
+        val bass = listOf(
+            Pair(261.63, 0.0), Pair(329.63, 2.0), Pair(174.61, 4.0), Pair(220.00, 6.0),
+            Pair(196.00, 8.0), Pair(246.94, 10.0), Pair(261.63, 12.0), Pair(196.00, 14.0)
+        )
+        return renderTrack(bpm = 98.0, totalBeats = 16, melody = melody, bass = bass, melodyDecay = 4.2, harmonic = 0.08, drumBeats = emptyList())
+    }
+
+    /** Map 1 「阳光果园」 - Sunny C-major marimba bounce (122 BPM). */
+    private fun synthesizeOrchardBgm(): ShortArray {
+        val melody = listOf(
             Triple(523.25, 0.0, 0.5), Triple(659.25, 0.5, 0.5), Triple(783.99, 1.0, 0.5), Triple(659.25, 1.5, 0.5),
             Triple(880.00, 2.0, 1.0), Triple(783.99, 3.0, 1.0),
-            // Bar 2 (Am)
             Triple(659.25, 4.0, 0.5), Triple(523.25, 4.5, 0.5), Triple(659.25, 5.0, 0.5), Triple(783.99, 5.5, 0.5),
             Triple(659.25, 6.0, 1.0), Triple(587.33, 7.0, 1.0),
-            // Bar 3 (F)
             Triple(523.25, 8.0, 0.5), Triple(698.46, 8.5, 0.5), Triple(880.00, 9.0, 0.5), Triple(783.99, 9.5, 0.5),
             Triple(698.46, 10.0, 1.0), Triple(659.25, 11.0, 1.0),
-            // Bar 4 (G -> resolves smoothly back to C!)
             Triple(587.33, 12.0, 0.5), Triple(659.25, 12.5, 0.5), Triple(783.99, 13.0, 0.5), Triple(880.00, 13.5, 0.5),
             Triple(783.99, 14.0, 1.0), Triple(587.33, 15.0, 1.0)
         )
-        // Soft bouncy bassline
         val bass = listOf(
-            Pair(261.63, 0.0), Pair(196.00, 2.0),
-            Pair(220.00, 4.0), Pair(164.81, 6.0),
-            Pair(174.61, 8.0), Pair(220.00, 10.0),
-            Pair(196.00, 12.0), Pair(246.94, 14.0)
+            Pair(261.63, 0.0), Pair(196.00, 2.0), Pair(220.00, 4.0), Pair(164.81, 6.0),
+            Pair(174.61, 8.0), Pair(220.00, 10.0), Pair(196.00, 12.0), Pair(246.94, 14.0)
         )
-        // Light harp arpeggio sparkle
-        val chords = listOf(
-            Triple(0.0, 261.63, 329.63), Triple(1.0, 329.63, 392.00),
-            Triple(2.0, 261.63, 392.00), Triple(3.0, 329.63, 523.25),
-            Triple(4.0, 220.00, 261.63), Triple(5.0, 261.63, 329.63),
-            Triple(6.0, 220.00, 329.63), Triple(7.0, 261.63, 440.00),
-            Triple(8.0, 174.61, 220.00), Triple(9.0, 220.00, 261.63),
-            Triple(10.0, 174.61, 261.63), Triple(11.0, 220.00, 349.23),
-            Triple(12.0, 196.00, 246.94), Triple(13.0, 246.94, 293.66),
-            Triple(14.0, 196.00, 293.66), Triple(15.0, 246.94, 392.00)
+        return renderTrack(bpm = 122.0, totalBeats = 16, melody = melody, bass = bass, melodyDecay = 6.5, harmonic = 0.18, drumBeats = listOf(0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0))
+    }
+
+    /** Map 2 「黄金沙洲」 - Exotic D-Hijaz / Phrygian Dominant oud rhythm (116 BPM). */
+    private fun synthesizeDesertBgm(): ShortArray {
+        // D4=293.66, Eb4=311.13, F#4=369.99, G4=392.00, A4=440.00, Bb4=466.16, C#5=554.37, D5=587.33
+        val melody = listOf(
+            Triple(440.00, 0.0, 0.5), Triple(466.16, 0.5, 0.5), Triple(554.37, 1.0, 1.0), Triple(466.16, 2.0, 0.5), Triple(440.00, 2.5, 0.5), Triple(369.99, 3.0, 1.0),
+            Triple(392.00, 4.0, 0.5), Triple(440.00, 4.5, 0.5), Triple(369.99, 5.0, 1.0), Triple(311.13, 6.0, 1.0), Triple(293.66, 7.0, 1.0),
+            Triple(440.00, 8.0, 0.5), Triple(554.37, 8.5, 0.5), Triple(587.33, 9.0, 1.0), Triple(554.37, 10.0, 0.5), Triple(466.16, 10.5, 0.5), Triple(440.00, 11.0, 1.0),
+            Triple(369.99, 12.0, 0.5), Triple(392.00, 12.5, 0.5), Triple(440.00, 13.0, 1.0), Triple(311.13, 14.0, 1.0), Triple(293.66, 15.0, 1.0)
         )
+        val bass = listOf(
+            Pair(146.83, 0.0), Pair(220.00, 1.5), Pair(146.83, 2.0), Pair(146.83, 4.0), Pair(155.56, 6.0),
+            Pair(146.83, 8.0), Pair(220.00, 9.5), Pair(146.83, 10.0), Pair(155.56, 12.0), Pair(110.00, 14.0)
+        )
+        val drums = listOf(0.0, 1.5, 2.0, 3.0, 4.0, 5.5, 6.0, 7.0, 8.0, 9.5, 10.0, 11.0, 12.0, 13.5, 14.0, 15.0)
+        return renderTrack(bpm = 116.0, totalBeats = 16, melody = melody, bass = bass, melodyDecay = 5.2, harmonic = 0.36, drumBeats = drums)
+    }
+
+    /** Map 3 「冰晶雪谷」 - Sparkling winter celesta bells (106 BPM). */
+    private fun synthesizeSnowBgm(): ShortArray {
+        val melody = listOf(
+            Triple(698.46, 0.0, 0.5), Triple(880.00, 0.5, 0.5), Triple(1046.5, 1.0, 1.0), Triple(932.33, 2.0, 1.0), Triple(880.00, 3.0, 1.0),
+            Triple(783.99, 4.0, 0.5), Triple(698.46, 4.5, 0.5), Triple(659.25, 5.0, 1.0), Triple(587.33, 6.0, 2.0),
+            Triple(659.25, 8.0, 0.5), Triple(783.99, 8.5, 0.5), Triple(1046.5, 9.0, 1.0), Triple(880.00, 10.0, 1.0), Triple(783.99, 11.0, 1.0),
+            Triple(698.46, 12.0, 1.0), Triple(659.25, 13.0, 1.0), Triple(587.33, 14.0, 1.0), Triple(523.25, 15.0, 1.0)
+        )
+        val bass = listOf(
+            Pair(293.66, 0.0), Pair(220.00, 2.0), Pair(233.08, 4.0), Pair(174.61, 6.0),
+            Pair(261.63, 8.0), Pair(196.00, 10.0), Pair(233.08, 12.0), Pair(220.00, 14.0)
+        )
+        return renderTrack(bpm = 106.0, totalBeats = 16, melody = melody, bass = bass, melodyDecay = 3.2, harmonic = 0.06, drumBeats = emptyList())
+    }
+
+    /** Map 4 「樱花秘境」 - Graceful pentatonic koto spring dance (110 BPM). */
+    private fun synthesizeSakuraBgm(): ShortArray {
+        // E5=659.25, F5=698.46, A5=880.00, B4=493.88, C5=523.25, E4=329.63
+        val melody = listOf(
+            Triple(659.25, 0.0, 0.75), Triple(698.46, 0.75, 0.75), Triple(880.00, 1.5, 1.0), Triple(698.46, 2.5, 0.5), Triple(659.25, 3.0, 1.0),
+            Triple(523.25, 4.0, 1.0), Triple(493.88, 5.0, 0.5), Triple(523.25, 5.5, 0.5), Triple(659.25, 6.0, 2.0),
+            Triple(698.46, 8.0, 0.5), Triple(880.00, 8.5, 0.5), Triple(987.77, 9.0, 1.0), Triple(880.00, 10.0, 1.0), Triple(698.46, 11.0, 1.0),
+            Triple(659.25, 12.0, 1.0), Triple(523.25, 13.0, 1.0), Triple(493.88, 14.0, 1.0), Triple(440.00, 15.0, 1.0)
+        )
+        val bass = listOf(
+            Pair(220.00, 0.0), Pair(164.81, 2.0), Pair(174.61, 4.0), Pair(164.81, 6.0),
+            Pair(220.00, 8.0), Pair(246.94, 10.0), Pair(174.61, 12.0), Pair(164.81, 14.0)
+        )
+        return renderTrack(bpm = 110.0, totalBeats = 16, melody = melody, bass = bass, melodyDecay = 4.5, harmonic = 0.28, drumBeats = listOf(0.0, 4.0, 8.0, 12.0))
+    }
+
+    /** Map 5 「熔岩堡垒」 - High-energy A-minor fortress battle march (138 BPM). */
+    private fun synthesizeVolcanoBgm(): ShortArray {
+        val melody = listOf(
+            Triple(440.00, 0.0, 0.5), Triple(440.00, 0.5, 0.5), Triple(523.25, 1.0, 0.5), Triple(587.33, 1.5, 0.5),
+            Triple(659.25, 2.0, 1.0), Triple(587.33, 3.0, 0.5), Triple(523.25, 3.5, 0.5),
+            Triple(493.88, 4.0, 0.5), Triple(523.25, 4.5, 0.5), Triple(587.33, 5.0, 1.0), Triple(440.00, 6.0, 1.0), Triple(392.00, 7.0, 1.0),
+            Triple(440.00, 8.0, 0.5), Triple(523.25, 8.5, 0.5), Triple(659.25, 9.0, 0.5), Triple(783.99, 9.5, 0.5),
+            Triple(880.00, 10.0, 1.0), Triple(783.99, 11.0, 0.5), Triple(659.25, 11.5, 0.5),
+            Triple(698.46, 12.0, 0.5), Triple(659.25, 12.5, 0.5), Triple(587.33, 13.0, 1.0), Triple(523.25, 14.0, 1.0), Triple(493.88, 15.0, 1.0)
+        )
+        val bass = listOf(
+            Pair(110.00, 0.0), Pair(110.00, 1.0), Pair(110.00, 2.0), Pair(130.81, 3.0),
+            Pair(146.83, 4.0), Pair(146.83, 5.0), Pair(164.81, 6.0), Pair(164.81, 7.0),
+            Pair(110.00, 8.0), Pair(110.00, 9.0), Pair(130.81, 10.0), Pair(146.83, 11.0),
+            Pair(174.61, 12.0), Pair(164.81, 13.0), Pair(146.83, 14.0), Pair(123.47, 15.0)
+        )
+        val drums = List(16) { it.toDouble() }
+        return renderTrack(bpm = 138.0, totalBeats = 16, melody = melody, bass = bass, melodyDecay = 5.8, harmonic = 0.44, drumBeats = drums)
+    }
+
+    private fun renderTrack(
+        bpm: Double,
+        totalBeats: Int,
+        melody: List<Triple<Double, Double, Double>>,
+        bass: List<Pair<Double, Double>>,
+        melodyDecay: Double,
+        harmonic: Double,
+        drumBeats: List<Double>
+    ): ShortArray {
+        val beatSec = 60.0 / bpm
+        val totalSamples = (totalBeats * beatSec * sampleRate).toInt()
+        val buf = FloatArray(totalSamples)
 
         melody.forEach { (freq, startBeat, durBeats) ->
-            addPluck(buf, (startBeat * beatSec * sampleRate).toInt(), (durBeats * beatSec * sampleRate).toInt(), freq, 0.24f, 6.5)
-            // Soft harmonic shimmer an octave up
-            addPluck(buf, (startBeat * beatSec * sampleRate).toInt(), (durBeats * beatSec * sampleRate).toInt(), freq * 2.0, 0.055f, 10.0)
+            val st = (startBeat * beatSec * sampleRate).toInt()
+            val len = (durBeats * beatSec * sampleRate).toInt().coerceAtLeast(1)
+            addPluck(buf, st, len, freq, 0.24f, melodyDecay, harmonic)
+            addPluck(buf, st, len, freq * 2.0, 0.05f, melodyDecay * 1.5, 0.0)
         }
         bass.forEach { (freq, startBeat) ->
-            addPluck(buf, (startBeat * beatSec * sampleRate).toInt(), (1.6 * beatSec * sampleRate).toInt(), freq * 0.5, 0.22f, 3.8)
-        }
-        chords.forEach { (startBeat, f1, f2) ->
             val st = (startBeat * beatSec * sampleRate).toInt()
-            val len = (0.48 * beatSec * sampleRate).toInt()
-            addPluck(buf, st, len, f1, 0.06f, 8.5)
-            addPluck(buf, st + (0.22 * beatSec * sampleRate).toInt(), len, f2, 0.05f, 8.5)
+            val len = (1.3 * beatSec * sampleRate).toInt().coerceAtLeast(1)
+            addPluck(buf, st, len, freq, 0.23f, 3.8, 0.14)
         }
-
+        drumBeats.forEachIndexed { idx, beat ->
+            val st = (beat * beatSec * sampleRate).toInt()
+            val len = (0.11 * sampleRate).toInt()
+            val isAccent = idx % 2 == 0
+            addDrum(buf, st, len, if (isAccent) 115.0 else 165.0, if (isAccent) 0.22f else 0.11f)
+        }
         return ShortArray(totalSamples) { i ->
             (buf[i].coerceIn(-0.92f, 0.92f) * 32767f).toInt().toShort()
         }
     }
 
-    private fun addPluck(buf: FloatArray, start: Int, len: Int, freq: Double, amp: Float, decay: Double) {
+    private fun addPluck(buf: FloatArray, start: Int, len: Int, freq: Double, amp: Float, decay: Double, harmonic: Double) {
         val total = buf.size
-        val fadeIn = 120.coerceAtMost(len / 4 + 1)
+        val fadeIn = 110.coerceAtMost(len / 4 + 1)
         for (i in 0 until len) {
             val idx = (start + i) % total
             val t = i.toDouble() / sampleRate
             val env = exp(-decay * t) * (if (i < fadeIn) i.toDouble() / fadeIn else 1.0)
-            val s = sin(2.0 * PI * freq * t) + 0.18 * sin(4.0 * PI * freq * t)
+            val s = sin(2.0 * PI * freq * t) + harmonic * sin(4.0 * PI * freq * t)
             buf[idx] += (s * env * amp).toFloat()
         }
+    }
+
+    private fun addDrum(buf: FloatArray, start: Int, len: Int, f0: Double, amp: Float) {
+        val total = buf.size
+        var phase = 0.0
+        for (i in 0 until len) {
+            val idx = (start + i) % total
+            val u = i.toDouble() / len
+            val f = f0 * (1.0 - 0.58 * u)
+            phase += 2.0 * PI * f / sampleRate
+            val env = exp(-16.0 * (i.toDouble() / sampleRate))
+            val thump = sin(phase) * env + (Random.nextDouble() * 2.0 - 1.0) * 0.12 * env
+            buf[idx] += (thump * amp).toFloat()
+        }
+    }
+
+    /** Crisp bouncy cartoon squish-thwack when a monster takes a hit. */
+    private fun genMonsterHit(dur: Double, amp: Float): ShortArray {
+        val n = (dur * sampleRate).toInt().coerceAtLeast(1)
+        val out = ShortArray(n)
+        var phase = 0.0
+        for (i in 0 until n) {
+            val u = i.toDouble() / n
+            val t = i.toDouble() / sampleRate
+            val f = 520.0 - 300.0 * u
+            phase += 2.0 * PI * f / sampleRate
+            val pop = sin(phase) * exp(-28.0 * t)
+            val slap = (Random.nextDouble() * 2.0 - 1.0) * 0.25 * exp(-55.0 * t)
+            out[i] = (((pop + slap) * amp).coerceIn(-1.0, 1.0) * 32767).toInt().toShort()
+        }
+        return out
     }
 
     private fun genToneSweep(dur: Double, f0: Double, f1: Double, amp: Float, decay: Double): ShortArray {
@@ -373,12 +525,12 @@ class GameAudioEngine(context: Context) {
         header.put("WAVE".toByteArray())
         header.put("fmt ".toByteArray())
         header.putInt(16)
-        header.putShort(1) // PCM
-        header.putShort(1) // Mono
+        header.putShort(1)
+        header.putShort(1)
         header.putInt(sampleRate)
         header.putInt(sampleRate * 2)
-        header.putShort(2) // Block align
-        header.putShort(16) // Bits per sample
+        header.putShort(2)
+        header.putShort(16)
         header.put("data".toByteArray())
         header.putInt(dataSize)
         out.write(header.array())

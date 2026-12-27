@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,9 +36,17 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.game.BossType
+import com.example.game.ConveyorKind
+import com.example.game.MapTheme
 import com.example.game.GameEngine
 import com.example.game.GameSnapshot
 import com.example.game.MapObstacle
@@ -59,7 +68,10 @@ import com.example.ui.theme.PondBlue
 import com.example.ui.theme.SakuraPink
 import com.example.ui.theme.Vermilion
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -69,6 +81,7 @@ fun GameMapCanvas(
     engine: GameEngine,
     selectedTowerId: String?,
     selectedBuildType: TowerType?,
+    pendingBuildTile: Pair<Int, Int>? = null,
     equippedMap: Map<String, Map<Int, String>>,
     activeSkin: TowerSkinId,
     resetSignal: Int,
@@ -81,26 +94,75 @@ fun GameMapCanvas(
     var panX by remember(resetSignal, snapshot.map.id) { mutableFloatStateOf(0f) }
     var panY by remember(resetSignal, snapshot.map.id) { mutableFloatStateOf(0f) }
 
+    val context = LocalContext.current
     val map = snapshot.map
-    val baseTilePx = remember(canvasSize, map.cols, map.rows) {
-        if (canvasSize.width == 0 || canvasSize.height == 0) 36f
-        else {
-            val fitW = (canvasSize.width.toFloat() * 0.98f) / map.cols
-            val fitH = (canvasSize.height.toFloat() * 0.96f) / map.rows
-            min(fitW, fitH)
+    val theme = map.theme
+
+    val bgBitmap = remember(context, theme) {
+        val resId = when (theme) {
+            MapTheme.ORCHARD -> R.drawable.img_bg_orchard
+            MapTheme.DESERT -> R.drawable.img_bg_desert
+            MapTheme.SNOW -> R.drawable.img_bg_snow
+            MapTheme.SAKURA -> R.drawable.img_bg_sakura
+            MapTheme.VOLCANO -> R.drawable.img_bg_volcano
+        }
+        runCatching { BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap() }.getOrNull()
+    }
+    val carrotSprite = remember(context) {
+        runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.img_core_carrot)?.asImageBitmap() }.getOrNull()
+    }
+    val monsterSprites = remember(context) {
+        mapOf(
+            MonsterKind.NORMAL to R.drawable.img_monster_slime,
+            MonsterKind.FAST to R.drawable.img_monster_rabbit,
+            MonsterKind.ARMORED to R.drawable.img_monster_turtle,
+            MonsterKind.SHIELDED to R.drawable.img_monster_bubble,
+            MonsterKind.SWARM to R.drawable.img_monster_bat,
+            MonsterKind.ELITE to R.drawable.img_monster_elite,
+            MonsterKind.BOSS to R.drawable.img_monster_boss
+        ).mapNotNull { (k, res) ->
+            runCatching { BitmapFactory.decodeResource(context.resources, res)?.asImageBitmap() }.getOrNull()?.let { k to it }
+        }.toMap()
+    }
+    val baseTile = remember(canvasSize, map.cols, map.rows) {
+        if (canvasSize.width == 0 || canvasSize.height == 0) 48f
+        else max(canvasSize.height.toFloat() / map.rows, canvasSize.width.toFloat() / map.cols)
+    }
+    val baseTileW = baseTile
+    val baseTileH = baseTile
+
+    val tileW = baseTileW * zoom
+    val tileH = baseTileH * zoom
+    val tilePx = min(tileW, tileH)
+    val worldW = map.cols * tileW
+    val worldH = map.rows * tileH
+
+    var initializedCamKey by remember { mutableStateOf("") }
+    val targetCamKey = "${map.id}_$resetSignal"
+    LaunchedEffect(targetCamKey, canvasSize, baseTile) {
+        if (canvasSize.width > 0 && canvasSize.height > 0 && initializedCamKey != targetCamKey) {
+            initializedCamKey = targetCamKey
+            zoom = 1.0f
+            val initW = map.cols * baseTileW
+            val initH = map.rows * baseTileH
+            panX = ((initW - canvasSize.width).coerceAtLeast(0f)) * 0.5f
+            panY = ((initH - canvasSize.height).coerceAtLeast(0f)) * 0.5f
         }
     }
 
-    val tilePx = baseTilePx * zoom
-    val worldW = map.cols * tilePx
-    val worldH = map.rows * tilePx
-
-    fun clampPan(x: Float, y: Float, tPx: Float): Pair<Float, Float> {
-        val w = map.cols * tPx
-        val h = map.rows * tPx
-        val maxOffX = ((w - canvasSize.width).coerceAtLeast(0f)) * 0.5f + tPx * 1.2f
-        val maxOffY = ((h - canvasSize.height).coerceAtLeast(0f)) * 0.5f + tPx * 1.2f
+    fun clampPan(x: Float, y: Float, z: Float): Pair<Float, Float> {
+        val w = map.cols * baseTileW * z
+        val h = map.rows * baseTileH * z
+        val maxOffX = ((w - canvasSize.width).coerceAtLeast(0f)) * 0.5f
+        val maxOffY = ((h - canvasSize.height).coerceAtLeast(0f)) * 0.5f
         return x.coerceIn(-maxOffX, maxOffX) to y.coerceIn(-maxOffY, maxOffY)
+    }
+
+    val occupiedTiles = remember(snapshot.towers, snapshot.obstacles) {
+        buildSet {
+            snapshot.towers.forEach { add(it.gx to it.gy) }
+            snapshot.obstacles.forEach { add(it.gx to it.gy) }
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -110,9 +172,8 @@ fun GameMapCanvas(
                 .onSizeChanged { canvasSize = it }
                 .pointerInput(map.id, resetSignal) {
                     detectTransformGestures { _, pan, gestureZoom, _ ->
-                        val nextZoom = (zoom * gestureZoom).coerceIn(0.85f, 2.8f)
-                        val nextTile = baseTilePx * nextZoom
-                        val (cx, cy) = clampPan(panX + pan.x, panY + pan.y, nextTile)
+                        val nextZoom = (zoom * gestureZoom).coerceIn(1.0f, 2.4f)
+                        val (cx, cy) = clampPan(panX + pan.x, panY + pan.y, nextZoom)
                         zoom = nextZoom
                         panX = cx
                         panY = cy
@@ -123,8 +184,8 @@ fun GameMapCanvas(
                         onTap = { offset ->
                             val originX = (canvasSize.width - worldW) * 0.5f + panX
                             val originY = (canvasSize.height - worldH) * 0.5f + panY
-                            val gx = ((offset.x - originX) / tilePx).toInt()
-                            val gy = ((offset.y - originY) / tilePx).toInt()
+                            val gx = ((offset.x - originX) / tileW).toInt()
+                            val gy = ((offset.y - originY) / tileH).toInt()
                             if (gx in 0 until map.cols && gy in 0 until map.rows) {
                                 onTileTap(gx, gy)
                             }
@@ -132,8 +193,8 @@ fun GameMapCanvas(
                         onLongPress = { offset ->
                             val originX = (canvasSize.width - worldW) * 0.5f + panX
                             val originY = (canvasSize.height - worldH) * 0.5f + panY
-                            val gx = ((offset.x - originX) / tilePx).toInt()
-                            val gy = ((offset.y - originY) / tilePx).toInt()
+                            val gx = ((offset.x - originX) / tileW).toInt()
+                            val gy = ((offset.y - originY) / tileH).toInt()
                             if (gx in 0 until map.cols && gy in 0 until map.rows) {
                                 onTileLongPress(gx, gy)
                             }
@@ -144,160 +205,277 @@ fun GameMapCanvas(
             // Frame reference to keep animated canvas invalidating cleanly
             val frameTick = snapshot.frameVersion
 
-            // Sunny warm garden backdrop outside map edges
+            // Themed outer backdrop outside map frame
             drawRect(
                 brush = Brush.linearGradient(
-                    listOf(Color(0xFF4F8938), Color(0xFF63A244), Color(0xFF437A30))
+                    listOf(Color(theme.backdropTopHex), Color(theme.backdropBottomHex))
                 )
             )
 
             val originX = (size.width - worldW) * 0.5f + panX
             val originY = (size.height - worldH) * 0.5f + panY
 
-            // 1. Cozy warm wooden garden frame + beveled rim
-            drawRoundRect(
-                color = Color(0xFF4F3017),
-                topLeft = Offset(originX - 11f, originY - 11f),
-                size = Size(worldW + 22f, worldH + 22f),
-                cornerRadius = CornerRadius(22f, 22f)
-            )
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    listOf(Color(0xFFC88C52), Color(0xFF9C6634)),
-                    originY - 8f, originY + worldH + 8f
-                ),
-                topLeft = Offset(originX - 8f, originY - 8f),
-                size = Size(worldW + 16f, worldH + 16f),
-                cornerRadius = CornerRadius(19f, 19f)
-            )
-            drawRoundRect(
-                color = Color(0xFF5D3A1B),
-                topLeft = Offset(originX - 3f, originY - 3f),
-                size = Size(worldW + 6f, worldH + 6f),
-                cornerRadius = CornerRadius(14f, 14f)
-            )
+            // Real Nano Banana biome terrain texture stretched full-bleed across the entire viewport!
+            if (bgBitmap != null) {
+                drawImage(
+                    image = bgBitmap,
+                    dstOffset = IntOffset(originX.toInt(), originY.toInt()),
+                    dstSize = IntSize(worldW.toInt().coerceAtLeast(1), worldH.toInt().coerceAtLeast(1))
+                )
+            } else {
+                drawRect(
+                    color = MossMeadow,
+                    topLeft = Offset(originX, originY),
+                    size = Size(worldW, worldH)
+                )
+            }
+
+            val allPathSet = map.allPathTiles
+            val canAffordBuild = selectedBuildType != null && snapshot.gold >= selectedBuildType.cost
             for (gy in 0 until map.rows) {
                 for (gx in 0 until map.cols) {
-                    val left = originX + gx * tilePx
-                    val top = originY + gy * tilePx
-                    if (left + tilePx < -tilePx || left > size.width + tilePx || top + tilePx < -tilePx || top > size.height + tilePx) continue
+                    val left = originX + gx * tileW
+                    val top = originY + gy * tileH
+                    if (left + tileW < -tileW || left > size.width + tileW || top + tileH < -tileH || top > size.height + tileH) continue
                     val isWater = (gx to gy) in map.waterTiles
-                    val tileColor = when {
-                        isWater -> PondBlue
-                        (gx + gy) % 2 == 0 -> MossMeadow
-                        else -> MossMeadowAlt
-                    }
-                    drawRect(
-                        color = tileColor,
-                        topLeft = Offset(left, top),
-                        size = Size(tilePx + 0.6f, tilePx + 0.6f)
-                    )
                     if (isWater) {
+                        drawRect(
+                            color = Color(theme.waterHex),
+                            topLeft = Offset(left, top),
+                            size = Size(tileW + 0.8f, tileH + 0.8f)
+                        )
                         val ripple = (sin(frameTick * 0.08 + gx + gy) * 0.5 + 0.5).toFloat()
                         drawCircle(
-                            color = Color.White.copy(alpha = 0.34f * ripple),
+                            color = Color(theme.waterHighlightHex).copy(alpha = 0.45f * ripple),
                             radius = tilePx * (0.18f + 0.14f * ripple),
-                            center = Offset(left + tilePx * 0.5f, top + tilePx * 0.5f),
+                            center = Offset(left + tileW * 0.5f, top + tileH * 0.5f),
                             style = Stroke(width = 2f)
                         )
                         drawRect(
-                            color = Color(0xFF9CEBFC).copy(alpha = 0.25f),
-                            topLeft = Offset(left + tilePx * 0.12f, top + tilePx * 0.14f),
-                            size = Size(tilePx * 0.36f, tilePx * 0.09f)
+                            color = Color(theme.waterHighlightHex).copy(alpha = 0.30f),
+                            topLeft = Offset(left + tileW * 0.12f, top + tileH * 0.14f),
+                            size = Size(tileW * 0.36f, tileH * 0.09f)
                         )
-                    } else if ((gx to gy) !in map.path && (gx to gy) !in map.decorTrees) {
-                        drawGrassDetails(left, top, tilePx, gx, gy)
-                        if (selectedBuildType != null) {
-                            // Crisp buildable guide dot
-                            drawCircle(
-                                color = Color(0xFFFFFFFF).copy(alpha = 0.30f),
-                                radius = tilePx * 0.075f,
-                                center = Offset(left + tilePx * 0.5f, top + tilePx * 0.5f)
+                    } else if ((gx to gy) !in allPathSet && (gx to gy) !in map.decorTrees) {
+                        // Subtle translucent grid sheen so build tiles stay crystal clear over painted art
+                        if ((gx + gy) % 2 == 0) {
+                            drawRect(
+                                color = Color(theme.tileTintHex),
+                                topLeft = Offset(left, top),
+                                size = Size(tileW + 0.6f, tileH + 0.6f)
                             )
+                        }
+                        // Highlight ONLY truly empty buildable tiles during placement mode!
+                        val isFree = (gx to gy) !in occupiedTiles
+                        if (selectedBuildType != null && isFree) {
+                            val padX = tileW * 0.05f
+                            val padY = tileH * 0.05f
+                            val slotColor = if (canAffordBuild) Color(0xFF4ADE80) else Color(0xFFFBBF24)
+                            drawRoundRect(
+                                color = slotColor.copy(alpha = 0.16f),
+                                topLeft = Offset(left + padX, top + padY),
+                                size = Size(tileW - padX * 2f, tileH - padY * 2f),
+                                cornerRadius = CornerRadius(tilePx * 0.16f, tilePx * 0.16f)
+                            )
+                            drawRoundRect(
+                                color = slotColor.copy(alpha = 0.58f),
+                                topLeft = Offset(left + padX, top + padY),
+                                size = Size(tileW - padX * 2f, tileH - padY * 2f),
+                                cornerRadius = CornerRadius(tilePx * 0.16f, tilePx * 0.16f),
+                                style = Stroke(width = (tilePx * 0.045f).coerceAtLeast(1.2f))
+                            )
+                            val cx = left + tileW * 0.5f
+                            val cy = top + tileH * 0.5f
+                            val arm = tilePx * 0.13f
+                            val sw = (tilePx * 0.055f).coerceAtLeast(1.5f)
+                            drawLine(Color.White.copy(alpha = 0.72f), Offset(cx - arm, cy), Offset(cx + arm, cy), strokeWidth = sw, cap = StrokeCap.Round)
+                            drawLine(Color.White.copy(alpha = 0.72f), Offset(cx, cy - arm), Offset(cx, cy + arm), strokeWidth = sw, cap = StrokeCap.Round)
                         }
                     }
                 }
             }
 
-            // 2. Winding cookie-sand path with cartoon outline, curb & animated trail
-            val pathStroke = Path().apply {
-                map.path.forEachIndexed { i, (px, py) ->
-                    val cx = originX + (px + 0.5f) * tilePx
-                    val cy = originY + (py + 0.5f) * tilePx
-                    if (i == 0) moveTo(cx, cy) else lineTo(cx, cy)
+            // 2. Render EVERY monster route path with smooth rounded bends, beveled borders & animated dashes
+            val pathStrokes = map.paths.map { route ->
+                val corners = mutableListOf<Pair<Float, Float>>()
+                route.forEachIndexed { idx, p ->
+                    val cx = originX + (p.first + 0.5f) * tileW
+                    val cy = originY + (p.second + 0.5f) * tileH
+                    if (idx == 0 || idx == route.lastIndex) {
+                        corners.add(cx to cy)
+                    } else {
+                        val prev = route[idx - 1]
+                        val next = route[idx + 1]
+                        val dx1 = p.first - prev.first
+                        val dy1 = p.second - prev.second
+                        val dx2 = next.first - p.first
+                        val dy2 = next.second - p.second
+                        if (dx1 != dx2 || dy1 != dy2) {
+                            corners.add(cx to cy)
+                        }
+                    }
+                }
+                Path().apply {
+                    if (corners.isNotEmpty()) {
+                        moveTo(corners.first().first, corners.first().second)
+                        val rX = tileW * 0.44f
+                        val rY = tileH * 0.44f
+                        for (i in 1 until corners.lastIndex) {
+                            val pPrev = corners[i - 1]
+                            val pCurr = corners[i]
+                            val pNext = corners[i + 1]
+                            val v1x = pCurr.first - pPrev.first
+                            val v1y = pCurr.second - pPrev.second
+                            val len1 = kotlin.math.hypot(v1x, v1y).coerceAtLeast(1f)
+                            val v2x = pNext.first - pCurr.first
+                            val v2y = pNext.second - pCurr.second
+                            val len2 = kotlin.math.hypot(v2x, v2y).coerceAtLeast(1f)
+                            val cut1 = min(min(rX, rY), len1 * 0.46f)
+                            val cut2 = min(min(rX, rY), len2 * 0.46f)
+                            val inX = pCurr.first - (v1x / len1) * cut1
+                            val inY = pCurr.second - (v1y / len1) * cut1
+                            val outX = pCurr.first + (v2x / len2) * cut2
+                            val outY = pCurr.second + (v2y / len2) * cut2
+                            lineTo(inX, inY)
+                            quadraticTo(pCurr.first, pCurr.second, outX, outY)
+                        }
+                        if (corners.size > 1) {
+                            lineTo(corners.last().first, corners.last().second)
+                        }
+                    }
                 }
             }
-            drawPath(
-                path = pathStroke,
-                color = Color(0x403A5922),
-                style = Stroke(width = tilePx * 1.00f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            drawPath(
-                path = pathStroke,
-                color = Color(0xFF7D562E),
-                style = Stroke(width = tilePx * 0.94f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            drawPath(
-                path = pathStroke,
-                color = PathBorder,
-                style = Stroke(width = tilePx * 0.86f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            drawPath(
-                path = pathStroke,
-                color = PathStone,
-                style = Stroke(width = tilePx * 0.72f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-            // Soft sunny cream center trail with directional stepping dash
-            drawPath(
-                path = pathStroke,
-                color = Color(0xFFD6B278).copy(alpha = 0.45f),
-                style = Stroke(
-                    width = tilePx * 0.08f,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(tilePx * 0.24f, tilePx * 0.34f), (frameTick * -0.9f))
+            pathStrokes.forEach { ps ->
+                drawPath(ps, color = Color(theme.pathShadowHex), style = Stroke(width = tilePx * 0.96f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            pathStrokes.forEach { ps ->
+                drawPath(ps, color = Color(theme.pathOutlineHex), style = Stroke(width = tilePx * 0.88f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            pathStrokes.forEach { ps ->
+                drawPath(ps, color = Color(theme.pathBorderHex), style = Stroke(width = tilePx * 0.80f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            pathStrokes.forEach { ps ->
+                drawPath(ps, color = Color(theme.pathFillHex), style = Stroke(width = tilePx * 0.68f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            pathStrokes.forEach { ps ->
+                drawPath(
+                    path = ps,
+                    color = Color(theme.pathDashHex).copy(alpha = 0.62f),
+                    style = Stroke(
+                        width = tilePx * 0.09f,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(tilePx * 0.24f, tilePx * 0.34f), (frameTick * -0.95f))
+                    )
                 )
-            )
+            }
 
-            // 3. Decorative Cartoon Apple Trees
+            // 2.5 Animated Route Conveyor Belts (顺风加速带 >>> & 逆流减速带 <<<)
+            if (map.conveyorTiles.isNotEmpty()) {
+                val drawnConveyors = HashSet<Pair<Int, Int>>()
+                map.paths.forEach { route ->
+                    route.forEachIndexed { idx, tile ->
+                        val kind = map.conveyorTiles[tile] ?: return@forEachIndexed
+                        if (!drawnConveyors.add(tile)) return@forEachIndexed
+                        val cx = originX + (tile.first + 0.5f) * tileW
+                        val cy = originY + (tile.second + 0.5f) * tileH
+                        if (cx + tileW < 0f || cx - tileW > size.width || cy + tileH < 0f || cy - tileH > size.height) return@forEachIndexed
+
+                        val dx: Int
+                        val dy: Int
+                        if (idx < route.lastIndex) {
+                            dx = route[idx + 1].first - tile.first
+                            dy = route[idx + 1].second - tile.second
+                        } else if (idx > 0) {
+                            dx = tile.first - route[idx - 1].first
+                            dy = tile.second - route[idx - 1].second
+                        } else {
+                            dx = 1; dy = 0
+                        }
+                        val dirAngleDeg = atan2(dy.toFloat(), dx.toFloat()) * 180f / PI.toFloat()
+                        val trackColor = Color(kind.trackHex)
+                        val chevColor = Color(kind.chevronHex)
+                        val isBoost = kind == ConveyorKind.BOOST
+                        val phase = ((frameTick * (if (isBoost) 0.065f else 0.042f)) % 1f)
+
+                        rotate(dirAngleDeg, Offset(cx, cy)) {
+                            val beltW = tileW * 0.94f
+                            val beltH = tilePx * 0.56f
+                            val beltTL = Offset(cx - beltW * 0.5f, cy - beltH * 0.5f)
+                            drawRoundRect(
+                                color = Color(0xCC221E1C),
+                                topLeft = beltTL,
+                                size = Size(beltW, beltH),
+                                cornerRadius = CornerRadius(tilePx * 0.10f, tilePx * 0.10f)
+                            )
+                            drawRoundRect(
+                                color = trackColor.copy(alpha = 0.78f),
+                                topLeft = Offset(beltTL.x + 2f, beltTL.y + 2f),
+                                size = Size(beltW - 4f, beltH - 4f),
+                                cornerRadius = CornerRadius(tilePx * 0.08f, tilePx * 0.08f),
+                                style = Stroke(width = (tilePx * 0.055f).coerceAtLeast(1.8f))
+                            )
+                            // Scrolling chevrons (>>> along path for BOOST, <<< against path for REVERSE)
+                            val chevSign = if (isBoost) 1f else -1f
+                            for (cIdx in 0 until 2) {
+                                val rawT = ((cIdx * 0.5f) + (if (isBoost) phase else 1f - phase)) % 1f
+                                val ox = (rawT - 0.5f) * beltW * 0.78f
+                                val tipX = cx + ox + chevSign * tilePx * 0.10f
+                                val backX = cx + ox - chevSign * tilePx * 0.09f
+                                val armY = beltH * 0.28f
+                                val sw = (tilePx * 0.075f).coerceAtLeast(2.2f)
+                                drawLine(chevColor, Offset(backX, cy - armY), Offset(tipX, cy), strokeWidth = sw, cap = StrokeCap.Round)
+                                drawLine(chevColor, Offset(backX, cy + armY), Offset(tipX, cy), strokeWidth = sw, cap = StrokeCap.Round)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Decorative Cartoon Trees / Props
             map.decorTrees.forEach { (tx, ty) ->
-                val cx = originX + (tx + 0.5f) * tilePx
-                val cy = originY + (ty + 0.5f) * tilePx
+                val cx = originX + (tx + 0.5f) * tileW
+                val cy = originY + (ty + 0.5f) * tileH
                 drawGardenTreeFancy(cx, cy, tilePx, frameTick)
             }
 
-            // 4. Monster Entrance Wooden Archway
-            val startTile = map.path.first()
-            drawGardenPortalFancy(
-                originX + (startTile.first + 0.5f) * tilePx,
-                originY + (startTile.second + 0.5f) * tilePx,
-                tilePx,
-                frameTick
-            )
+            // 4. Monster Entrance Portals at EVERY spawn point!
+            map.spawnPoints.forEach { startTile ->
+                drawGardenPortalFancy(
+                    cx = originX + (startTile.first + 0.5f) * tileW,
+                    cy = originY + (startTile.second + 0.5f) * tileH,
+                    tilePx = tilePx,
+                    tick = frameTick,
+                    vortexColor = Color(theme.accentHex),
+                    archTopColor = Color(theme.frameMidHex),
+                    archBotColor = Color(theme.frameOuterHex)
+                )
+            }
 
-            // 5. Sacred Smiling Golden Carrot Core (Goal)
-            val endTile = map.path.last()
+            // 5. Sacred Smiling Golden Carrot Core (real Nano Banana sprite!)
+            val endTile = map.coreTile
             drawCuteCarrotCore(
-                originX + (endTile.first + 0.5f) * tilePx,
-                originY + (endTile.second + 0.5f) * tilePx,
-                tilePx,
-                snapshot.coreHp,
-                snapshot.maxCoreHp,
-                frameTick
+                cx = originX + (endTile.first + 0.5f) * tileW,
+                cy = originY + (endTile.second + 0.5f) * tileH,
+                tilePx = tilePx,
+                hp = snapshot.coreHp,
+                maxHp = snapshot.maxCoreHp,
+                tick = frameTick,
+                carrotSprite = carrotSprite
             )
 
             // 6. Destructible Obstacles (Carrot Fantasy style!)
             snapshot.obstacles.forEach { obs ->
-                val cx = originX + (obs.gx + 0.5f) * tilePx
-                val cy = originY + (obs.gy + 0.5f) * tilePx
+                val cx = originX + (obs.gx + 0.5f) * tileW
+                val cy = originY + (obs.gy + 0.5f) * tileH
                 drawObstacleFancy(cx, cy, tilePx, obs, obs.id == snapshot.focusedObstacleId)
             }
 
             // 7. Stackable Aura Connection Beams (behind towers)
             val auraLinks = engine.getAuraLinks()
             auraLinks.forEach { (aura, target, colorHex) ->
-                val aPos = Offset(originX + (aura.gx + 0.5f) * tilePx, originY + (aura.gy + 0.5f) * tilePx)
-                val tPos = Offset(originX + (target.gx + 0.5f) * tilePx, originY + (target.gy + 0.5f) * tilePx)
+                val aPos = Offset(originX + (aura.gx + 0.5f) * tileW, originY + (aura.gy + 0.5f) * tileH)
+                val tPos = Offset(originX + (target.gx + 0.5f) * tileW, originY + (target.gy + 0.5f) * tileH)
                 drawLine(
                     color = Color(colorHex).copy(alpha = 0.42f),
                     start = aPos,
@@ -307,22 +485,116 @@ fun GameMapCanvas(
                 )
             }
 
-            // 8. Selected Tower range ring
+            // 8. Selected Tower OR Pending Placement Ghost + Range Ring + Live Aura Preview!
             val selectedTower = snapshot.towers.firstOrNull { it.id == selectedTowerId }
             if (selectedTower != null) {
                 val stats = engine.computeTowerStats(selectedTower)
-                val cx = originX + (selectedTower.gx + 0.5f) * tilePx
-                val cy = originY + (selectedTower.gy + 0.5f) * tilePx
-                val r = stats.rangeTiles * tilePx
-                val ringColor = if (selectedTower.type.category == TowerCategory.AURA) Color(selectedTower.type.accentHex) else Color(0xFFFFF3B0)
-                drawCircle(color = ringColor.copy(alpha = 0.16f), radius = r, center = Offset(cx, cy))
-                drawCircle(color = ringColor.copy(alpha = 0.78f), radius = r, center = Offset(cx, cy), style = Stroke(width = 3f))
+                val cx = originX + (selectedTower.gx + 0.5f) * tileW
+                val cy = originY + (selectedTower.gy + 0.5f) * tileH
+                val rx = stats.rangeTiles * tileW
+                val ry = stats.rangeTiles * tileH
+                val ringColor = if (selectedTower.type.emitsAura) Color(selectedTower.type.accentHex) else Color(0xFFFFF3B0)
+                drawOval(
+                    color = ringColor.copy(alpha = 0.16f),
+                    topLeft = Offset(cx - rx, cy - ry),
+                    size = Size(rx * 2f, ry * 2f)
+                )
+                drawOval(
+                    color = ringColor.copy(alpha = 0.78f),
+                    topLeft = Offset(cx - rx, cy - ry),
+                    size = Size(rx * 2f, ry * 2f),
+                    style = Stroke(width = 3f)
+                )
+            } else if (pendingBuildTile != null) {
+                val (px, py) = pendingBuildTile
+                val left = originX + px * tileW
+                val top = originY + py * tileH
+                val cx = left + tileW * 0.5f
+                val cy = top + tileH * 0.5f
+                val pulse = 1f + sin(frameTick * 0.18).toFloat() * 0.06f
+
+                if (selectedBuildType != null) {
+                    val affordable = snapshot.gold >= selectedBuildType.cost
+                    val ringColor = when {
+                        !affordable -> Color(0xFFFF6B6B)
+                        selectedBuildType.emitsAura -> Color(selectedBuildType.accentHex)
+                        else -> Color(0xFF7CF0A8)
+                    }
+                    val rx = selectedBuildType.rangeTiles * tileW
+                    val ry = selectedBuildType.rangeTiles * tileH
+                    drawOval(
+                        color = ringColor.copy(alpha = 0.16f),
+                        topLeft = Offset(cx - rx, cy - ry),
+                        size = Size(rx * 2f, ry * 2f)
+                    )
+                    drawOval(
+                        color = ringColor.copy(alpha = 0.88f),
+                        topLeft = Offset(cx - rx, cy - ry),
+                        size = Size(rx * 2f, ry * 2f),
+                        style = Stroke(
+                            width = 3f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f), -(frameTick * 0.8f))
+                        )
+                    )
+                    // Preview aura connection links from/to existing towers!
+                    if (selectedBuildType.emitsAura) {
+                        snapshot.towers.forEach { t ->
+                            val d = kotlin.math.hypot((t.gx - px).toFloat(), (t.gy - py).toFloat())
+                            if (d <= selectedBuildType.rangeTiles + 0.05f) {
+                                drawLine(
+                                    color = Color(selectedBuildType.accentHex).copy(alpha = 0.85f),
+                                    start = Offset(cx, cy),
+                                    end = Offset(originX + (t.gx + 0.5f) * tileW, originY + (t.gy + 0.5f) * tileH),
+                                    strokeWidth = 3f
+                                )
+                            }
+                        }
+                    }
+                    snapshot.towers.filter { it.type.emitsAura }.forEach { a ->
+                        val d = kotlin.math.hypot((a.gx - px).toFloat(), (a.gy - py).toFloat())
+                        if (d <= a.type.rangeTiles + 0.05f) {
+                            drawLine(
+                                color = Color(a.type.accentHex).copy(alpha = 0.85f),
+                                start = Offset(originX + (a.gx + 0.5f) * tileW, originY + (a.gy + 0.5f) * tileH),
+                                end = Offset(cx, cy),
+                                strokeWidth = 3f
+                            )
+                        }
+                    }
+                    // Translucent ghost tower turret on the preview tile
+                    drawRoundRect(
+                        color = Color(0xFFFFF6DE).copy(alpha = 0.82f),
+                        topLeft = Offset(cx - tilePx * 0.42f, cy - tilePx * 0.42f),
+                        size = Size(tilePx * 0.84f, tilePx * 0.84f),
+                        cornerRadius = CornerRadius(tilePx * 0.22f, tilePx * 0.22f)
+                    )
+                    drawTowerTurretArt(cx, cy, tilePx * 0.82f, selectedBuildType)
+                }
+
+                // Crisp Carrot Fantasy animated corner bracket selector on pending tile
+                val bracketColor = if (selectedBuildType == null || snapshot.gold >= selectedBuildType.cost) Color(0xFFFFE066) else Color(0xFFFF6B6B)
+                val padX = tileW * (0.04f - (pulse - 1f) * 0.35f)
+                val padY = tileH * (0.04f - (pulse - 1f) * 0.35f)
+                val bl = tilePx * 0.24f
+                val sw = (tilePx * 0.085f).coerceAtLeast(2.8f)
+                // Top-left
+                drawLine(bracketColor, Offset(left + padX, top + padY + bl), Offset(left + padX, top + padY), sw, StrokeCap.Round)
+                drawLine(bracketColor, Offset(left + padX, top + padY), Offset(left + padX + bl, top + padY), sw, StrokeCap.Round)
+                // Top-right
+                drawLine(bracketColor, Offset(left + tileW - padX - bl, top + padY), Offset(left + tileW - padX, top + padY), sw, StrokeCap.Round)
+                drawLine(bracketColor, Offset(left + tileW - padX, top + padY), Offset(left + tileW - padX, top + padY + bl), sw, StrokeCap.Round)
+                // Bottom-left
+                drawLine(bracketColor, Offset(left + padX, top + tileH - padY - bl), Offset(left + padX, top + tileH - padY), sw, StrokeCap.Round)
+                drawLine(bracketColor, Offset(left + padX, top + tileH - padY), Offset(left + padX + bl, top + tileH - padY), sw, StrokeCap.Round)
+                // Bottom-right
+                drawLine(bracketColor, Offset(left + tileW - padX - bl, top + tileH - padY), Offset(left + tileW - padX, top + tileH - padY), sw, StrokeCap.Round)
+                drawLine(bracketColor, Offset(left + tileW - padX, top + tileH - padY - bl), Offset(left + tileW - padX, top + tileH - padY), sw, StrokeCap.Round)
             }
 
             // 9. Towers (all 20 unique silhouettes + equipped Tower Skin!)
             snapshot.towers.forEach { tower ->
-                val cx = originX + (tower.gx + 0.5f) * tilePx
-                val cy = originY + (tower.gy + 0.5f) * tilePx
+                val cx = originX + (tower.gx + 0.5f) * tileW
+                val cy = originY + (tower.gy + 0.5f) * tileH
                 val stats = engine.computeTowerStats(tower)
                 val soulCount = equippedMap[tower.id]?.size ?: 0
                 drawTowerFancy(cx, cy, tilePx, tower, tower.id == selectedTowerId, stats.stackedAuraSources, soulCount, activeSkin, frameTick)
@@ -331,8 +603,8 @@ fun GameMapCanvas(
             // 10. Ring effects (AoE / pulse / boss skills)
             snapshot.rings.forEach { ring ->
                 val progress = 1f - (ring.life / ring.maxLife).coerceIn(0f, 1f)
-                val cx = originX + ring.x * tilePx
-                val cy = originY + ring.y * tilePx
+                val cx = originX + ring.x * tileW
+                val cy = originY + ring.y * tileH
                 val rad = ring.maxRadius * tilePx * (0.25f + 0.75f * progress)
                 drawCircle(
                     color = Color(ring.colorHex).copy(alpha = (1f - progress) * 0.75f),
@@ -342,11 +614,22 @@ fun GameMapCanvas(
                 )
             }
 
-            // 11. Monsters & 7 Bosses
+            // 11. Monsters & 7 Bosses (real Nano Banana transparent sprites!)
             snapshot.monsters.sortedBy { it.y }.forEach { m ->
-                val cx = originX + m.x * tilePx
-                val cy = originY + m.y * tilePx
-                drawMonsterFancy(cx, cy, tilePx, m, frameTick)
+                val cx = originX + m.x * tileW
+                val cy = originY + m.y * tileH
+                val standingTile = floor(m.x).toInt() to floor(m.y).toInt()
+                val ridingBelt = map.conveyorTiles[standingTile]
+                if (ridingBelt != null) {
+                    drawCircle(
+                        color = Color(ridingBelt.trackHex).copy(alpha = 0.34f),
+                        radius = tilePx * 0.42f,
+                        center = Offset(cx, cy + tilePx * 0.14f),
+                        style = Stroke(width = 2.6f)
+                    )
+                }
+                val sprite = if (m.bossType != null) monsterSprites[MonsterKind.BOSS] else monsterSprites[m.kind]
+                drawMonsterFancy(cx, cy, tilePx, m, frameTick, sprite)
             }
 
             // 12. Beams & Chain Lightning
@@ -357,15 +640,15 @@ fun GameMapCanvas(
                     val p2 = beam.points[i + 1]
                     drawLine(
                         color = Color(beam.colorHex).copy(alpha = alpha),
-                        start = Offset(originX + p1.first * tilePx, originY + p1.second * tilePx),
-                        end = Offset(originX + p2.first * tilePx, originY + p2.second * tilePx),
+                        start = Offset(originX + p1.first * tileW, originY + p1.second * tileH),
+                        end = Offset(originX + p2.first * tileW, originY + p2.second * tileH),
                         strokeWidth = beam.width * (tilePx / 42f).coerceAtLeast(0.8f),
                         cap = StrokeCap.Round
                     )
                     drawLine(
                         color = Color.White.copy(alpha = alpha * 0.85f),
-                        start = Offset(originX + p1.first * tilePx, originY + p1.second * tilePx),
-                        end = Offset(originX + p2.first * tilePx, originY + p2.second * tilePx),
+                        start = Offset(originX + p1.first * tileW, originY + p1.second * tileH),
+                        end = Offset(originX + p2.first * tileW, originY + p2.second * tileH),
                         strokeWidth = (beam.width * 0.42f) * (tilePx / 42f).coerceAtLeast(0.6f),
                         cap = StrokeCap.Round
                     )
@@ -374,8 +657,8 @@ fun GameMapCanvas(
 
             // 13. Projectiles
             snapshot.projectiles.forEach { p ->
-                val px = originX + p.x * tilePx
-                val py = originY + p.y * tilePx
+                val px = originX + p.x * tileW
+                val py = originY + p.y * tileH
                 val r = when (p.type) {
                     TowerType.METEOR_MORTAR -> tilePx * 0.22f
                     TowerType.FLAME_CANNON, TowerType.BLIZZARD -> tilePx * 0.16f
@@ -412,8 +695,8 @@ fun GameMapCanvas(
                 }
                 val alpha = (if (lifeFrac < 0.35f) lifeFrac / 0.35f else 1f).let { (it * 255).toInt() }
                 val baseSize = (if (ft.isLarge) 17f else 13f) * (tilePx / 38f).coerceIn(0.85f, 1.38f) * popScale
-                val fx = originX + ft.x * tilePx
-                val fy = originY + ft.y * tilePx
+                val fx = originX + ft.x * tileW
+                val fy = originY + ft.y * tileH
 
                 strokePaint.textSize = baseSize
                 strokePaint.strokeWidth = (baseSize * 0.34f).coerceIn(4.2f, 8.5f)
@@ -441,60 +724,102 @@ fun GameMapCanvas(
             }
         }
 
-        // Live Interactive Minimap (top-start)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 6.dp, top = 6.dp)
-                .size(width = 84.dp, height = 52.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xC2183629))
-                .border(1.2.dp, Color(0xFFFFD84D).copy(alpha = 0.72f), RoundedCornerShape(8.dp))
-                .clickable {
-                    zoom = 1.0f
-                    panX = 0f
-                    panY = 0f
-                }
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
-                val cw = size.width / map.cols
-                val ch = size.height / map.rows
-                val mp = Path().apply {
-                    map.path.forEachIndexed { i, (x, y) ->
-                        val px = (x + 0.5f) * cw
-                        val py = (y + 0.5f) * ch
-                        if (i == 0) moveTo(px, py) else lineTo(px, py)
+        // Live Interactive Minimap (shown when map extends rightwards OR zoomed in; tap to pan directly!)
+        val hasScrollableRoom = canvasSize.width > 0 && (worldW > canvasSize.width + 6f || zoom > 1.05f)
+        if (hasScrollableRoom) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = 6.dp)
+                    .size(width = 116.dp, height = 34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xB8183629))
+                    .border(1.2.dp, Color(0xFFFFD84D).copy(alpha = 0.72f), RoundedCornerShape(8.dp))
+                    .pointerInput(map.id, canvasSize, tileW, tileH, worldW, worldH) {
+                        detectTapGestures(
+                            onTap = { tapOffset ->
+                                val pad = 4.dp.toPx()
+                                val innerW = (size.width - pad * 2f).coerceAtLeast(1f)
+                                val innerH = (size.height - pad * 2f).coerceAtLeast(1f)
+                                val fx = ((tapOffset.x - pad) / innerW).coerceIn(0f, 1f)
+                                val fy = ((tapOffset.y - pad) / innerH).coerceIn(0f, 1f)
+                                val targetPanX = (0.5f - fx) * worldW
+                                val targetPanY = (0.5f - fy) * worldH
+                                val (cx, cy) = clampPan(targetPanX, targetPanY, zoom)
+                                panX = cx
+                                panY = cy
+                            },
+                            onDoubleTap = {
+                                zoom = 1.0f
+                                val initW = map.cols * baseTileW
+                                val initH = map.rows * baseTileH
+                                panX = ((initW - canvasSize.width).coerceAtLeast(0f)) * 0.5f
+                                panY = ((initH - canvasSize.height).coerceAtLeast(0f)) * 0.5f
+                            }
+                        )
                     }
-                }
-                drawPath(mp, color = PathStone.copy(alpha = 0.85f), style = Stroke(width = 2.4f))
-                snapshot.towers.forEach { t ->
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                    val cw = size.width / map.cols
+                    val ch = size.height / map.rows
+                    map.paths.forEach { route ->
+                        val mp = Path().apply {
+                            route.forEachIndexed { i, (x, y) ->
+                                val px = (x + 0.5f) * cw
+                                val py = (y + 0.5f) * ch
+                                if (i == 0) moveTo(px, py) else lineTo(px, py)
+                            }
+                        }
+                        drawPath(mp, color = Color(theme.pathFillHex).copy(alpha = 0.88f), style = Stroke(width = 2.2f))
+                    }
+                    map.conveyorTiles.forEach { (pt, kind) ->
+                        drawCircle(
+                            color = Color(kind.trackHex),
+                            radius = 1.6f,
+                            center = Offset((pt.first + 0.5f) * cw, (pt.second + 0.5f) * ch)
+                        )
+                    }
+                    map.spawnPoints.forEach { sp ->
+                        drawCircle(
+                            color = Color(theme.accentHex),
+                            radius = 2.6f,
+                            center = Offset((sp.first + 0.5f) * cw, (sp.second + 0.5f) * ch)
+                        )
+                    }
                     drawCircle(
-                        color = Color(t.type.accentHex),
-                        radius = 2.2f,
-                        center = Offset((t.gx + 0.5f) * cw, (t.gy + 0.5f) * ch)
+                        color = Color(0xFFFFA500),
+                        radius = 2.9f,
+                        center = Offset((map.coreTile.first + 0.5f) * cw, (map.coreTile.second + 0.5f) * ch)
                     )
-                }
-                snapshot.monsters.forEach { m ->
-                    drawCircle(
-                        color = if (m.bossType != null) Color(0xFFFF3B30) else Color(0xFFFF8FAB),
-                        radius = if (m.bossType != null) 3.8f else 1.8f,
-                        center = Offset(m.x * cw, m.y * ch)
-                    )
-                }
-                // Viewport rectangle
-                if (canvasSize.width > 0 && tilePx > 0f) {
-                    val originX = (canvasSize.width - worldW) * 0.5f + panX
-                    val originY = (canvasSize.height - worldH) * 0.5f + panY
-                    val vx = ((-originX) / tilePx).coerceIn(0f, map.cols.toFloat())
-                    val vy = ((-originY) / tilePx).coerceIn(0f, map.rows.toFloat())
-                    val vw = (canvasSize.width / tilePx).coerceAtMost(map.cols - vx)
-                    val vh = (canvasSize.height / tilePx).coerceAtMost(map.rows - vy)
-                    drawRect(
-                        color = Color(0xFFF5C542),
-                        topLeft = Offset(vx * cw, vy * ch),
-                        size = Size(vw * cw, vh * ch),
-                        style = Stroke(width = 1.4f)
-                    )
+                    snapshot.towers.forEach { t ->
+                        drawCircle(
+                            color = Color(t.type.accentHex),
+                            radius = 2.2f,
+                            center = Offset((t.gx + 0.5f) * cw, (t.gy + 0.5f) * ch)
+                        )
+                    }
+                    snapshot.monsters.forEach { m ->
+                        drawCircle(
+                            color = if (m.bossType != null) Color(0xFFFF3B30) else Color(0xFFFF8FAB),
+                            radius = if (m.bossType != null) 3.8f else 1.8f,
+                            center = Offset(m.x * cw, m.y * ch)
+                        )
+                    }
+                    // Viewport rectangle
+                    if (canvasSize.width > 0 && tileW > 0f && tileH > 0f) {
+                        val originX = (canvasSize.width - worldW) * 0.5f + panX
+                        val originY = (canvasSize.height - worldH) * 0.5f + panY
+                        val vx = ((-originX) / tileW).coerceIn(0f, map.cols.toFloat())
+                        val vy = ((-originY) / tileH).coerceIn(0f, map.rows.toFloat())
+                        val vw = (canvasSize.width / tileW).coerceAtMost(map.cols - vx)
+                        val vh = (canvasSize.height / tileH).coerceAtMost(map.rows - vy)
+                        drawRect(
+                            color = Color(0xFFF5C542),
+                            topLeft = Offset(vx * cw, vy * ch),
+                            size = Size(vw * cw, vh * ch),
+                            style = Stroke(width = 1.6f)
+                        )
+                    }
                 }
             }
         }

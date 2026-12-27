@@ -10,6 +10,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.game.StoryCatalog
 import com.example.game.AchievementId
 import com.example.game.MitamaRarity
 import com.example.game.MitamaSet
@@ -56,7 +59,9 @@ data class PlayerProfileEntity(
     val activeSkinName: String = TowerSkinId.DEFAULT.name,
     val unlockedSkinsSerialized: String = TowerSkinId.DEFAULT.name,
     val permBuffsSerialized: String = "",
-    val claimedAchievementsSerialized: String = ""
+    val claimedAchievementsSerialized: String = "",
+    val mapBestWavesSerialized: String = "",
+    val claimedStorySerialized: String = ""
 ) {
     fun unlockedSkins(): Set<TowerSkinId> =
         unlockedSkinsSerialized.split(",")
@@ -102,10 +107,37 @@ data class PlayerProfileEntity(
         val claimed = claimedAchievements()
         return AchievementId.entries.count { it !in claimed && achievementProgress(it) >= it.target }
     }
+
+    fun mapBestWaves(): Map<String, Int> {
+        if (mapBestWavesSerialized.isBlank()) return emptyMap()
+        return mapBestWavesSerialized.split(";").mapNotNull { entry ->
+            val p = entry.split(":")
+            if (p.size == 2) {
+                val w = p[1].toIntOrNull()
+                if (w != null && w > 0) p[0] to w else null
+            } else null
+        }.toMap()
+    }
+
+    fun bestWaveForMap(mapId: String): Int = mapBestWaves()[mapId] ?: 0
+
+    fun claimedStoryRewards(): Set<String> =
+        if (claimedStorySerialized.isBlank()) emptySet()
+        else claimedStorySerialized.split(",").filter { it.isNotBlank() }.toSet()
+
+    fun unclaimedStoryRewardCount(): Int {
+        val claimed = claimedStoryRewards()
+        return StoryCatalog.allTiers().count { tier ->
+            tier.id !in claimed && bestWaveForMap(tier.mapId) >= tier.targetWave
+        }
+    }
 }
 
 fun serializePermBuffs(map: Map<PermBuffId, Int>): String =
     map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key.name}:${it.value}" }
+
+fun serializeMapBestWaves(map: Map<String, Int>): String =
+    map.entries.filter { it.value > 0 }.joinToString(";") { "${it.key}:${it.value}" }
 
 @Dao
 interface MitamaDao {
@@ -142,7 +174,7 @@ interface ProfileDao {
 
 @Database(
     entities = [MitamaEntity::class, PlayerProfileEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MitamaDatabase : RoomDatabase() {
@@ -153,6 +185,13 @@ abstract class MitamaDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: MitamaDatabase? = null
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN mapBestWavesSerialized TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN claimedStorySerialized TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): MitamaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -160,6 +199,7 @@ abstract class MitamaDatabase : RoomDatabase() {
                     MitamaDatabase::class.java,
                     "mitama_td.db"
                 )
+                    .addMigrations(MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
             }

@@ -9,19 +9,41 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.game.AppScreen
 import com.example.game.GameViewModel
@@ -31,7 +53,9 @@ import com.example.ui.HubScreen
 import com.example.ui.MitamaShrineScreen
 import com.example.ui.RelicsListDialog
 import com.example.ui.TitleScreen
+import com.example.ui.theme.ImperialGoldBright
 import com.example.ui.theme.MitamaTDTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     private val viewModel: GameViewModel by viewModels()
@@ -81,7 +105,6 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
     val profile by viewModel.profileFlow.collectAsStateWithLifecycle()
     val souls by viewModel.soulsFlow.collectAsStateWithLifecycle()
     val equippedMap by viewModel.equippedMap.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(ui.screen) {
         if (ui.screen == AppScreen.BATTLE) {
@@ -99,17 +122,15 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
     }
 
     LaunchedEffect(ui.toastMessage) {
-        val msg = ui.toastMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
-        viewModel.dismissToast()
+        if (ui.toastMessage != null) {
+            delay(1800L)
+            viewModel.dismissToast()
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            contentWindowInsets = WindowInsets(0, 0, 0, 0)
-        ) { innerPadding ->
-            Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 when (ui.screen) {
                     AppScreen.TITLE -> TitleScreen(
                         profile = profile,
@@ -160,7 +181,10 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onToggleCodexSheet = { viewModel.playClick(); viewModel.toggleCodexSheet(it) },
                             onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
                             onRestart = { viewModel.playClick(); viewModel.startNewGame(snapshot.map.id) },
-                            onExitToTitle = { viewModel.playClick(); viewModel.goToTitle() }
+                            onExitToTitle = { viewModel.playClick(); viewModel.goToTitle() },
+                            onDismissStoryIntro = { viewModel.playClick(); viewModel.dismissStoryIntro() },
+                            onConfirmBuild = { viewModel.playClick(); viewModel.confirmPendingBuild() },
+                            onClearPlacement = { viewModel.playClick(); viewModel.clearPlacement() }
                         )
                     }
 
@@ -190,12 +214,53 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     AppScreen.HUB -> HubScreen(
                         profile = profile,
                         ui = ui,
-                        onSelectTab = viewModel::selectHubTab,
-                        onBack = viewModel::closeHub,
-                        onPullGacha = viewModel::performGachaPull,
-                        onClearGachaResults = viewModel::clearGachaResults,
-                        onSelectSkin = viewModel::selectTowerSkin,
-                        onClaimAchievement = viewModel::claimAchievement
+                        onSelectTab = { viewModel.playClick(); viewModel.selectHubTab(it) },
+                        onBack = { viewModel.playClick(); viewModel.closeHub() },
+                        onPullGacha = { viewModel.playClick(); viewModel.performGachaPull(it) },
+                        onClearGachaResults = { viewModel.playClick(); viewModel.clearGachaResults() },
+                        onSelectSkin = { viewModel.playClick(); viewModel.selectTowerSkin(it) },
+                        onClaimAchievement = { viewModel.playClick(); viewModel.claimAchievement(it) },
+                        onClaimStoryReward = { viewModel.playClick(); viewModel.claimStoryReward(it) },
+                        onStartMap = { viewModel.playClick(); viewModel.startNewGame(it) }
+                    )
+                }
+            }
+        }
+
+        // Non-blocking compact floating notification pill at Top-End (never covers bottom dock!)
+        AnimatedVisibility(
+            visible = ui.toastMessage != null,
+            enter = fadeIn() + slideInVertically { -it / 2 },
+            exit = fadeOut() + slideOutVertically { -it / 2 },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .padding(top = if (ui.screen == AppScreen.BATTLE) 54.dp else 44.dp, end = 12.dp)
+        ) {
+            Surface(
+                color = Color(0xEB152E24),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.2.dp, ImperialGoldBright.copy(alpha = 0.85f)),
+                shadowElevation = 6.dp,
+                modifier = Modifier.widthIn(max = 340.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = ImperialGoldBright,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = ui.toastMessage.orEmpty(),
+                        color = Color(0xFFFFF8E8),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

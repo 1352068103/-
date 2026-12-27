@@ -3,8 +3,11 @@ package com.example.ui
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -12,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import com.example.game.BossType
 import com.example.game.MapObstacle
 import com.example.game.Monster
@@ -140,7 +145,15 @@ internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, 
     }
 }
 
-internal fun DrawScope.drawGardenPortalFancy(cx: Float, cy: Float, tilePx: Float, tick: Long) {
+internal fun DrawScope.drawGardenPortalFancy(
+    cx: Float,
+    cy: Float,
+    tilePx: Float,
+    tick: Long,
+    vortexColor: Color = Color(0xFF9B5DE5),
+    archTopColor: Color = Color(0xFFC98744),
+    archBotColor: Color = Color(0xFF8D5524)
+) {
     val outlineW = (tilePx * 0.048f).coerceIn(1.6f, 2.8f)
     val w = tilePx * 0.90f
     val h = tilePx * 0.78f
@@ -157,30 +170,36 @@ internal fun DrawScope.drawGardenPortalFancy(cx: Float, cy: Float, tilePx: Float
     drawRoundRect(color = Color(0xFF2B1C30), topLeft = mouthTL, size = mouthSz, cornerRadius = CornerRadius(tilePx * 0.30f, tilePx * 0.30f))
     // Rotating mystic vortex ring
     val p = (sin(tick * 0.12) * 0.5 + 0.5).toFloat()
-    drawCircle(color = Color(0xFF9B5DE5).copy(alpha = 0.45f + 0.25f * p), radius = tilePx * (0.20f + 0.04f * p), center = Offset(cx, cy + h * 0.10f), style = Stroke(width = 3f))
-    drawCircle(color = Color(0xFFFF8FAB).copy(alpha = 0.7f), radius = tilePx * 0.09f, center = Offset(cx, cy + h * 0.10f))
+    drawCircle(color = vortexColor.copy(alpha = 0.55f + 0.25f * p), radius = tilePx * (0.20f + 0.04f * p), center = Offset(cx, cy + h * 0.10f), style = Stroke(width = 3f))
+    drawCircle(color = Color(0xFFFFE599).copy(alpha = 0.85f), radius = tilePx * 0.09f, center = Offset(cx, cy + h * 0.10f))
 
-    // Thick wooden side pillars
+    // Thick themed side pillars
     listOf(-w * 0.40f, w * 0.25f).forEach { dx ->
-        drawRoundRect(color = Color(0xFF9D612C), topLeft = Offset(cx + dx, cy - h * 0.30f), size = Size(w * 0.15f, h * 0.78f), cornerRadius = CornerRadius(6f, 6f))
+        drawRoundRect(color = archBotColor, topLeft = Offset(cx + dx, cy - h * 0.30f), size = Size(w * 0.15f, h * 0.78f), cornerRadius = CornerRadius(6f, 6f))
         drawRoundRect(color = CartoonOutline, topLeft = Offset(cx + dx, cy - h * 0.30f), size = Size(w * 0.15f, h * 0.78f), cornerRadius = CornerRadius(6f, 6f), style = Stroke(outlineW))
     }
     // Rounded arch roof beam
     val roofTL = Offset(cx - w * 0.48f, cy - h * 0.46f)
     val roofSz = Size(w * 0.96f, tilePx * 0.22f)
     drawRoundRect(
-        brush = Brush.verticalGradient(listOf(Color(0xFFC98744), Color(0xFF8D5524)), roofTL.y, roofTL.y + roofSz.height),
+        brush = Brush.verticalGradient(listOf(archTopColor, archBotColor), roofTL.y, roofTL.y + roofSz.height),
         topLeft = roofTL, size = roofSz, cornerRadius = CornerRadius(tilePx * 0.09f, tilePx * 0.09f)
     )
     drawRoundRect(color = CartoonOutline, topLeft = roofTL, size = roofSz, cornerRadius = CornerRadius(tilePx * 0.09f, tilePx * 0.09f), style = Stroke(outlineW))
-    // Vine leaf accent + cheerful mini flowers
-    drawCircle(color = Color(0xFF4CC96F), radius = tilePx * 0.09f, center = Offset(cx, cy - h * 0.44f))
-    drawCircle(color = Color(0xFFFFD166), radius = tilePx * 0.068f, center = Offset(cx - tilePx * 0.20f, cy - h * 0.39f))
-    drawCircle(color = Color(0xFFFF5C8A), radius = tilePx * 0.068f, center = Offset(cx + tilePx * 0.20f, cy - h * 0.39f))
+    // Cute marker dots
+    drawCircle(color = vortexColor, radius = tilePx * 0.085f, center = Offset(cx, cy - h * 0.42f))
+    drawCircle(color = Color(0xFFFFD166), radius = tilePx * 0.062f, center = Offset(cx - tilePx * 0.20f, cy - h * 0.39f))
+    drawCircle(color = Color(0xFFFF5C8A), radius = tilePx * 0.062f, center = Offset(cx + tilePx * 0.20f, cy - h * 0.39f))
 }
 
 internal fun DrawScope.drawCuteCarrotCore(
-    cx: Float, cy: Float, tilePx: Float, hp: Int, maxHp: Int, tick: Long
+    cx: Float,
+    cy: Float,
+    tilePx: Float,
+    hp: Int,
+    maxHp: Int,
+    tick: Long,
+    carrotSprite: ImageBitmap? = null
 ) {
     val bob = sin(tick * 0.09).toFloat() * tilePx * 0.045f
     val outlineW = (tilePx * 0.052f).coerceIn(1.8f, 3.2f)
@@ -203,66 +222,72 @@ internal fun DrawScope.drawCuteCarrotCore(
         size = Size(tilePx * 0.68f, tilePx * 0.22f)
     )
 
-    // Cute scalloped leafy crown (3 rounded teardrop leaves)
-    val leafBase = Offset(cx, cy - tilePx * 0.26f + bob)
-    listOf(-28f to 0.16f, 0f to 0.21f, 28f to 0.16f).forEach { (deg, len) ->
-        rotate(deg, leafBase) {
-            drawOval(
-                color = GrassOutline,
-                topLeft = Offset(leafBase.x - tilePx * 0.105f - 1f, leafBase.y - tilePx * len * 1.6f - 1f),
-                size = Size(tilePx * 0.21f + 2f, tilePx * len * 1.8f + 2f)
-            )
-            drawOval(
-                brush = Brush.verticalGradient(listOf(Color(0xFF69E072), Color(0xFF28A456))),
-                topLeft = Offset(leafBase.x - tilePx * 0.095f, leafBase.y - tilePx * len * 1.55f),
-                size = Size(tilePx * 0.19f, tilePx * len * 1.72f)
-            )
-        }
-    }
-
-    // Real plump tapered cartoon carrot body
-    val carrotPath = Path().apply {
-        moveTo(cx, cy - tilePx * 0.27f + bob)
-        cubicTo(cx + tilePx * 0.36f, cy - tilePx * 0.26f + bob, cx + tilePx * 0.38f, cy + tilePx * 0.06f + bob, cx + tilePx * 0.18f, cy + tilePx * 0.28f + bob)
-        quadraticTo(cx, cy + tilePx * 0.40f + bob, cx - tilePx * 0.18f, cy + tilePx * 0.28f + bob)
-        cubicTo(cx - tilePx * 0.38f, cy + tilePx * 0.06f + bob, cx - tilePx * 0.36f, cy - tilePx * 0.26f + bob, cx, cy - tilePx * 0.27f + bob)
-        close()
-    }
-    drawPath(
-        path = carrotPath,
-        brush = Brush.linearGradient(
-            colors = listOf(Color(0xFFFFB240), Color(0xFFFF7F1E), Color(0xFFE0590B)),
-            start = Offset(cx - tilePx * 0.25f, cy - tilePx * 0.25f + bob),
-            end = Offset(cx + tilePx * 0.25f, cy + tilePx * 0.32f + bob)
+    if (carrotSprite != null) {
+        val breathe = 1f + sin(tick * 0.09).toFloat() * 0.05f
+        val drawW = (tilePx * 1.18f * breathe).toInt().coerceAtLeast(16)
+        val drawH = (tilePx * 1.18f / breathe).toInt().coerceAtLeast(16)
+        drawImage(
+            image = carrotSprite,
+            dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cy - drawH * 0.56f + bob).toInt()),
+            dstSize = IntSize(drawW, drawH)
         )
-    )
-    // Glossy specular sheen crescent
-    drawOval(
-        color = Color(0xFFFFE09E).copy(alpha = 0.72f),
-        topLeft = Offset(cx - tilePx * 0.20f, cy - tilePx * 0.17f + bob),
-        size = Size(tilePx * 0.14f, tilePx * 0.22f)
-    )
-    drawPath(path = carrotPath, color = CartoonOutline, style = Stroke(width = outlineW, join = StrokeJoin.Round))
-
-    // Expressive cute eyes, rosy cheeks & smile
-    val eyeY = cy + tilePx * 0.02f + bob
-    if (blinking) {
-        drawLine(CartoonOutline, Offset(cx - tilePx * 0.16f, eyeY), Offset(cx - tilePx * 0.06f, eyeY), strokeWidth = 2.4f, cap = StrokeCap.Round)
-        drawLine(CartoonOutline, Offset(cx + tilePx * 0.06f, eyeY), Offset(cx + tilePx * 0.16f, eyeY), strokeWidth = 2.4f, cap = StrokeCap.Round)
     } else {
-        listOf(-0.11f, 0.11f).forEach { ox ->
-            val ec = Offset(cx + tilePx * ox, eyeY)
-            drawCircle(color = CartoonOutline, radius = tilePx * 0.056f, center = ec)
-            drawCircle(color = Color.White, radius = tilePx * 0.022f, center = Offset(ec.x - tilePx * 0.016f, ec.y - tilePx * 0.016f))
+        // Cute scalloped leafy crown (3 rounded teardrop leaves)
+        val leafBase = Offset(cx, cy - tilePx * 0.26f + bob)
+        listOf(-28f to 0.16f, 0f to 0.21f, 28f to 0.16f).forEach { (deg, len) ->
+            rotate(deg, leafBase) {
+                drawOval(
+                    color = GrassOutline,
+                    topLeft = Offset(leafBase.x - tilePx * 0.105f - 1f, leafBase.y - tilePx * len * 1.6f - 1f),
+                    size = Size(tilePx * 0.21f + 2f, tilePx * len * 1.8f + 2f)
+                )
+                drawOval(
+                    brush = Brush.verticalGradient(listOf(Color(0xFF69E072), Color(0xFF28A456))),
+                    topLeft = Offset(leafBase.x - tilePx * 0.095f, leafBase.y - tilePx * len * 1.55f),
+                    size = Size(tilePx * 0.19f, tilePx * len * 1.72f)
+                )
+            }
         }
+        val carrotPath = Path().apply {
+            moveTo(cx, cy - tilePx * 0.27f + bob)
+            cubicTo(cx + tilePx * 0.36f, cy - tilePx * 0.26f + bob, cx + tilePx * 0.38f, cy + tilePx * 0.06f + bob, cx + tilePx * 0.18f, cy + tilePx * 0.28f + bob)
+            quadraticTo(cx, cy + tilePx * 0.40f + bob, cx - tilePx * 0.18f, cy + tilePx * 0.28f + bob)
+            cubicTo(cx - tilePx * 0.38f, cy + tilePx * 0.06f + bob, cx - tilePx * 0.36f, cy - tilePx * 0.26f + bob, cx, cy - tilePx * 0.27f + bob)
+            close()
+        }
+        drawPath(
+            path = carrotPath,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFFFB240), Color(0xFFFF7F1E), Color(0xFFE0590B)),
+                start = Offset(cx - tilePx * 0.25f, cy - tilePx * 0.25f + bob),
+                end = Offset(cx + tilePx * 0.25f, cy + tilePx * 0.32f + bob)
+            )
+        )
+        drawOval(
+            color = Color(0xFFFFE09E).copy(alpha = 0.72f),
+            topLeft = Offset(cx - tilePx * 0.20f, cy - tilePx * 0.17f + bob),
+            size = Size(tilePx * 0.14f, tilePx * 0.22f)
+        )
+        drawPath(path = carrotPath, color = CartoonOutline, style = Stroke(width = outlineW, join = StrokeJoin.Round))
+        val eyeY = cy + tilePx * 0.02f + bob
+        if (blinking) {
+            drawLine(CartoonOutline, Offset(cx - tilePx * 0.16f, eyeY), Offset(cx - tilePx * 0.06f, eyeY), strokeWidth = 2.4f, cap = StrokeCap.Round)
+            drawLine(CartoonOutline, Offset(cx + tilePx * 0.06f, eyeY), Offset(cx + tilePx * 0.16f, eyeY), strokeWidth = 2.4f, cap = StrokeCap.Round)
+        } else {
+            listOf(-0.11f, 0.11f).forEach { ox ->
+                val ec = Offset(cx + tilePx * ox, eyeY)
+                drawCircle(color = CartoonOutline, radius = tilePx * 0.056f, center = ec)
+                drawCircle(color = Color.White, radius = tilePx * 0.022f, center = Offset(ec.x - tilePx * 0.016f, ec.y - tilePx * 0.016f))
+            }
+        }
+        drawCircle(color = Color(0xFFFF6699).copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx - tilePx * 0.20f, eyeY + tilePx * 0.08f))
+        drawCircle(color = Color(0xFFFF6699).copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx + tilePx * 0.20f, eyeY + tilePx * 0.08f))
+        val smile = Path().apply {
+            moveTo(cx - tilePx * 0.055f, eyeY + tilePx * 0.08f)
+            quadraticTo(cx, eyeY + tilePx * 0.14f, cx + tilePx * 0.055f, eyeY + tilePx * 0.08f)
+        }
+        drawPath(smile, color = CartoonOutline, style = Stroke(width = 2.0f, cap = StrokeCap.Round))
     }
-    drawCircle(color = Color(0xFFFF6699).copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx - tilePx * 0.20f, eyeY + tilePx * 0.08f))
-    drawCircle(color = Color(0xFFFF6699).copy(alpha = 0.65f), radius = tilePx * 0.055f, center = Offset(cx + tilePx * 0.20f, eyeY + tilePx * 0.08f))
-    val smile = Path().apply {
-        moveTo(cx - tilePx * 0.055f, eyeY + tilePx * 0.08f)
-        quadraticTo(cx, eyeY + tilePx * 0.14f, cx + tilePx * 0.055f, eyeY + tilePx * 0.08f)
-    }
-    drawPath(smile, color = CartoonOutline, style = Stroke(width = 2.0f, cap = StrokeCap.Round))
 
     // Glossy cartoon HP pill with heart badge
     val barW = tilePx * 1.00f
@@ -410,17 +435,17 @@ internal fun DrawScope.drawTowerFancy(
         )
     }
 
-    // Aura pulsing floor ring
-    if (type.category == TowerCategory.AURA) {
+    // Aura pulsing floor ring for support aura towers
+    if (type.emitsAura) {
         val p = (sin(tick * 0.08 + tower.gx) * 0.5 + 0.5).toFloat()
-        drawCircle(color = accent.copy(alpha = 0.22f + 0.15f * p), radius = tilePx * (0.49f + 0.08f * p), center = Offset(cx, cy), style = Stroke(width = 2.6f))
+        drawCircle(color = accent.copy(alpha = 0.24f + 0.16f * p), radius = tilePx * (0.49f + 0.08f * p), center = Offset(cx, cy), style = Stroke(width = 2.6f))
     }
 
     // Ground contact shadow + cute cream beveled pedestal
-    drawOval(color = SoftShadow, topLeft = Offset(cx - tilePx * 0.42f, cy + tilePx * 0.16f), size = Size(tilePx * 0.84f, tilePx * 0.30f))
+    drawOval(color = SoftShadow, topLeft = Offset(cx - tilePx * 0.44f, cy + tilePx * 0.16f), size = Size(tilePx * 0.88f, tilePx * 0.30f))
     val plinthColor = if (selected) Color(0xFFFFE066) else if (useSkin) Color(skin.baseHex) else Color(0xFFFFF6DE)
-    val plinthTL = Offset(cx - tilePx * 0.40f, cy - tilePx * 0.34f)
-    val plinthSz = Size(tilePx * 0.80f, tilePx * 0.72f)
+    val plinthTL = Offset(cx - tilePx * 0.42f, cy - tilePx * 0.36f)
+    val plinthSz = Size(tilePx * 0.84f, tilePx * 0.76f)
     drawRoundRect(color = plinthColor, topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.24f, tilePx * 0.24f))
     drawRoundRect(color = if (selected) Color(0xFFFF7F2A) else CartoonOutline, topLeft = plinthTL, size = plinthSz, cornerRadius = CornerRadius(tilePx * 0.24f, tilePx * 0.24f), style = Stroke(width = outlineW))
 
@@ -434,7 +459,7 @@ internal fun DrawScope.drawTowerFancy(
 
     // Unique cute silhouette for EVERY single one of the 20 towers!
     rotate(degrees = (tower.angleRad * 180f / PI.toFloat()), pivot = Offset(cx, cy)) {
-        drawTowerTurretArt(cx, cy, tilePx * 0.90f * pulse, type, baseColor, accent, tick)
+        drawTowerTurretArt(cx, cy, tilePx * 0.94f * pulse, type, baseColor, accent, tick)
     }
 
     // Boss seal / slow overlay
@@ -582,32 +607,11 @@ internal fun DrawScope.drawTowerTurretArt(
                 }
             }
         }
-        TowerType.SNIPER_SHRINE -> { // 飞机炮
-            val wings = Path().apply {
-                moveTo(cx + s * 0.04f, cy)
-                lineTo(cx - s * 0.16f, cy - s * 0.34f)
-                lineTo(cx - s * 0.26f, cy - s * 0.28f)
-                lineTo(cx - s * 0.10f, cy)
-                lineTo(cx - s * 0.26f, cy + s * 0.28f)
-                lineTo(cx - s * 0.16f, cy + s * 0.34f)
-                close()
-            }
-            drawPath(wings, color = accent)
-            drawPath(wings, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawOval(color = baseColor, topLeft = Offset(cx - s * 0.28f, cy - s * 0.11f), size = Size(s * 0.62f, s * 0.22f))
-            drawOval(color = CartoonOutline, topLeft = Offset(cx - s * 0.28f, cy - s * 0.11f), size = Size(s * 0.62f, s * 0.22f), style = Stroke(ow))
-            drawCircle(color = Color(0xFF90E0EF), radius = s * 0.06f, center = Offset(cx + s * 0.12f, cy))
-        }
         TowerType.BLIZZARD -> { // 冰冻星
             val flake = makeStarPath(cx, cy, 6, s * 0.34f, s * 0.14f)
             drawPath(flake, color = Color(0xFF72D5FF))
             drawPath(flake, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
             drawCircle(color = Color.White, radius = s * 0.10f, center = Offset(cx, cy))
-        }
-        TowerType.QUAKE_DRUM -> { // 大摆锤
-            drawLine(CartoonOutline, Offset(cx - s * 0.28f, cy), Offset(cx + s * 0.18f, cy), strokeWidth = s * 0.10f, cap = StrokeCap.Round)
-            drawRoundRect(color = accent, topLeft = Offset(cx + s * 0.02f, cy - s * 0.26f), size = Size(s * 0.26f, s * 0.52f), cornerRadius = CornerRadius(s * 0.08f, s * 0.08f))
-            drawRoundRect(color = CartoonOutline, topLeft = Offset(cx + s * 0.02f, cy - s * 0.26f), size = Size(s * 0.26f, s * 0.52f), cornerRadius = CornerRadius(s * 0.08f, s * 0.08f), style = Stroke(ow))
         }
         TowerType.SOLAR_BEAM -> { // 手电筒
             drawRoundRect(color = baseColor, topLeft = Offset(cx - s * 0.26f, cy - s * 0.12f), size = Size(s * 0.38f, s * 0.24f), cornerRadius = CornerRadius(6f, 6f))
@@ -647,51 +651,6 @@ internal fun DrawScope.drawTowerTurretArt(
             drawPath(ingot, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
             drawCircle(color = Color.White.copy(alpha = 0.85f), radius = s * 0.06f, center = Offset(cx - s * 0.08f, cy - s * 0.10f))
         }
-        TowerType.WAR_DRUM_AURA -> { // 攻击鼓
-            drawCircle(color = baseColor, radius = s * 0.28f, center = Offset(cx, cy))
-            drawCircle(color = Color(0xFFFFF3C4), radius = s * 0.19f, center = Offset(cx, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.28f, center = Offset(cx, cy), style = Stroke(ow))
-            drawLine(CartoonOutline, Offset(cx - s * 0.22f, cy - s * 0.22f), Offset(cx + s * 0.22f, cy + s * 0.22f), s * 0.06f, StrokeCap.Round)
-            drawLine(CartoonOutline, Offset(cx + s * 0.22f, cy - s * 0.22f), Offset(cx - s * 0.22f, cy + s * 0.22f), s * 0.06f, StrokeCap.Round)
-        }
-        TowerType.HASTE_BANNER_AURA -> { // 加速风 (spinning pinwheel)
-            rotate((tick * 3f) % 360f, Offset(cx, cy)) {
-                for (i in 0 until 4) {
-                    rotate(i * 90f, Offset(cx, cy)) {
-                        val blade = Path().apply {
-                            moveTo(cx, cy)
-                            quadraticTo(cx + s * 0.14f, cy - s * 0.34f, cx + s * 0.30f, cy - s * 0.10f)
-                            close()
-                        }
-                        drawPath(blade, color = if (i % 2 == 0) accent else baseColor)
-                        drawPath(blade, color = CartoonOutline, style = Stroke(ow * 0.85f, join = StrokeJoin.Round))
-                    }
-                }
-            }
-            drawCircle(color = Color.White, radius = s * 0.08f, center = Offset(cx, cy))
-        }
-        TowerType.CRIT_MIRROR_AURA -> { // 暴击镜
-            val gem = Path().apply {
-                moveTo(cx, cy - s * 0.32f)
-                lineTo(cx + s * 0.26f, cy)
-                lineTo(cx, cy + s * 0.32f)
-                lineTo(cx - s * 0.26f, cy)
-                close()
-            }
-            drawPath(gem, brush = Brush.linearGradient(listOf(Color(0xFFE9D8FD), baseColor)))
-            drawPath(gem, color = CartoonOutline, style = Stroke(ow, join = StrokeJoin.Round))
-            drawCircle(color = Color.White, radius = s * 0.06f, center = Offset(cx - s * 0.06f, cy - s * 0.10f))
-        }
-        TowerType.RANGE_LANTERN_AURA -> { // 全能灯
-            drawCircle(color = accent, radius = s * 0.28f, center = Offset(cx, cy))
-            drawCircle(color = Color.White, radius = s * 0.14f, center = Offset(cx, cy))
-            drawCircle(color = CartoonOutline, radius = s * 0.28f, center = Offset(cx, cy), style = Stroke(ow))
-            for (i in 0 until 4) {
-                rotate(i * 90f, Offset(cx, cy)) {
-                    drawLine(baseColor, Offset(cx + s * 0.30f, cy), Offset(cx + s * 0.40f, cy), s * 0.07f, StrokeCap.Round)
-                }
-            }
-        }
         TowerType.SUSANOO -> { // 超级炮 (twin plasma cannon + gold crown)
             listOf(-s * 0.13f, s * 0.13f).forEach { oy ->
                 drawRoundRect(color = accent, topLeft = Offset(cx - s * 0.02f, cy + oy - s * 0.06f), size = Size(s * 0.40f, s * 0.12f), cornerRadius = CornerRadius(4f, 4f))
@@ -704,88 +663,73 @@ internal fun DrawScope.drawTowerTurretArt(
     }
 }
 
-internal fun DrawScope.drawMonsterFancy(cx: Float, cy: Float, tilePx: Float, m: Monster, tick: Long) {
+internal fun DrawScope.drawMonsterFancy(
+    cx: Float,
+    cy: Float,
+    tilePx: Float,
+    m: Monster,
+    tick: Long,
+    monsterSprite: ImageBitmap? = null
+) {
     val boss = m.bossType
-    val r = tilePx * (if (boss != null) 0.50f else m.kind.radiusRatio)
-    val hop = sin(tick * 0.16 + m.id).toFloat() * tilePx * (if (boss != null) 0.02f else 0.03f)
+    val r = tilePx * (if (boss != null) 0.52f else m.kind.radiusRatio)
+    val phase = sin(tick * 0.16 + m.id).toFloat()
+    val hop = phase * tilePx * (if (boss != null) 0.025f else 0.04f)
     val cyHop = cy - hop
     val outlineW = (tilePx * 0.048f).coerceIn(1.5f, 2.8f)
 
-    val bodyColor = when {
-        m.hitFlash > 0.2f -> Color.White
-        m.freezeTimer > 0f -> Color(0xFF90E0EF)
-        boss != null -> Color(boss.bodyHex)
-        else -> Color(m.kind.bodyHex)
-    }
-
     // Contact shadow
-    drawOval(color = SoftShadow, topLeft = Offset(cx - r * 0.88f, cy + r * 0.55f), size = Size(r * 1.76f, r * 0.48f))
+    drawOval(color = SoftShadow, topLeft = Offset(cx - r * 0.88f, cy + r * 0.52f), size = Size(r * 1.76f, r * 0.44f))
 
     // Boss menacing aura ring
     if (boss != null) {
         val pulse = (sin(tick * 0.14) * 0.5 + 0.5).toFloat()
-        drawCircle(color = Color(boss.ringHex).copy(alpha = 0.58f), radius = r * (1.28f + 0.14f * pulse), center = Offset(cx, cyHop), style = Stroke(width = 3.2f))
+        drawCircle(color = Color(boss.ringHex).copy(alpha = 0.65f), radius = r * (1.28f + 0.14f * pulse), center = Offset(cx, cyHop), style = Stroke(width = 3.2f))
     }
 
-    // Cute creature ears/wings behind body
-    when {
-        boss != null -> {
-            val crown = Path().apply {
-                moveTo(cx - r * 0.55f, cyHop - r * 0.65f)
-                lineTo(cx - r * 0.42f, cyHop - r * 1.18f)
-                lineTo(cx - r * 0.16f, cyHop - r * 0.88f)
-                lineTo(cx, cyHop - r * 1.25f)
-                lineTo(cx + r * 0.16f, cyHop - r * 0.88f)
-                lineTo(cx + r * 0.42f, cyHop - r * 1.18f)
-                lineTo(cx + r * 0.55f, cyHop - r * 0.65f)
-                close()
-            }
-            drawPath(crown, color = Color(boss.accentHex))
-            drawPath(crown, color = CartoonOutline, style = Stroke(outlineW, join = StrokeJoin.Round))
+    if (monsterSprite != null) {
+        val squash = 1f + phase * 0.06f
+        val sizeBase = r * (if (boss != null) 2.55f else 2.40f)
+        val drawW = (sizeBase * squash).toInt().coerceAtLeast(16)
+        val drawH = (sizeBase / squash).toInt().coerceAtLeast(16)
+        val filter = when {
+            m.hitFlash > 0.2f -> ColorFilter.tint(Color.White.copy(alpha = 0.78f), BlendMode.SrcAtop)
+            m.freezeTimer > 0f -> ColorFilter.tint(Color(0xFF72D5FF).copy(alpha = 0.55f), BlendMode.SrcAtop)
+            boss != null -> null
+            else -> null
         }
-        m.kind == MonsterKind.FAST -> { // 闪电兔 ears
-            listOf(-0.36f, 0.36f).forEach { ox ->
-                drawOval(color = bodyColor, topLeft = Offset(cx + r * (ox - 0.18f), cyHop - r * 1.38f), size = Size(r * 0.36f, r * 0.82f))
-                drawOval(color = CartoonOutline, topLeft = Offset(cx + r * (ox - 0.18f), cyHop - r * 1.38f), size = Size(r * 0.36f, r * 0.82f), style = Stroke(outlineW))
-            }
+        drawImage(
+            image = monsterSprite,
+            dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.52f).toInt()),
+            dstSize = IntSize(drawW, drawH),
+            colorFilter = filter
+        )
+    } else {
+        val bodyColor = when {
+            m.hitFlash > 0.2f -> Color.White
+            m.freezeTimer > 0f -> Color(0xFF90E0EF)
+            boss != null -> Color(boss.bodyHex)
+            else -> Color(m.kind.bodyHex)
         }
-        m.kind == MonsterKind.SWARM -> { // 小飞鼠 tiny wings
-            val flap = sin(tick * 0.4 + m.id).toFloat() * r * 0.18f
-            drawOval(color = Color(0xFFFFD166), topLeft = Offset(cx - r * 1.35f, cyHop - r * 0.35f + flap), size = Size(r * 0.68f, r * 0.48f))
-            drawOval(color = Color(0xFFFFD166), topLeft = Offset(cx + r * 0.67f, cyHop - r * 0.35f + flap), size = Size(r * 0.68f, r * 0.48f))
-        }
-        m.kind == MonsterKind.ELITE -> { // 尖角王 horns
-            listOf(-1f, 1f).forEach { dir ->
-                val horn = Path().apply {
-                    moveTo(cx + dir * r * 0.25f, cyHop - r * 0.72f)
-                    lineTo(cx + dir * r * 0.68f, cyHop - r * 1.25f)
-                    lineTo(cx + dir * r * 0.56f, cyHop - r * 0.55f)
-                    close()
-                }
-                drawPath(horn, color = Color(0xFFFFBA08))
-                drawPath(horn, color = CartoonOutline, style = Stroke(outlineW, join = StrokeJoin.Round))
-            }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color.White.copy(alpha = 0.42f), bodyColor, bodyColor),
+                center = Offset(cx - r * 0.30f, cyHop - r * 0.32f),
+                radius = r * 1.35f
+            ),
+            radius = r,
+            center = Offset(cx, cyHop)
+        )
+        drawCircle(color = CartoonOutline, radius = r, center = Offset(cx, cyHop), style = Stroke(width = if (boss != null) outlineW * 1.25f else outlineW))
+        listOf(-0.30f, 0.30f).forEach { ox ->
+            drawCircle(color = Color.White, radius = r * 0.21f, center = Offset(cx + r * ox, cyHop - r * 0.08f))
+            drawCircle(color = CartoonOutline, radius = r * 0.105f, center = Offset(cx + r * ox, cyHop - r * 0.06f))
         }
     }
-
-    // Glossy plump jelly body
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.42f), bodyColor, bodyColor),
-            center = Offset(cx - r * 0.30f, cyHop - r * 0.32f),
-            radius = r * 1.35f
-        ),
-        radius = r,
-        center = Offset(cx, cyHop)
-    )
-    drawCircle(color = CartoonOutline, radius = r, center = Offset(cx, cyHop), style = Stroke(width = if (boss != null) outlineW * 1.25f else outlineW))
-
-    // Specular shine dot
-    drawOval(color = Color.White.copy(alpha = 0.55f), topLeft = Offset(cx - r * 0.50f, cyHop - r * 0.62f), size = Size(r * 0.34f, r * 0.20f))
 
     // Shield bubble
     if (m.shield > 0.0) {
-        drawCircle(color = Color(0xFF48CAE4).copy(alpha = 0.26f), radius = r * 1.18f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFF48CAE4).copy(alpha = 0.20f), radius = r * 1.18f, center = Offset(cx, cyHop))
         drawCircle(color = Color(0xFF90E0EF), radius = r * 1.18f, center = Offset(cx, cyHop), style = Stroke(width = 2.4f))
     }
 
@@ -793,17 +737,6 @@ internal fun DrawScope.drawMonsterFancy(cx: Float, cy: Float, tilePx: Float, m: 
     if (m.burnTimer > 0f) drawCircle(color = Color(0xFFFF6B35), radius = 4f, center = Offset(cx - r * 0.55f, cyHop - r * 0.6f))
     if (m.poisonTimer > 0f) drawCircle(color = Color(0xFF8AC926), radius = 4f, center = Offset(cx + r * 0.55f, cyHop - r * 0.6f))
     if (m.armorShred > 0.05f) drawCircle(color = Color(0xFFFFB703), radius = 3.5f, center = Offset(cx, cyHop + r * 0.72f))
-
-    // Expressive cartoon eyes
-    listOf(-0.30f, 0.30f).forEach { ox ->
-        drawCircle(color = Color.White, radius = r * 0.21f, center = Offset(cx + r * ox, cyHop - r * 0.08f))
-        drawCircle(color = CartoonOutline, radius = r * 0.105f, center = Offset(cx + r * ox, cyHop - r * 0.06f))
-        drawCircle(color = Color.White, radius = r * 0.04f, center = Offset(cx + r * (ox - 0.04f), cyHop - r * 0.10f))
-    }
-    if (boss != null || m.kind == MonsterKind.ELITE) {
-        drawLine(CartoonOutline, Offset(cx - r * 0.52f, cyHop - r * 0.32f), Offset(cx - r * 0.12f, cyHop - r * 0.20f), strokeWidth = 2.6f, cap = StrokeCap.Round)
-        drawLine(CartoonOutline, Offset(cx + r * 0.52f, cyHop - r * 0.32f), Offset(cx + r * 0.12f, cyHop - r * 0.20f), strokeWidth = 2.6f, cap = StrokeCap.Round)
-    }
 
     // Glossy cartoon HP & Shield bar pill
     val bw = r * (if (boss != null) 2.50f else 2.25f)

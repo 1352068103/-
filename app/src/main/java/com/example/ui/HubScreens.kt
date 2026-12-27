@@ -34,7 +34,9 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -68,7 +70,10 @@ import com.example.game.GachaItemKind
 import com.example.game.GachaPool
 import com.example.game.GachaPullResult
 import com.example.game.HubTab
+import com.example.game.MapDefinitions
 import com.example.game.PermBuffId
+import com.example.game.StoryCatalog
+import com.example.game.StoryRewardTier
 import com.example.game.TowerSkinId
 import com.example.game.UiControlState
 import com.example.ui.theme.ImperialGold
@@ -92,11 +97,14 @@ fun HubScreen(
     onPullGacha: (Int) -> Unit,
     onClearGachaResults: () -> Unit,
     onSelectSkin: (TowerSkinId) -> Unit,
-    onClaimAchievement: (AchievementId) -> Unit
+    onClaimAchievement: (AchievementId) -> Unit,
+    onClaimStoryReward: (StoryRewardTier) -> Unit = {},
+    onStartMap: (String) -> Unit = {}
 ) {
     BackHandler { onBack() }
 
     val unclaimedCount = profile.unclaimedAchievementCount()
+    val unclaimedStory = profile.unclaimedStoryRewardCount()
 
     Column(
         modifier = Modifier
@@ -158,7 +166,11 @@ fun HubScreen(
                 ) {
                     HubTab.entries.forEach { tab ->
                         val active = ui.hubTab == tab
-                        val badge = if (tab == HubTab.ACHIEVEMENTS && unclaimedCount > 0) " ($unclaimedCount)" else ""
+                        val badge = when {
+                            tab == HubTab.STORY && unclaimedStory > 0 -> " ($unclaimedStory)"
+                            tab == HubTab.ACHIEVEMENTS && unclaimedCount > 0 -> " ($unclaimedCount)"
+                            else -> ""
+                        }
                         Surface(
                             onClick = { onSelectTab(tab) },
                             color = if (active) Vermilion else ShrineNightCard,
@@ -182,6 +194,11 @@ fun HubScreen(
 
         // Body content
         when (ui.hubTab) {
+            HubTab.STORY -> StoryTabContent(
+                profile = profile,
+                onClaimReward = onClaimStoryReward,
+                onStartMap = onStartMap
+            )
             HubTab.GACHA -> GachaTabContent(profile = profile, onPullGacha = onPullGacha)
             HubTab.SKINS -> SkinsTabContent(profile = profile, onSelectSkin = onSelectSkin)
             HubTab.ACHIEVEMENTS -> AchievementsTabContent(profile = profile, onClaim = onClaimAchievement)
@@ -197,6 +214,244 @@ fun HubScreen(
                 onPullGacha(if (ui.gachaResults.size >= 10) 10 else 1)
             }
         )
+    }
+}
+
+@Composable
+private fun StoryTabContent(
+    profile: PlayerProfileEntity,
+    onClaimReward: (StoryRewardTier) -> Unit,
+    onStartMap: (String) -> Unit
+) {
+    val claimed = profile.claimedStoryRewards()
+    val allTiers = StoryCatalog.allTiers()
+    val clearedChapters = StoryCatalog.CHAPTERS.count { profile.bestWaveForMap(it.mapId) >= 10 }
+
+    LazyColumn(
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Surface(
+                color = Color(0xFF235941),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, ImperialGoldBright),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = ImperialGoldBright,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("萝卜保卫战 · 主线剧情", color = Color.White, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                            Text(
+                                "已通关 $clearedChapters / ${StoryCatalog.CHAPTERS.size} 章 · 已领奖励 ${claimed.size} / ${allTiers.size}",
+                                color = Color(0xFFE5D4B8),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Surface(
+                        color = Color(0x44FFD86B),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, ImperialGoldBright)
+                    ) {
+                        Text(
+                            "绝/极芯片奖励",
+                            color = ImperialGoldBright,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        items(StoryCatalog.CHAPTERS, key = { it.mapId }) { chapter ->
+            val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == chapter.mapId } ?: MapDefinitions.SUNNY_ORCHARD
+            val bestWave = profile.bestWaveForMap(chapter.mapId)
+            val accent = Color(chapter.accentHex)
+            val hasClaimable = chapter.rewardTiers.any { bestWave >= it.targetWave && it.id !in claimed }
+
+            Surface(
+                color = ShrineNightCard,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    if (hasClaimable) 1.8.dp else 1.dp,
+                    if (hasClaimable) ImperialGoldBright else accent.copy(alpha = 0.55f)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(5.dp)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(accent)
+                            )
+                            Column {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        chapter.title,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                                    )
+                                    Surface(color = accent.copy(alpha = 0.25f), shape = RoundedCornerShape(4.dp)) {
+                                        Text(
+                                            "${chapter.mapName} · ${mapDef.spawnPoints.size}口",
+                                            color = accent,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    if (bestWave > 0) {
+                                        Surface(color = Color(0xFF1F543D), shape = RoundedCornerShape(4.dp)) {
+                                            Text(
+                                                "最佳 W$bestWave",
+                                                color = Color(0xFF7CF0A8),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    chapter.introLine,
+                                    color = Color(0xFFEBDCC4),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                                Text(
+                                    "目标提示：${chapter.climaxLine}",
+                                    color = accent.copy(alpha = 0.92f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(top = 1.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Button(
+                            onClick = { onStartMap(chapter.mapId) },
+                            colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = InkDark),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(48.dp).testTag("story_start_${chapter.mapId}")
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text("出战", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
+                        }
+                    }
+
+                    // Claimable Reward Tiers Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        chapter.rewardTiers.forEach { tier ->
+                            val isClaimed = tier.id in claimed
+                            val canClaim = bestWave >= tier.targetWave && !isClaimed
+                            val progress = (bestWave.toFloat() / tier.targetWave).coerceIn(0f, 1f)
+                            val remaining = (tier.targetWave - bestWave).coerceAtLeast(0)
+
+                            Surface(
+                                color = if (canClaim) Color(0xFF3E351A) else Color(0xFF172C24),
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    if (canClaim) 1.5.dp else 1.dp,
+                                    if (canClaim) ImperialGoldBright else Color(0x44FFFFFF)
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            tier.label,
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Text(
+                                            buildString {
+                                                append("钻石+${tier.rewardDiamonds} 星尘+${tier.rewardEssence}")
+                                                tier.rewardChipRarity?.let { append(" · ${it.label}芯片") }
+                                            },
+                                            color = ImperialGoldBright,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            color = if (bestWave >= tier.targetWave) Jade else accent,
+                                            trackColor = Color(0xFF12231C),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 4.dp)
+                                                .height(5.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    when {
+                                        isClaimed -> Icon(
+                                            Icons.Rounded.CheckCircle,
+                                            contentDescription = "已领取",
+                                            tint = Jade,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                        canClaim -> Button(
+                                            onClick = { onClaimReward(tier) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = ImperialGold, contentColor = InkDark),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(48.dp).testTag("claim_story_${tier.id}")
+                                        ) {
+                                            Text("领取", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black))
+                                        }
+                                        else -> Surface(color = Color(0xFF2B4D3E), shape = RoundedCornerShape(6.dp)) {
+                                            Text(
+                                                "差${remaining}波",
+                                                color = Color(0xFFC2DFCB),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

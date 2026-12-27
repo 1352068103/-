@@ -10,8 +10,7 @@ import com.example.ui.theme.RarityRare
 enum class TowerCategory(val label: String) {
     ATTACK("攻击"),
     CONTROL("控制"),
-    AURA("光环"),
-    ECONOMY("赚钱")
+    SUPPORT("辅助")
 }
 
 enum class TargetMode(val label: String) {
@@ -57,108 +56,99 @@ enum class TowerType(
     val isHoming: Boolean = false,
     val isPulse: Boolean = false
 ) {
+    // ─── 辅助 (Support + Aura + Economy: ALL attack AND radiate stackable buffs!) ───
     KUNAI(
-        1, "瓶子炮", "瓶", TowerCategory.ATTACK, 35,
-        18.0, 2.1f, 3.3f, 0xFF3A7D5C, 0xFFFFD84D,
-        "快速发射小炮弹，便宜实用"
+        1, "瓶子炮", "瓶", TowerCategory.SUPPORT, 40,
+        18.0, 2.2f, 2.8f, 0xFF3A7D5C, 0xFFFFD84D,
+        "快速点射 + 辐射光环：周围炮塔攻速+15%",
+        auraSpdBonus = 0.15f
     ),
     TALISMAN(
-        2, "星星塔", "星", TowerCategory.ATTACK, 50,
-        16.0, 2.6f, 3.6f, 0xFFFF5C8A, 0xFFFFE5EE,
-        "发射追踪星星，必中稳定输出", isHoming = true
-    ),
-    FLAME_CANNON(
-        3, "汽油瓶", "火", TowerCategory.ATTACK, 75,
-        34.0, 0.95f, 3.1f, 0xFFD9532F, 0xFFFFCA3A,
-        "范围爆炸并持续灼烧敌人", splashRadiusTiles = 1.45f, burnDpsRatio = 0.28f
-    ),
-    FROST_ORB(
-        4, "便便塔", "慢", TowerCategory.CONTROL, 65,
-        17.0, 1.25f, 3.4f, 0xFF8B5E3C, 0xFFFFDFB0,
-        "范围减速40%，让怪兽走得更慢", splashRadiusTiles = 1.6f, slowPercent = 0.40f, slowDuration = 2.6f
-    ),
-    POISON_LANTERN(
-        5, "毒针塔", "毒", TowerCategory.CONTROL, 70,
-        13.0, 1.4f, 3.2f, 0xFF558B2F, 0xFFC5E1A5,
-        "范围持续中毒掉血，伤害可叠加", splashRadiusTiles = 1.35f, poisonDpsRatio = 0.42f
-    ),
-    ARMOR_BREAKER(
-        6, "鱼刺塔", "刺", TowerCategory.CONTROL, 80,
-        30.0, 1.2f, 3.8f, 0xFF456D85, 0xFFFFD166,
-        "击碎目标护甲并附带25%穿透", armorShredRatio = 0.30f, basePierce = 0.25f
+        2, "星星塔", "星", TowerCategory.SUPPORT, 65,
+        22.0, 2.5f, 3.1f, 0xFFFF5C8A, 0xFFFFE5EE,
+        "追踪必中 + 辐射光环：周围暴击+12% 暴伤+25% 破甲+10%",
+        auraCritRateBonus = 0.12f, auraCritDmgBonus = 0.25f, auraPierceBonus = 0.10f, isHoming = true
     ),
     GALE_FAN(
-        7, "太阳花", "日", TowerCategory.ATTACK, 85,
-        26.0, 1.15f, 2.8f, 0xFFE67E22, 0xFFFFF3A8,
-        "向四周喷射光环伤害，清群神器", isPulse = true, splashRadiusTiles = 2.8f
+        7, "太阳花", "日", TowerCategory.SUPPORT, 85,
+        28.0, 1.2f, 2.4f, 0xFFE67E22, 0xFFFFF3A8,
+        "全周清群拆矿 + 全能光环：周围射程+15% 攻击+10% 攻速+8%",
+        splashRadiusTiles = 2.4f, auraAtkBonus = 0.10f, auraSpdBonus = 0.08f, auraRangeBonus = 0.15f, isPulse = true
+    ),
+    LUCKY_CAT(
+        15, "金元宝", "金", TowerCategory.SUPPORT, 110,
+        24.0, 1.1f, 2.8f, 0xFFE09F3E, 0xFFFFF3D6,
+        "命中掉+2金且产利息 + 攻击光环：周围攻击+20%",
+        goldPerHit = 2, auraAtkBonus = 0.20f
+    ),
+
+    // ─── 控制 (Control: slow, poison, armor-shred + stun, freeze) ───
+    FROST_ORB(
+        4, "便便塔", "慢", TowerCategory.CONTROL, 55,
+        20.0, 1.3f, 2.7f, 0xFF8B5E3C, 0xFFFFDFB0,
+        "范围减速42%，性价比最高的开局控场",
+        splashRadiusTiles = 1.4f, slowPercent = 0.42f, slowDuration = 2.6f
+    ),
+    POISON_LANTERN(
+        5, "毒针塔", "毒", TowerCategory.CONTROL, 75,
+        16.0, 1.4f, 2.7f, 0xFF558B2F, 0xFFC5E1A5,
+        "范围剧毒持续掉血 + 15%破甲，专克肉盾",
+        splashRadiusTiles = 1.25f, poisonDpsRatio = 0.45f, basePierce = 0.15f
+    ),
+    ARMOR_BREAKER(
+        6, "鱼刺塔", "刺", TowerCategory.CONTROL, 85,
+        34.0, 1.2f, 3.1f, 0xFF456D85, 0xFFFFD166,
+        "32%碎甲 + 25%穿透 + 24%几率眩晕敌人",
+        armorShredRatio = 0.32f, basePierce = 0.25f, stunChance = 0.24f, stunDuration = 1.0f
+    ),
+    BLIZZARD(
+        11, "冰冻星", "冰", TowerCategory.CONTROL, 110,
+        30.0, 1.05f, 3.0f, 0xFF2B8CBE, 0xFFEAF6FF,
+        "大范围减速50% + 25%几率原地冰冻",
+        splashRadiusTiles = 1.5f, slowPercent = 0.50f, slowDuration = 2.8f, freezeChance = 0.25f
+    ),
+
+    // ─── 攻击 (Pure high-impact DPS) ───
+    FLAME_CANNON(
+        3, "汽油瓶", "火", TowerCategory.ATTACK, 75,
+        36.0, 1.0f, 2.6f, 0xFFD9532F, 0xFFFFCA3A,
+        "范围爆炸并持续灼烧敌人",
+        splashRadiusTiles = 1.3f, burnDpsRatio = 0.30f
     ),
     LIGHTNING_PILLAR(
         8, "闪电球", "电", TowerCategory.ATTACK, 95,
-        32.0, 1.15f, 3.7f, 0xFF5B4B9E, 0xFFFFE066,
-        "连锁闪电弹射4名怪兽", chainCount = 4
+        34.0, 1.2f, 3.1f, 0xFF5B4B9E, 0xFFFFE066,
+        "连锁闪电弹射4名怪兽",
+        chainCount = 4
     ),
     FOXFIRE(
         9, "多重箭", "箭", TowerCategory.ATTACK, 100,
-        24.0, 1.3f, 3.9f, 0xFF2A9D8F, 0xFF9BF6FF,
-        "同时发射3发追踪箭矢", multiTargets = 3, isHoming = true
-    ),
-    SNIPER_SHRINE(
-        10, "飞机炮", "机", TowerCategory.ATTACK, 115,
-        92.0, 0.55f, 6.2f, 0xFF264653, 0xFFF4A261,
-        "超远射程重击，35%破甲暴击", basePierce = 0.35f
-    ),
-    BLIZZARD(
-        11, "冰冻星", "冰", TowerCategory.CONTROL, 120,
-        28.0, 1.0f, 3.6f, 0xFF2B8CBE, 0xFFEAF6FF,
-        "大范围减速50%，22%几率冰冻", splashRadiusTiles = 1.7f, slowPercent = 0.50f, slowDuration = 2.8f, freezeChance = 0.22f
-    ),
-    QUAKE_DRUM(
-        12, "大摆锤", "锤", TowerCategory.CONTROL, 110,
-        36.0, 0.7f, 2.6f, 0xFF8D5524, 0xFFFFD166,
-        "震击周围敌人，28%几率眩晕", isPulse = true, splashRadiusTiles = 2.6f, stunChance = 0.28f, stunDuration = 1.1f
+        26.0, 1.35f, 3.2f, 0xFF2A9D8F, 0xFF9BF6FF,
+        "同时发射3发必中追踪箭矢",
+        multiTargets = 3, isHoming = true
     ),
     SOLAR_BEAM(
-        13, "手电筒", "光", TowerCategory.ATTACK, 130,
-        44.0, 2.0f, 4.2f, 0xFFD99B26, 0xFFFFF3B0,
-        "持续激光锁定照射，伤害渐增", isLaser = true, basePierce = 0.20f
+        13, "手电筒", "光", TowerCategory.ATTACK, 125,
+        46.0, 2.0f, 3.4f, 0xFFD99B26, 0xFFFFF3B0,
+        "持续激光锁定升温，单挑首领神器",
+        isLaser = true, basePierce = 0.22f
     ),
     METEOR_MORTAR(
-        14, "火箭炮", "炮", TowerCategory.ATTACK, 145,
-        115.0, 0.45f, 5.4f, 0xFFB83227, 0xFFFFCA3A,
-        "超远大范围爆裂重击并灼烧", splashRadiusTiles = 2.0f, burnDpsRatio = 0.20f
-    ),
-    LUCKY_CAT(
-        15, "金元宝", "金", TowerCategory.ECONOMY, 125,
-        15.0, 0.9f, 3.4f, 0xFFE09F3E, 0xFFFFF3D6,
-        "命中额外掉金币，每波产利息", goldPerHit = 1
-    ),
-    WAR_DRUM_AURA(
-        16, "攻击鼓", "攻", TowerCategory.AURA, 110,
-        0.0, 0f, 3.1f, 0xFFFF6B35, 0xFFFFD166,
-        "光环可叠加：周围炮塔攻击+18%", auraAtkBonus = 0.18f
-    ),
-    HASTE_BANNER_AURA(
-        17, "加速风", "速", TowerCategory.AURA, 115,
-        0.0, 0f, 3.1f, 0xFF1E847F, 0xFFB7F0E4,
-        "光环可叠加：周围炮塔攻速+15%", auraSpdBonus = 0.15f
-    ),
-    CRIT_MIRROR_AURA(
-        18, "暴击镜", "暴", TowerCategory.AURA, 135,
-        0.0, 0f, 3.0f, 0xFF7F4F9E, 0xFFE9D8FD,
-        "光环可叠加：暴击+10% 暴伤+25% 破甲+12%",
-        auraCritRateBonus = 0.10f, auraCritDmgBonus = 0.25f, auraPierceBonus = 0.12f
-    ),
-    RANGE_LANTERN_AURA(
-        19, "全能灯", "全", TowerCategory.AURA, 160,
-        0.0, 0f, 3.4f, 0xFFF5B727, 0xFFFFF0A5,
-        "光环可叠加：射程+12% 攻击+10% 攻速+8%",
-        auraAtkBonus = 0.10f, auraSpdBonus = 0.08f, auraRangeBonus = 0.12f
+        14, "火箭炮", "炮", TowerCategory.ATTACK, 140,
+        118.0, 0.50f, 4.8f, 0xFFB83227, 0xFFFFCA3A,
+        "超远重炮轰炸 + 35%破甲 + 灼烧",
+        splashRadiusTiles = 1.65f, burnDpsRatio = 0.22f, basePierce = 0.35f
     ),
     SUSANOO(
-        20, "超级炮", "超", TowerCategory.ATTACK, 240,
-        145.0, 1.05f, 4.4f, 0xFF2B2D42, 0xFF64DFDF,
-        "真伤连锁雷暴，无视60%高额护甲", chainCount = 3, isTrueDamage = true, basePierce = 0.60f
+        20, "超级炮", "超", TowerCategory.ATTACK, 220,
+        150.0, 1.1f, 3.6f, 0xFF2B2D42, 0xFF64DFDF,
+        "真伤连锁雷暴，无视65%高额护甲",
+        chainCount = 3, isTrueDamage = true, basePierce = 0.65f
     );
+
+    val emitsAura: Boolean
+        get() = auraAtkBonus > 0f || auraSpdBonus > 0f || auraCritRateBonus > 0f ||
+            auraCritDmgBonus > 0f || auraPierceBonus > 0f || auraRangeBonus > 0f
 }
 
 enum class MitamaRarity(
@@ -272,6 +262,12 @@ data class ComputedTowerStats(
     val auraCritDmgBonus: Float,
     val auraPierceBonus: Float,
     val auraRangeBonus: Float,
+    val emitAtkBonus: Float = 0f,
+    val emitSpdBonus: Float = 0f,
+    val emitCritRateBonus: Float = 0f,
+    val emitCritDmgBonus: Float = 0f,
+    val emitPierceBonus: Float = 0f,
+    val emitRangeBonus: Float = 0f,
     val stackedAuraSources: Int,
     val effectHit: Float,
     val goldBonus: Float,
@@ -347,7 +343,8 @@ data class Monster(
     var frenzyTimer: Float = 0f,
     var damageReductionTimer: Float = 0f,
     var warlordBoosted: Boolean = false,
-    val isSummoned: Boolean = false
+    val isSummoned: Boolean = false,
+    val pathIndex: Int = 0
 )
 
 enum class ObstacleKind(val label: String, val baseHp: Double, val goldBonus: Int, val colorHex: Long) {
@@ -437,17 +434,87 @@ data class FloatingText(
     val isLarge: Boolean = false
 )
 
+enum class BgmTrack(val label: String) {
+    LOBBY("果园大厅"),
+    ORCHARD("阳光果园"),
+    DESERT("黄金沙洲"),
+    SNOW("冰晶雪谷"),
+    SAKURA("樱花秘境"),
+    VOLCANO("熔岩堡垒")
+}
+
+enum class MapTheme(
+    val bgmTrack: BgmTrack,
+    val accentHex: Long,
+    val backdropTopHex: Long,
+    val backdropBottomHex: Long,
+    val frameOuterHex: Long,
+    val frameMidHex: Long,
+    val pathShadowHex: Long,
+    val pathOutlineHex: Long,
+    val pathBorderHex: Long,
+    val pathFillHex: Long,
+    val pathDashHex: Long,
+    val waterHex: Long,
+    val waterHighlightHex: Long,
+    val tileTintHex: Long
+) {
+    ORCHARD(
+        BgmTrack.ORCHARD, 0xFF52C77E, 0xFF4F8938, 0xFF3A6E28,
+        0xFF4F3017, 0xFFC88C52, 0x403A5922, 0xFF7D562E,
+        0xFFDFC191, 0xFFFFF3CF, 0xFFD6B278, 0xFF4ECDC4, 0xFF9CEBFC, 0x18FFFFFF
+    ),
+    DESERT(
+        BgmTrack.DESERT, 0xFFF4A261, 0xFFB8762E, 0xFF8C511B,
+        0xFF522D14, 0xFFD4924A, 0x405E3410, 0xFF7A4419,
+        0xFFE4BE84, 0xFFFBE7C1, 0xFFC98C47, 0xFF2EA9B8, 0xFF89ECEE, 0x1A6B3E0A
+    ),
+    SNOW(
+        BgmTrack.SNOW, 0xFF72D5FF, 0xFF4E86B5, 0xFF33618A,
+        0xFF244363, 0xFF7EB4DE, 0x3A2D4F6E, 0xFF4F7EA3,
+        0xFFB5D8F0, 0xFFF3FAFF, 0xFF7DBCE6, 0xFF7CD4F2, 0xFFD6F7FF, 0x1C3B6F99
+    ),
+    SAKURA(
+        BgmTrack.SAKURA, 0xFFFF8FAB, 0xFF3F7D59, 0xFF2F5E46,
+        0xFF5A3343, 0xFFC27A94, 0x38364A3E, 0xFF7D4B5E,
+        0xFFF2CED8, 0xFFFFF2F5, 0xFFE58FB0, 0xFF5EC2D6, 0xFFB9F2FA, 0x16FFFFFF
+    ),
+    VOLCANO(
+        BgmTrack.VOLCANO, 0xFFFF6B35, 0xFF3B1F1B, 0xFF241110,
+        0xFF1F1210, 0xFF7C3F2C, 0x55120A08, 0xFF2D1712,
+        0xFF9E5F47, 0xFFD99A73, 0xFFFFCE66, 0xFFFF6B2B, 0xFFFFCC66, 0x1CFFE0B2
+    )
+}
+
+enum class ConveyorKind(
+    val label: String,
+    val speedMult: Float,
+    val trackHex: Long,
+    val chevronHex: Long
+) {
+    BOOST("顺风加速带", 1.85f, 0xFFFF9F1C, 0xFFFFF3B0),
+    REVERSE("逆流减速带", 0.62f, 0xFF00B4D8, 0xFFD0F4FF)
+}
+
 data class GameMapDef(
     val id: String,
     val name: String,
     val subtitle: String,
     val cols: Int,
     val rows: Int,
-    val path: List<Pair<Int, Int>>,
+    val paths: List<List<Pair<Int, Int>>>,
     val waterTiles: Set<Pair<Int, Int>>,
     val decorTrees: Set<Pair<Int, Int>>,
-    val obstacles: List<Triple<Int, Int, ObstacleKind>>
-)
+    val obstacles: List<Triple<Int, Int, ObstacleKind>>,
+    val theme: MapTheme = MapTheme.ORCHARD,
+    val conveyorTiles: Map<Pair<Int, Int>, ConveyorKind> = emptyMap()
+) {
+    /** Primary path alias for compatibility with single-path helpers. */
+    val path: List<Pair<Int, Int>> get() = paths.first()
+    val spawnPoints: List<Pair<Int, Int>> get() = paths.map { it.first() }.distinct()
+    val coreTile: Pair<Int, Int> get() = paths.first().last()
+    val allPathTiles: Set<Pair<Int, Int>> by lazy { paths.flatten().toSet() }
+}
 
 enum class AppScreen {
     TITLE,

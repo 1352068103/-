@@ -120,6 +120,8 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import com.example.game.HubTab
+import com.example.game.StoryCatalog
+import com.example.game.TowerGuideCatalog
 import com.example.ui.theme.Vermilion
 import com.example.ui.theme.WashiCard
 import com.example.ui.theme.WashiCream
@@ -143,6 +145,7 @@ fun TitleScreen(
         ?: MapDefinitions.SAKURA_GARDEN
     val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_garden_hero) else null
     val unclaimed = profile.unclaimedAchievementCount()
+    val unclaimedStory = profile.unclaimedStoryRewardCount()
 
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF182422))) {
         // Full-bleed bright sunny garden hero art
@@ -270,34 +273,54 @@ fun TitleScreen(
                     }
 
                     Spacer(Modifier.height(10.dp))
-                    // Current Map Selector Strip (crystal clear switching!)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Horizontally scrollable 5-Map Selector Strip with biome dot, spawn count & best wave!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         MapDefinitions.ALL_MAPS.forEach { mapDef ->
                             val active = mapDef.id == selectedMap.id
+                            val mapBest = profile.bestWaveForMap(mapDef.id)
+                            val themeAccent = Color(mapDef.theme.accentHex)
                             Surface(
                                 onClick = { onSelectMap(mapDef.id) },
-                                color = if (active) Color(0xF0FFFFFF) else Color(0xAA162422),
-                                shape = RoundedCornerShape(4.dp),
+                                color = if (active) Color(0xF5FFFFFF) else Color(0xC0162422),
+                                shape = RoundedCornerShape(6.dp),
                                 border = BorderStroke(
                                     if (active) 2.dp else 1.dp,
-                                    if (active) Vermilion else Color(0x55FFFFFF)
+                                    if (active) themeAccent else Color(0x55FFFFFF)
                                 ),
-                                modifier = Modifier.testTag("map_card_${mapDef.id}")
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("map_card_${mapDef.id}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    if (active) {
-                                        Box(modifier = Modifier.size(6.dp).background(Vermilion))
-                                    }
-                                    Text(
-                                        mapDef.name,
-                                        color = if (active) Color(0xFF182422) else Color.White,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        maxLines = 1
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(themeAccent)
                                     )
+                                    Column(verticalArrangement = Arrangement.Center) {
+                                        Text(
+                                            mapDef.name,
+                                            color = if (active) Color(0xFF182422) else Color.White,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            if (mapBest > 0) "${mapDef.spawnPoints.size}口 · W$mapBest" else "${mapDef.spawnPoints.size}口 · 未通关",
+                                            color = if (active) Color(0xFF3E524D) else Color(0xFFBFD3CE),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -363,14 +386,23 @@ fun TitleScreen(
                         }
                     }
 
-                    // Middle Row: 2 Big Feature Tiles (芯片工坊 / 幸运扭蛋)
+                    // Middle Row: 3 Big Feature Tiles (主线剧情 / 芯片工坊 / 幸运扭蛋)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ArknightsLobbyTile(
+                            title = if (unclaimedStory > 0) "主线·$unclaimedStory" else "主线剧情",
+                            subtitle = if (unclaimedStory > 0) "可领剧情奖励!" else "5章故事/领奖",
+                            accent = Color(0xFFFFB703),
+                            icon = Icons.Rounded.MenuBook,
+                            onClick = { onOpenHub(HubTab.STORY) },
+                            badgeDot = unclaimedStory > 0,
+                            modifier = Modifier.weight(1f).height(64.dp).testTag("open_story_button")
+                        )
+                        ArknightsLobbyTile(
                             title = "芯片工坊",
-                            subtitle = "强化 / 搭配套装 ($soulCount)",
+                            subtitle = "强化/搭配($soulCount)",
                             accent = Color(0xFF9B5DE5),
                             icon = Icons.Rounded.AutoAwesome,
                             onClick = onOpenShrine,
@@ -378,7 +410,7 @@ fun TitleScreen(
                         )
                         ArknightsLobbyTile(
                             title = "幸运扭蛋",
-                            subtitle = "抽芯片 / 祝福 / 外观",
+                            subtitle = "抽芯片/外观",
                             accent = Color(0xFFFF6B9E),
                             icon = Icons.Rounded.Diamond,
                             onClick = { onOpenHub(HubTab.GACHA) },
@@ -536,7 +568,10 @@ fun BattleScreen(
     onToggleCodexSheet: (Boolean) -> Unit,
     onOpenHub: (HubTab) -> Unit,
     onRestart: () -> Unit,
-    onExitToTitle: () -> Unit
+    onExitToTitle: () -> Unit,
+    onDismissStoryIntro: () -> Unit = {},
+    onConfirmBuild: () -> Unit = {},
+    onClearPlacement: () -> Unit = {}
 ) {
     var resetSignal by remember { mutableIntStateOf(0) }
     var inspectBuildType by remember { androidx.compose.runtime.mutableStateOf<TowerType?>(null) }
@@ -550,7 +585,6 @@ fun BattleScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF183629))
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
     ) {
         // 1. Ultra-slim single-row Top HUD Bar (everything in ONE horizontal bar!)
         Surface(
@@ -561,8 +595,9 @@ fun BattleScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                     .height(48.dp)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -704,6 +739,7 @@ fun BattleScreen(
                 engine = engine,
                 selectedTowerId = ui.selectedTowerId,
                 selectedBuildType = if (selectedTower == null) ui.selectedBuildType else null,
+                pendingBuildTile = if (selectedTower == null) ui.pendingBuildTile else null,
                 equippedMap = equippedMap,
                 activeSkin = profile.activeSkin(),
                 resetSignal = resetSignal,
@@ -753,6 +789,186 @@ fun BattleScreen(
                 }
             }
 
+            // Sleek Floating Tower Placement Bar (shows live status, confirm button & cancel!)
+            val showPlacementBar = selectedTower == null && (ui.selectedBuildType != null || ui.pendingBuildTile != null)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showPlacementBar && !ui.showStoryIntro,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                val buildType = ui.selectedBuildType
+                val hasTile = ui.pendingBuildTile != null
+                val affordable = buildType != null && snapshot.gold >= buildType.cost
+                val accent = buildType?.let { Color(it.accentHex) } ?: Color(0xFFFFE066)
+                Surface(
+                    color = Color(0xEB12261F),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, if (buildType != null && !affordable) Color(0xFFFF6B6B) else accent),
+                    modifier = Modifier.widthIn(max = 560.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (buildType != null) {
+                            TowerArtBadge(type = buildType, size = 34.dp)
+                        }
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
+                            Text(
+                                text = when {
+                                    buildType != null && hasTile -> "准备建造 · ${buildType.displayName}"
+                                    buildType != null -> "正在建造 · ${buildType.displayName} (${buildType.cost}金)"
+                                    else -> "已选中空地"
+                                },
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = when {
+                                    buildType != null && !affordable -> "金币还差 ${buildType.cost - snapshot.gold} 金 · 打怪或自动拆金矿赚金"
+                                    buildType != null -> "点击亮起的绿格直接建造 · 长按卡片看详解"
+                                    else -> "点击下方任意炮塔，将直接建在选中空地"
+                                },
+                                color = if (buildType != null && !affordable) Color(0xFFFFB0A8) else Color(0xFFD6EEDD),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (buildType != null && hasTile) {
+                            Button(
+                                onClick = onConfirmBuild,
+                                enabled = affordable,
+                                colors = ButtonDefaults.buttonColors(containerColor = Jade, contentColor = Color.White),
+                                shape = RoundedCornerShape(9.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(48.dp).testTag("confirm_build_button")
+                            ) {
+                                Text("建造 ${buildType.cost}金", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                            }
+                        }
+                        if (buildType != null) {
+                            OutlinedButton(
+                                onClick = { inspectBuildType = buildType },
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+                                shape = RoundedCornerShape(9.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                modifier = Modifier.height(48.dp).testTag("placement_info_button")
+                            ) {
+                                Text("详情", color = accent, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onClearPlacement,
+                            border = BorderStroke(1.dp, Color(0x88FFFFFF)),
+                            shape = RoundedCornerShape(9.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.height(48.dp).testTag("cancel_placement_button")
+                        ) {
+                            Text("取消", color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
+                }
+            }
+
+            // Dismissible Non-blocking Story Intro Card on fresh battle start
+            androidx.compose.animation.AnimatedVisibility(
+                visible = ui.showStoryIntro && snapshot.status == GameStatus.PREPARING,
+                enter = fadeIn() + slideInVertically { it / 2 },
+                exit = fadeOut() + slideOutVertically { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+            ) {
+                val chapter = StoryCatalog.forMap(snapshot.map.id)
+                val accent = Color(chapter.accentHex)
+                val tier10 = chapter.rewardTiers.firstOrNull()
+                Surface(
+                    color = Color(0xEE13241E),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.6.dp, accent),
+                    modifier = Modifier.widthIn(max = 560.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(5.dp)
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(accent)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    chapter.title,
+                                    color = accent,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black)
+                                )
+                                Surface(color = accent.copy(alpha = 0.22f), shape = RoundedCornerShape(4.dp)) {
+                                    Text(
+                                        "${snapshot.map.spawnPoints.size}口出怪",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                chapter.introLine,
+                                color = Color(0xFFF3EBDD),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                            if (tier10 != null) {
+                                Text(
+                                    "目标：撑过${tier10.targetWave}波领 ${tier10.rewardDiamonds}钻石+${tier10.rewardEssence}星尘${tier10.rewardChipRarity?.let { "+${it.label}芯片" }.orEmpty()}",
+                                    color = ImperialGoldBright,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = {
+                                    onDismissStoryIntro()
+                                    onStartNextWave()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Jade, contentColor = Color.White),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(48.dp).testTag("story_intro_start_button")
+                            ) {
+                                Text("直接出怪", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                            }
+                            OutlinedButton(
+                                onClick = onDismissStoryIntro,
+                                border = BorderStroke(1.dp, Color(0x88FFFFFF)),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                modifier = Modifier.height(48.dp).testTag("story_intro_dismiss_button")
+                            ) {
+                                Text("知道了", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Roguelike 3-Choose-1 Relic Dialog (every 5 waves)
             if (snapshot.status == GameStatus.RELIC_PICK && snapshot.pendingRelicChoices.isNotEmpty()) {
                 RelicChoiceDialog(
@@ -779,28 +995,33 @@ fun BattleScreen(
             color = Color(0xFF163326),
             modifier = Modifier.fillMaxWidth()
         ) {
-            if (selectedTower != null) {
-                TowerInspectorCard(
-                    tower = selectedTower,
-                    engine = engine,
-                    equippedSouls = equippedSoulsForSelected,
-                    gold = snapshot.gold,
-                    onUpgrade = onUpgradeTower,
-                    onSell = onSellTower,
-                    onCycleTarget = onCycleTarget,
-                    onOpenShrine = { onOpenShrineForTower(selectedTower.id) },
-                    onAutoEquip = { onAutoEquipTower(selectedTower.id) },
-                    onClose = { onSelectBuildType(ui.selectedBuildType) }
-                )
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(60.dp)
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            ) {
+                if (selectedTower != null) {
+                    TowerInspectorCard(
+                        tower = selectedTower,
+                        engine = engine,
+                        equippedSouls = equippedSoulsForSelected,
+                        gold = snapshot.gold,
+                        onUpgrade = onUpgradeTower,
+                        onSell = onSellTower,
+                        onCycleTarget = onCycleTarget,
+                        onOpenShrine = { onOpenShrineForTower(selectedTower.id) },
+                        onAutoEquip = { onAutoEquipTower(selectedTower.id) },
+                        onClose = onClearPlacement
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     // Compact Category Selector Pills
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TowerCategory.entries.forEach { cat ->
@@ -930,6 +1151,7 @@ fun BattleScreen(
                 }
             }
         }
+    }
 
         // Long-press Tower Detail Dialog (Build Bar Preview)
         inspectBuildType?.let { type ->
@@ -1150,10 +1372,15 @@ private fun TowerInspectorCard(
                 }
             }
             Text(
-                if (tower.type.category == TowerCategory.AURA) {
-                    "攻+${(stats.auraAtkBonus * 100).toInt()}% 速+${(stats.auraSpdBonus * 100).toInt()}% 暴+${(stats.auraCritRateBonus * 100).toInt()}%"
-                } else {
-                    "攻${BalanceFormulas.formatCompact(stats.damage)} 速${String.format("%.2f", stats.attackRate)} 暴${(stats.critRate * 100).toInt()}% 破${(stats.pierce * 100).toInt()}%"
+                buildString {
+                    append("攻${BalanceFormulas.formatCompact(stats.damage)} 速${String.format("%.2f", stats.attackRate)} 暴${(stats.critRate * 100).toInt()}% 破${(stats.pierce * 100).toInt()}%")
+                    if (tower.type.emitsAura) {
+                        append(" · 光环")
+                        if (stats.emitAtkBonus > 0f) append("+攻${(stats.emitAtkBonus * 100).toInt()}%")
+                        if (stats.emitSpdBonus > 0f) append("+速${(stats.emitSpdBonus * 100).toInt()}%")
+                        if (stats.emitCritRateBonus > 0f) append("+暴${(stats.emitCritRateBonus * 100).toInt()}%")
+                        if (stats.emitRangeBonus > 0f) append("+程${(stats.emitRangeBonus * 100).toInt()}%")
+                    }
                 },
                 color = Color(0xFFCDE8D4),
                 style = MaterialTheme.typography.labelSmall,
@@ -1341,6 +1568,7 @@ private fun TowerDetailPopupDialog(
     onSelectToBuild: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
+    val guide = TowerGuideCatalog.forType(type)
     val liveStats = placedTower?.let { engine.computeTowerStats(it) }
     val dmg = liveStats?.damage ?: type.baseDamage
     val spd = liveStats?.attackRate ?: type.attackRate
@@ -1348,7 +1576,11 @@ private fun TowerDetailPopupDialog(
     val crit = liveStats?.critRate ?: 0.05f
     val critDmg = liveStats?.critDmg ?: 1.5f
     val pierce = liveStats?.pierce ?: type.basePierce
-    val dps = if (type.category == TowerCategory.AURA) 0.0 else dmg * spd * type.multiTargets.coerceAtLeast(1)
+    val dps = dmg * spd * type.multiTargets.coerceAtLeast(1)
+    val accent = Color(type.accentHex)
+
+    val upgradeCost = placedTower?.let { engine.getUpgradeCost(it) }
+    val sellRefund = placedTower?.let { (it.totalInvestedGold * 0.75f).toInt() }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1357,123 +1589,185 @@ private fun TowerDetailPopupDialog(
         Surface(
             color = ShrineNightSurface,
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(2.dp, Color(type.accentHex)),
+            border = BorderStroke(2.dp, accent),
             modifier = Modifier
-                .fillMaxWidth(0.72f)
-                .widthIn(max = 520.dp)
+                .fillMaxWidth(0.76f)
+                .widthIn(max = 580.dp)
                 .testTag("tower_detail_dialog")
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // 1. Header: Big Turret Preview + Name + Plain Role Tag + Cost
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    TowerArtBadge(type = type, size = 48.dp)
+                    TowerArtBadge(type = type, size = 54.dp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(type.displayName, color = Color.White, style = MaterialTheme.typography.titleLarge)
-                            Surface(color = Color(type.colorHex), shape = RoundedCornerShape(6.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(type.displayName, color = Color.White, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black))
+                            Surface(color = accent.copy(alpha = 0.24f), shape = RoundedCornerShape(5.dp), border = BorderStroke(1.dp, accent.copy(alpha = 0.7f))) {
+                                Text(
+                                    guide.roleTag,
+                                    color = accent,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Surface(color = Color(type.colorHex), shape = RoundedCornerShape(5.dp)) {
                                 Text(
                                     type.category.label,
-                                    color = Color(type.accentHex),
+                                    color = Color.White,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                             if (placedTower != null) {
-                                Surface(color = ImperialGold, shape = RoundedCornerShape(6.dp)) {
+                                Surface(color = ImperialGold, shape = RoundedCornerShape(5.dp)) {
                                     Text(
                                         "Lv.${placedTower.level}",
                                         color = InkDark,
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
                             }
                         }
                         Text(
-                            type.desc,
-                            color = Color(0xFFD6EEDD),
+                            guide.plainSummary,
+                            color = Color(0xFFF3EBDD),
                             style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.padding(top = 3.dp)
                         )
                     }
-                    Surface(color = Color(0xFF183629), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, ImperialGoldBright)) {
+                    Surface(
+                        color = Color(0xFF183629),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.2.dp, ImperialGoldBright)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("${type.cost}金", color = ImperialGoldBright, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black))
+                            Text("建造价", color = Color(0xFFCDE8D4), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp))
+                        }
+                    }
+                }
+
+                // 2. Plain-Language Placement Tip Box
+                Surface(
+                    color = Color(0xFF1B3A2D),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            "${type.cost}金",
-                            color = ImperialGoldBright,
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            "摆放技巧：${guide.placementTip}",
+                            color = Color(0xFFFFE599),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                         )
+                        if (type.emitsAura) {
+                            Text(
+                                "辅助兼输出：既能正常打怪拆矿，还能叠加辐射周围炮塔的增益光环！",
+                                color = Color(0xFFA8E6CF),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        } else {
+                            Text(
+                                "贴心机制：射程内没有怪兽时，会自动攻击周围金矿与宝箱帮你赚钱！",
+                                color = Color(0xFFA8E6CF),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                // 3. Visual 5-Segment Ability Bars + Exact Stat Chips side-by-side!
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    // Left: Intuitive 5-bar rating chart
+                    Surface(
+                        color = Color(0xFF152522),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0x339AC9A6)),
+                        modifier = Modifier.weight(0.95f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AbilityStarBar("伤害", guide.dmgStars, Color(0xFFFFB085))
+                            AbilityStarBar("射程", guide.rangeStars, Color(0xFF78E3F2))
+                            AbilityStarBar("攻速", guide.speedStars, Color(0xFF7CF0A8))
+                            AbilityStarBar(guide.utilityLabel, guide.utilityStars, accent)
+                        }
+                    }
 
-                // Crisp Stat Grid
-                if (type.category == TowerCategory.AURA) {
-                    val atk = liveStats?.auraAtkBonus ?: type.auraAtkBonus
-                    val spdB = liveStats?.auraSpdBonus ?: type.auraSpdBonus
-                    val cRate = liveStats?.auraCritRateBonus ?: type.auraCritRateBonus
-                    val cDmg = liveStats?.auraCritDmgBonus ?: type.auraCritDmgBonus
-                    val pB = liveStats?.auraPierceBonus ?: type.auraPierceBonus
-                    val rB = liveStats?.auraRangeBonus ?: type.auraRangeBonus
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatMiniChip("光环射程", "${String.format("%.1f", rng)}格", Color(0xFF78E3F2), Modifier.weight(1f))
-                        if (atk > 0f) StatMiniChip("攻击加成", "+${(atk * 100).toInt()}%", ImperialGoldBright, Modifier.weight(1f))
-                        if (spdB > 0f) StatMiniChip("攻速加成", "+${(spdB * 100).toInt()}%", Color(0xFF7CF0A8), Modifier.weight(1f))
-                        if (cRate > 0f) StatMiniChip("暴击加成", "+${(cRate * 100).toInt()}%", Color(0xFFFFB085), Modifier.weight(1f))
-                        if (cDmg > 0f) StatMiniChip("暴伤加成", "+${(cDmg * 100).toInt()}%", Color(0xFFFF8FAB), Modifier.weight(1f))
-                        if (pB > 0f) StatMiniChip("破甲加成", "+${(pB * 100).toInt()}%", Color(0xFFE0B8FF), Modifier.weight(1f))
-                        if (rB > 0f) StatMiniChip("射程加成", "+${(rB * 100).toInt()}%", Color(0xFFFFF0A5), Modifier.weight(1f))
-                    }
-                } else {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatMiniChip("攻击力", BalanceFormulas.formatCompact(dmg), ImperialGoldBright, Modifier.weight(1f))
-                        StatMiniChip("攻速", "${String.format("%.2f", spd)}/秒", Color(0xFF7CF0A8), Modifier.weight(1f))
-                        StatMiniChip("射程", "${String.format("%.1f", rng)}格", Color(0xFF78E3F2), Modifier.weight(1f))
-                        StatMiniChip("秒伤DPS", BalanceFormulas.formatCompact(dps), Color(0xFFFFB085), Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatMiniChip("暴击率", "${(crit * 100).toInt()}%", Color(0xFFFF8FAB), Modifier.weight(1f))
-                        StatMiniChip("暴击伤害", "${(critDmg * 100).toInt()}%", Color(0xFFFF8FAB), Modifier.weight(1f))
-                        StatMiniChip("护甲穿透", "${(pierce * 100).toInt()}%", Color(0xFFE0B8FF), Modifier.weight(1f))
-                        StatMiniChip(
-                            if (type.splashRadiusTiles > 0f) "溅射范围" else if (type.chainCount > 0) "连锁目标" else if (type.multiTargets > 1) "同时射击" else "攻击类型",
-                            when {
-                                type.splashRadiusTiles > 0f -> "${String.format("%.1f", type.splashRadiusTiles)}格"
-                                type.chainCount > 0 -> "${type.chainCount}个"
-                                type.multiTargets > 1 -> "${type.multiTargets}发"
-                                type.isTrueDamage -> "真伤"
-                                type.isLaser -> "激光"
-                                type.isHoming -> "追踪"
-                                else -> "单体"
-                            },
-                            Color(0xFFFFF0A5),
-                            Modifier.weight(1f)
-                        )
+                    // Right: Exact Numbers Grid (never squished!)
+                    Column(
+                        modifier = Modifier.weight(1.25f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatMiniChip("单发伤害", BalanceFormulas.formatCompact(dmg), ImperialGoldBright, Modifier.weight(1f))
+                            StatMiniChip("每秒秒伤", BalanceFormulas.formatCompact(dps), Color(0xFFFFB085), Modifier.weight(1f))
+                            StatMiniChip("射程", "${String.format("%.1f", rng)}格", Color(0xFF78E3F2), Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatMiniChip("攻速", "${String.format("%.2f", spd)}次/秒", Color(0xFF7CF0A8), Modifier.weight(1f))
+                            StatMiniChip("暴击", "${(crit * 100).toInt()}% (${(critDmg * 100).toInt()}%伤)", Color(0xFFFF8FAB), Modifier.weight(1f))
+                            StatMiniChip("无视护甲", "${(pierce * 100).toInt()}%", Color(0xFFE0B8FF), Modifier.weight(1f))
+                        }
                     }
                 }
 
-                // Special Effect Tags
+                // 4. Plain-Language Special Effect & Radiated Aura Pills
                 val tags = buildList {
-                    if (type.slowPercent > 0f) add("减速${(type.slowPercent * 100).toInt()}% (${type.slowDuration}s)")
-                    if (type.freezeChance > 0f) add("冰冻几率${(type.freezeChance * 100).toInt()}%")
-                    if (type.burnDpsRatio > 0f) add("灼烧每秒${(type.burnDpsRatio * 100).toInt()}%攻")
-                    if (type.poisonDpsRatio > 0f) add("剧毒每秒${(type.poisonDpsRatio * 100).toInt()}%攻")
-                    if (type.armorShredRatio > 0f) add("碎甲${(type.armorShredRatio * 100).toInt()}%")
-                    if (type.stunChance > 0f) add("眩晕${(type.stunChance * 100).toInt()}% (${type.stunDuration}s)")
-                    if (type.goldPerHit > 0) add("每次命中+${type.goldPerHit}金")
-                    if (type.isTrueDamage) add("无视护甲真伤")
-                    if (type.isHoming) add("自动追踪必中")
-                    if (type.isLaser) add("锁定持续增伤")
-                    if (type.isPulse) add("全周范围脉冲")
-                    if (liveStats != null && liveStats.stackedAuraSources > 0) add("已受光环×${liveStats.stackedAuraSources}")
+                    val eAtk = liveStats?.emitAtkBonus ?: type.auraAtkBonus
+                    val eSpd = liveStats?.emitSpdBonus ?: type.auraSpdBonus
+                    val eCRate = liveStats?.emitCritRateBonus ?: type.auraCritRateBonus
+                    val eCDmg = liveStats?.emitCritDmgBonus ?: type.auraCritDmgBonus
+                    val ePierce = liveStats?.emitPierceBonus ?: type.auraPierceBonus
+                    val eRange = liveStats?.emitRangeBonus ?: type.auraRangeBonus
+                    if (eAtk > 0f) add("光环增益：周围攻击 +${(eAtk * 100).toInt()}%")
+                    if (eSpd > 0f) add("光环增益：周围攻速 +${(eSpd * 100).toInt()}%")
+                    if (eCRate > 0f) add("光环增益：周围暴击 +${(eCRate * 100).toInt()}%")
+                    if (eCDmg > 0f) add("光环增益：周围暴伤 +${(eCDmg * 100).toInt()}%")
+                    if (ePierce > 0f) add("光环增益：周围破甲 +${(ePierce * 100).toInt()}%")
+                    if (eRange > 0f) add("光环增益：周围射程 +${(eRange * 100).toInt()}%")
+                    if (type.splashRadiusTiles > 0f) add("爆炸范围：周围 ${String.format("%.1f", type.splashRadiusTiles)} 格")
+                    if (type.chainCount > 0) add("闪电弹射：最多 ${type.chainCount} 个怪兽")
+                    if (type.multiTargets > 1) add("同时射击：一次 ${type.multiTargets} 发追踪箭")
+                    if (type.slowPercent > 0f) add("减速：怪兽走速 -${(type.slowPercent * 100).toInt()}%（${type.slowDuration}秒）")
+                    if (type.freezeChance > 0f) add("冰冻：${(type.freezeChance * 100).toInt()}% 几率原地冻住")
+                    if (type.burnDpsRatio > 0f) add("灼烧：每秒额外掉 ${(type.burnDpsRatio * 100).toInt()}% 攻击力血")
+                    if (type.poisonDpsRatio > 0f) add("剧毒：每秒额外掉 ${(type.poisonDpsRatio * 100).toInt()}% 攻击力血")
+                    if (type.armorShredRatio > 0f) add("碎甲：削弱目标 ${(type.armorShredRatio * 100).toInt()}% 护甲")
+                    if (type.stunChance > 0f) add("眩晕：${(type.stunChance * 100).toInt()}% 几率晕住 ${type.stunDuration}秒")
+                    if (type.goldPerHit > 0) add("打钱：每命中一次额外 +${type.goldPerHit} 金币")
+                    if (type.isTrueDamage) add("真实伤害：大部分护甲直接无效")
+                    if (type.isHoming) add("必中追踪：怪兽跑再快也躲不开")
+                    if (type.isLaser) add("激光升温：一直打同一只怪伤害越来越高")
+                    if (type.isPulse) add("全周攻击：同时清周围怪兽和金矿")
+                    if (liveStats != null && liveStats.stackedAuraSources > 0) add("当前已吃 ${liveStats.stackedAuraSources} 个光环加成")
                 }
                 if (tags.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1482,27 +1776,59 @@ private fun TowerDetailPopupDialog(
                             Surface(
                                 color = Color(0xFF183629),
                                 shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, Color(type.accentHex).copy(alpha = 0.7f))
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.7f))
                             ) {
                                 Text(
                                     t,
-                                    color = Color(type.accentHex),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                    color = accent,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                // 5. Upgrade & Refund Info Bar when inspecting a live tower on the map
+                if (placedTower != null && upgradeCost != null && sellRefund != null) {
+                    val estNextDmg = dmg * 1.42
+                    Surface(
+                        color = Color(0xFF283A26),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, ImperialGoldBright.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (type.emitsAura) {
+                                    "Lv.${placedTower.level} → Lv.${placedTower.level + 1}：攻击约 ${BalanceFormulas.formatCompact(dmg)} → ${BalanceFormulas.formatCompact(estNextDmg)} 且光环增强"
+                                } else {
+                                    "Lv.${placedTower.level} → Lv.${placedTower.level + 1}：攻击约 ${BalanceFormulas.formatCompact(dmg)} → ${BalanceFormulas.formatCompact(estNextDmg)}"
+                                },
+                                color = Color(0xFFFFE599),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                "升级 ${BalanceFormulas.formatInt(upgradeCost)}金 · 卖塔返 ${BalanceFormulas.formatInt(sellRefund)}金",
+                                color = Color(0xFFCDE8D4),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+
+                // 6. Actions
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
                         border = BorderStroke(1.dp, Color(0xFF9AC9A6)),
                         modifier = Modifier.weight(1f).height(48.dp)
                     ) {
-                        Text("关闭", color = Color.White)
+                        Text(if (onSelectToBuild != null) "返回" else "知道了", color = Color.White)
                     }
                     if (onSelectToBuild != null) {
                         Button(
@@ -1510,10 +1836,41 @@ private fun TowerDetailPopupDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = Vermilion, contentColor = Color.White),
                             modifier = Modifier.weight(1.3f).height(48.dp)
                         ) {
-                            Text("选择建造 (${type.cost}金)")
+                            Text("选它建造 (${type.cost}金)", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AbilityStarBar(label: String, level: Int, color: Color) {
+    val clamped = level.coerceIn(1, 5)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            label,
+            color = Color(0xFFCDE8D4),
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.width(34.dp)
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            repeat(5) { idx ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(if (idx < clamped) color else Color(0xFF283E36))
+                )
             }
         }
     }
@@ -1531,7 +1888,7 @@ private fun StatMiniChip(label: String, value: String, valueColor: Color, modifi
             modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(value, color = valueColor, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(value, color = valueColor, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), maxLines = 1)
             Text(label, color = Color(0xFFA8CEB4), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
