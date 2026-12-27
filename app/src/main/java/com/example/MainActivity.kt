@@ -263,23 +263,15 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
             }
         }
 
-        // Non-blocking compact floating notification pill pinned on the Left (below minimap / boss mini-hud)
-        val hasLeftBossHud = ui.screen == AppScreen.BATTLE && snapshot.activeBoss != null
+        // Non-blocking compact floating notification pill pinned at TopCenter so left-side build tiles stay clear
         AnimatedVisibility(
             visible = ui.toastMessage != null,
             enter = fadeIn() + slideInVertically { -it / 2 },
             exit = fadeOut() + slideOutVertically { -it / 2 },
             modifier = Modifier
-                .align(Alignment.TopStart)
+                .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .padding(
-                    top = when {
-                        ui.screen != AppScreen.BATTLE -> 44.dp
-                        hasLeftBossHud -> 152.dp
-                        else -> 88.dp
-                    },
-                    start = 10.dp
-                )
+                .padding(top = if (ui.screen == AppScreen.BATTLE) 52.dp else 44.dp)
         ) {
             Surface(
                 color = Color(0xE6152E24),

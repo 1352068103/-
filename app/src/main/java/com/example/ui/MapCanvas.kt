@@ -90,6 +90,7 @@ fun GameMapCanvas(
     activeSkin: TowerSkinId,
     activeCarrotOutfit: com.example.game.CarrotOutfit = com.example.game.CarrotOutfitCatalog.DEFAULT,
     resetSignal: Int,
+    showMiniMap: Boolean = false,
     onTileTap: (Int, Int) -> Unit,
     onTileLongPress: (Int, Int) -> Unit = { _, _ -> },
     onSunTap: (Float, Float) -> Boolean = { _, _ -> false },
@@ -790,14 +791,14 @@ fun GameMapCanvas(
             }
         }
 
-        // Live Interactive Minimap (shown when map extends rightwards OR zoomed in; tap to pan directly!)
+        // Live Interactive Minimap (shown only when zoomed in or toggled on so left-side build tiles stay 100% clear!)
         val hasScrollableRoom = canvasSize.width > 0 && (worldW > canvasSize.width + 6f || zoom > 1.05f)
-        if (hasScrollableRoom) {
+        if (hasScrollableRoom && (showMiniMap || zoom > 1.08f)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 6.dp, top = 6.dp)
-                    .size(width = 116.dp, height = 34.dp)
+                    .size(width = 104.dp, height = 30.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(Color(0xB8183629))
                     .border(1.2.dp, Color(0xFFFFD84D).copy(alpha = 0.72f), RoundedCornerShape(8.dp))

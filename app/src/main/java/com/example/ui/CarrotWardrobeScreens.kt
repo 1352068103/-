@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Diamond
@@ -117,95 +118,108 @@ fun CarrotOutfitGachaContent(
                     .padding(14.dp)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Header Pills
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Surface(
-                            color = JellyPink,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.5.dp, ChocoOutline)
-                        ) {
-                            Text(
-                                "👗 独立萝卜换装池 · 100件",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                        Surface(
-                            color = CreamCard,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.5.dp, ChocoOutline)
-                        ) {
-                            Text(
-                                "保底 ${profile.outfitPityCounter}/10 · 必出绝/极",
-                                color = JellyPinkDark,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    // Featured Live Dressed-Up Carrots Row
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        // Header Pills
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.Bottom
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            featured.forEachIndexed { idx, outfit ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    CarrotOutfitPreview(
-                                        outfit = outfit,
-                                        modifier = Modifier.size(if (idx == 3) 86.dp else 72.dp),
-                                        tick = idx * 8L
-                                    )
-                                    Surface(
-                                        color = outfit.rarity.color,
-                                        shape = RoundedCornerShape(50),
-                                        border = BorderStroke(1.dp, ChocoOutline)
-                                    ) {
-                                        Text(
-                                            outfit.theme.label,
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                            Surface(
+                                color = JellyPink,
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.5.dp, ChocoOutline)
+                            ) {
+                                Text(
+                                    "👗 独立萝卜换装池 · 100件",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                            Surface(
+                                color = CreamCard,
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.5.dp, ChocoOutline)
+                            ) {
+                                Text(
+                                    "保底 ${profile.outfitPityCounter}/10 · 必出绝/极",
+                                    color = JellyPinkDark,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        // Featured Live Dressed-Up Carrots Row
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                featured.forEachIndexed { idx, outfit ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        CarrotOutfitPreview(
+                                            outfit = outfit,
+                                            modifier = Modifier.size(if (idx == 3) 64.dp else 54.dp),
+                                            tick = idx * 8L
                                         )
+                                        Surface(
+                                            color = outfit.rarity.color,
+                                            shape = RoundedCornerShape(50),
+                                            border = BorderStroke(1.dp, ChocoOutline)
+                                        ) {
+                                            Text(
+                                                outfit.theme.label,
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "女仆装 · 泳装 · 侦探 · 古风 · 魔法 · 星际 10 大系列！",
+                                color = ChocoInk,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "已收集 $ownedPoolCount / 100 件 · 重复外观可分解换金晶与钻石",
+                                color = ChocoMuted,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "女仆装 · 泳装 · 侦探 · 古风 · 魔法 · 星际 10 大系列！",
-                            color = ChocoInk,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            "已收集 $ownedPoolCount / 100 件 · 重复外观可分解换金晶与钻石",
-                            color = ChocoMuted,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                        )
                     }
 
-                    // Bottom Pity Bar + Single / 10-Pull Buttons
-                    Column {
+                    // Bottom Pinned Pity Bar + Single / 10-Pull Buttons (always visible!)
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         LinearProgressIndicator(
                             progress = { (profile.outfitPityCounter / 10f).coerceIn(0f, 1f) },
                             color = JellyPink,
                             trackColor = Color.White,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                                .height(8.dp)
+                                .padding(bottom = 6.dp)
+                                .height(7.dp)
                                 .clip(RoundedCornerShape(50))
                         )
                         Row(

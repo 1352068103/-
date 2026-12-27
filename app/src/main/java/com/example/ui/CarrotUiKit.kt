@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -144,22 +145,23 @@ fun CarrotJellyButton(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val effTop = if (enabled) topColor else Color(0xFFD9D3C7)
-    val effBottom = if (enabled) bottomColor else Color(0xFFB8B0A2)
-    val effBorder = if (enabled) borderColor else Color(0xFF8C7E6A)
-    val bevelColor = if (enabled) bottomColor.copy(alpha = 0.95f) else Color(0xFF9C9486)
+    val effTop = if (enabled) topColor else lerp(topColor, CreamCard, 0.72f)
+    val effBottom = if (enabled) bottomColor else lerp(bottomColor, CreamBorder, 0.68f)
+    val effBorder = if (enabled) borderColor else Color(0xFFA0907B)
+    val bevelColor = if (enabled) bottomColor.copy(alpha = 0.95f) else lerp(bottomColor, Color(0xFFB5A792), 0.75f)
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(bevelColor)
             .border(borderWidth, effBorder, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        // Raised glossy inner body leaving a crisp 3.5dp bottom bevel
+        // Raised glossy inner body leaving a crisp 3.5dp bottom bevel without collapsing wrap-content width!
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .padding(bottom = 3.5.dp)
                 .clip(RoundedCornerShape((cornerRadius - 2.dp).coerceAtLeast(6.dp)))
                 .background(Brush.verticalGradient(listOf(effTop, effBottom)))
@@ -169,7 +171,7 @@ fun CarrotJellyButton(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .fillMaxHeight(0.36f)
+                    .fillMaxHeight(0.38f)
                     .padding(horizontal = 6.dp, vertical = 2.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
@@ -178,15 +180,15 @@ fun CarrotJellyButton(
                         )
                     )
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content
-            )
         }
+        Row(
+            modifier = Modifier
+                .padding(contentPadding)
+                .padding(bottom = 3.5.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
     }
 }
 

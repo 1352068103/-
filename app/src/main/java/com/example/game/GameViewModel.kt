@@ -23,7 +23,7 @@ enum class HubTab(val label: String) {
     STORY("主线剧情"),
     GACHA("幸运扭蛋"),
     SHOP("兑换商店"),
-    SKINS("塔的外观"),
+    SKINS("外观衣橱"),
     ACHIEVEMENTS("成就堂")
 }
 
@@ -500,11 +500,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun activateCarrotStorm() {
-        if (engine.activateCarrotStorm()) {
-            refreshSnapshot()
-            showToast("萝卜神雷释放！全屏破盾+眩晕")
-        } else {
-            showToast("神雷尚未充能完成（击杀怪兽蓄力）")
+        val snap = engine.snapshot()
+        when {
+            snap.stormCharge < 100f ->
+                showToast("神雷尚未充能完成（当前 ${snap.stormCharge.toInt()}%，击杀怪兽蓄力）")
+            snap.status == GameStatus.PAUSED ->
+                showToast("游戏暂停中，恢复战斗后即可释放神雷")
+            snap.monsters.isEmpty() && snap.obstacles.none { it.kind == ObstacleKind.BOSS_BLOCK } ->
+                showToast("场上暂无怪兽，等怪兽出现再释放神雷！")
+            engine.activateCarrotStorm() -> {
+                audioEngine.play(GameSfx.SHOOT_BOOM)
+                refreshSnapshot()
+                showToast("⚡ 萝卜神雷爆发！全屏破盾+重创眩晕")
+            }
+            else ->
+                showToast("当前状态下暂时无法释放神雷")
         }
     }
 

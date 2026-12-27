@@ -23,27 +23,27 @@ object BalanceFormulas {
      */
     fun twentyWaveDoubleMultiplier(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
-        return 2.0.pow(w / 11.0)
+        return 2.0.pow(w / 10.0)
     }
 
     fun monsterBaseHp(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyRamp = 1.0 + w * 0.34 + w * w * 0.006
-        return (185.0 * earlyRamp * tierDouble)
+        val earlyRamp = 1.0 + w * 0.44 + w * w * 0.012
+        return (310.0 * earlyRamp * tierDouble)
     }
 
     fun monsterBaseArmor(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyBase = 24.0 + w * 3.8
+        val earlyBase = 32.0 + w * 4.8
         return earlyBase * tierDouble
     }
 
     fun monsterBaseMagicResist(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyBase = 14.0 + w * 2.4
+        val earlyBase = 22.0 + w * 3.2
         return earlyBase * tierDouble
     }
 

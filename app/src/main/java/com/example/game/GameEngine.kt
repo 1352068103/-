@@ -905,7 +905,7 @@ class GameEngine(
         }
         var magicRatio = when {
             bossType != null -> 0.20
-            wave > 10 && kind == MonsterKind.SHIELDED -> 0.42
+            wave > 10 && kind == MonsterKind.SHIELDED -> 0.32
             wave > 10 && kind == MonsterKind.ELITE -> 0.18
             else -> 0.0
         }
@@ -947,7 +947,7 @@ class GameEngine(
         val physShield = baseHp * physRatio
         val magicShield = baseHp * magicRatio
         val trueShield = baseHp * trueRatio
-        val hitShield = if (wave > 10 && kind == MonsterKind.SHIELDED) (8 + wave / 6).coerceAtMost(24) else 0
+        val hitShield = if (wave > 10 && kind == MonsterKind.SHIELDED) (6 + wave / 7).coerceAtMost(14) else 0
         val bossLaps = if (bossType != null) 2 else 0
 
         val safeIdx = pathIndex.coerceIn(0, map.paths.lastIndex)
@@ -1038,7 +1038,11 @@ class GameEngine(
         val leakedMonsters = mutableListOf<Monster>()
 
         for (m in currentMonsters) {
-            if (m.hp <= 0.0) continue
+            if (!m.hp.isFinite() || m.hp <= 0.0) {
+                m.hp = 0.0
+                deadMonsters.add(m)
+                continue
+            }
             m.spawnAge += dt
             if (m.hitFlash > 0f) m.hitFlash = (m.hitFlash - dt * 6f).coerceAtLeast(0f)
             if (m.frenzyTimer > 0f) m.frenzyTimer = (m.frenzyTimer - dt).coerceAtLeast(0f)
@@ -1049,7 +1053,7 @@ class GameEngine(
                 m.hp = (m.hp + m.maxHp * 0.018 * dt).coerceAtMost(m.maxHp)
             }
 
-            // DoTs: Burn = TRUE damage (max 3 stacks), Poison = 5% current HP MAGIC damage/stack, crittable (max 5 stacks)
+            // DoTs: Burn = TRUE damage (max 3 stacks), Poison = shared debuff across towers (0.6%/stack DoT, 3% burst when hitting 5 stacks)
             if (m.burnTimer > 0f && m.burnStacks > 0) {
                 m.burnTimer -= dt
                 val fireMult = if (MonsterAffix.FIREPROOF in m.affixes) 0.4 else 1.0
@@ -1066,7 +1070,7 @@ class GameEngine(
                 m.poisonTickTimer -= dt
                 if (m.poisonTickTimer <= 0f) {
                     m.poisonTickTimer = 1.0f
-                    var rawPoison = m.hp * 0.05 * m.poisonStacks
+                    var rawPoison = m.hp * 0.006 * m.poisonStacks
                     val poisonCrit = Random.nextFloat() < m.poisonCritRate
                     if (poisonCrit) {
                         val critMult = if (MonsterAffix.CRIT_GUARD in m.affixes) m.poisonCritDmg * 0.70 else m.poisonCritDmg.toDouble()
@@ -1090,7 +1094,8 @@ class GameEngine(
                     m.poisonTickTimer = 0f
                 }
             }
-            if (m.hp <= 0.0) {
+            if (!m.hp.isFinite() || m.hp <= 0.0) {
+                m.hp = 0.0
                 deadMonsters.add(m)
                 continue
             }
@@ -1549,7 +1554,7 @@ class GameEngine(
     private fun pickMonsterTarget(tower: TowerInstance, range: Float): Monster? {
         val tx = tower.gx + 0.5f
         val ty = tower.gy + 0.5f
-        val inRange = monsters.filter { hypot(it.x - tx, it.y - ty) <= range }
+        val inRange = monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= range }
         if (inRange.isEmpty()) return null
         return when (tower.targetMode) {
             TargetMode.FIRST -> inRange.maxByOrNull { m ->
@@ -1595,7 +1600,7 @@ class GameEngine(
             tower.type.isPulse -> {
                 val r = tower.type.splashRadiusTiles * splashAmp
                 rings.add(RingEffect(nextId(), tx, ty, r, tower.type.accentHex, 0.34f, 0.34f))
-                val targets = monsters.filter { hypot(it.x - tx, it.y - ty) <= r }
+                val targets = monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= r }
                 targets.forEach { m ->
                     applyHitToMonster(tower, stats, m, dmg * splashAmp, isCrit, stats.pierce)
                 }
@@ -1622,7 +1627,7 @@ class GameEngine(
                     applyHitToMonster(tower, stats, m, bounceDmg, isCrit, stats.pierce)
                     bounceDmg *= 0.86
                     current = monsters
-                        .filter { it.id !in hitIds && hypot(it.x - m.x, it.y - m.y) <= 2.9f }
+                        .filter { it.hp > 0.0 && it.id !in hitIds && hypot(it.x - m.x, it.y - m.y) <= 2.9f }
                         .minByOrNull { hypot(it.x - m.x, it.y - m.y) }
                 }
                 beams.add(
@@ -1656,7 +1661,7 @@ class GameEngine(
 
             tower.type.multiTargets > 1 && targetMonster != null -> {
                 val targets = monsters
-                    .filter { hypot(it.x - tx, it.y - ty) <= stats.rangeTiles }
+                    .filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= stats.rangeTiles }
                     .sortedByDescending { it.progress }
                     .take(tower.type.multiTargets)
                 targets.forEach { m ->
@@ -1697,7 +1702,7 @@ class GameEngine(
         val doubleStacks = tower.evolutionStacks(TowerEvolution.DOUBLE_SHOT)
         if (doubleStacks > 0 && targetMonster != null) {
             repeat(doubleStacks) {
-                val alt = monsters.filter { hypot(it.x - tx, it.y - ty) <= stats.rangeTiles }
+                val alt = monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= stats.rangeTiles }
                     .sortedByDescending { it.id != targetMonster.id }
                     .firstOrNull() ?: targetMonster
                 projectiles.add(
@@ -1718,9 +1723,8 @@ class GameEngine(
             val r = (1.65f + pulseStacks * 0.35f) * splashAmp
             rings.add(RingEffect(nextId(), tx, ty, r, 0xFF3B82F6, 0.28f, 0.28f))
             val pulseDmg = stats.damage * (0.35 + pulseStacks * 0.20)
-            monsters.filter { hypot(it.x - tx, it.y - ty) <= r }.forEach { m ->
-                m.hp -= pulseDmg
-                m.hitFlash = 0.7f
+            monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= r }.forEach { m ->
+                applySecondaryDamage(m, pulseDmg, DamageType.MAGIC, stats.pierce, tower)
             }
         }
     }
@@ -1751,7 +1755,7 @@ class GameEngine(
                 if (p.type.splashRadiusTiles > 0f && stats != null && tower != null) {
                     val r = p.type.splashRadiusTiles * splashAmp
                     rings.add(RingEffect(nextId(), p.targetX, p.targetY, r, p.type.accentHex, 0.28f, 0.28f))
-                    monsters.filter { hypot(it.x - p.targetX, it.y - p.targetY) <= r }.forEach { m ->
+                    monsters.filter { it.hp > 0.0 && hypot(it.x - p.targetX, it.y - p.targetY) <= r }.forEach { m ->
                         applyHitToMonster(tower, stats, m, p.damage * splashAmp, p.isCrit, p.pierce)
                     }
                     if (targetO != null) applyHitToObstacle(targetO, p.damage, tower)
@@ -1770,6 +1774,46 @@ class GameEngine(
         }
     }
 
+    private fun applySecondaryDamage(
+        target: Monster,
+        rawDmg: Double,
+        type: DamageType,
+        pierce: Float,
+        killer: TowerInstance?
+    ) {
+        if (!target.hp.isFinite() || target.hp <= 0.0) {
+            target.hp = 0.0
+            if (monsters.remove(target)) handleMonsterDeath(target, killer)
+            return
+        }
+        val safeRaw = if (rawDmg.isFinite() && rawDmg > 0.0) rawDmg else return
+        if (target.hitShield > 0) {
+            target.hitShield -= 1
+            target.hitFlash = 0.8f
+            if (target.hitShield == 0) {
+                rings.add(RingEffect(nextId(), target.x, target.y, 1.3f, 0xFFC084FC, 0.38f, 0.38f))
+                spawnFloatingText(target.x, target.y - 0.25f, "次数盾破!", 0xFFE9D5FF, true)
+            }
+            return
+        }
+        val mitigated = when (type) {
+            DamageType.TRUE -> safeRaw
+            DamageType.MAGIC -> BalanceFormulas.applyMagicResist(safeRaw, target.baseMagicResist, pierce)
+            DamageType.PHYSICAL -> BalanceFormulas.applyArmor(safeRaw, target.baseArmor, target.armorShred, pierce, false)
+        }
+        val (afterShield, _) = absorbByShield(target, mitigated, type)
+        if (afterShield.isFinite() && afterShield > 0.0) {
+            target.hp -= afterShield
+        }
+        target.hitFlash = 0.8f
+        if (!target.hp.isFinite() || target.hp <= 0.0) {
+            target.hp = 0.0
+            if (monsters.remove(target)) {
+                handleMonsterDeath(target, killer)
+            }
+        }
+    }
+
     private fun applyHitToMonster(
         tower: TowerInstance,
         stats: ComputedTowerStats,
@@ -1778,7 +1822,11 @@ class GameEngine(
         isCrit: Boolean,
         pierce: Float
     ) {
-        if (monster.hp <= 0.0) return
+        if (!monster.hp.isFinite() || monster.hp <= 0.0) {
+            monster.hp = 0.0
+            if (monsters.remove(monster)) handleMonsterDeath(monster, tower)
+            return
+        }
 
         // Hit-count shield (次数盾): blocks 1 full attack per charge regardless of damage!
         if (monster.hitShield > 0) {
@@ -1864,12 +1912,10 @@ class GameEngine(
         // 闪电飞刃: crit arcs extra chain lightning to up to 2 nearby monsters
         if (isCrit && MitamaSet.STATIKK_SHIV in stats.activeTwoSets) {
             val arcDmg = rawDamage * 0.45
-            monsters.filter { it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 2.6f }
+            monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 2.6f }
                 .take(2)
                 .forEach { other ->
-                    val reduced = BalanceFormulas.applyMagicResist(arcDmg, other.baseMagicResist, pierce)
-                    val (rem, _) = absorbByShield(other, reduced, DamageType.MAGIC)
-                    other.hp -= rem
+                    applySecondaryDamage(other, arcDmg, DamageType.MAGIC, pierce, tower)
                     beams.add(BeamEffect(nextId(), listOf(monster.x to monster.y, other.x to other.y), 0xFF38BDF8, 0.20f, 0.20f, 3.2f))
                 }
         }
@@ -1883,11 +1929,10 @@ class GameEngine(
         val chainEvo = tower.evolutionStacks(TowerEvolution.CHAIN_ARC)
         if (chainEvo > 0) {
             val arcDmg = rawDamage * (0.35 + chainEvo * 0.22)
-            monsters.filter { it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 2.8f }
+            monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 2.8f }
                 .take(1 + chainEvo)
                 .forEach { other ->
-                    val (rem, _) = absorbByShield(other, arcDmg, DamageType.MAGIC)
-                    other.hp -= rem
+                    applySecondaryDamage(other, arcDmg, DamageType.MAGIC, pierce, tower)
                     beams.add(BeamEffect(nextId(), listOf(monster.x to monster.y, other.x to other.y), 0xFF8B5CF6, 0.20f, 0.20f, 3.4f))
                 }
         }
@@ -1897,9 +1942,8 @@ class GameEngine(
             val splashR = 1.35f + critCannonEvo * 0.25f
             rings.add(RingEffect(nextId(), monster.x, monster.y, splashR, 0xFFEF4444, 0.26f, 0.26f))
             val splashDmg = finalDmg * (0.35 + critCannonEvo * 0.15)
-            monsters.filter { it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= splashR }.forEach { other ->
-                other.hp -= splashDmg
-                other.hitFlash = 0.8f
+            monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= splashR }.forEach { other ->
+                applySecondaryDamage(other, splashDmg, DamageType.TRUE, pierce, tower)
             }
         }
         // Evolution: SHATTER_ICE shreds armor on hit!
@@ -1910,7 +1954,7 @@ class GameEngine(
 
         // Absorb with matching typed shield ONLY (physical / magic / true)!
         val (remainingDmg, hitShield) = absorbByShield(monster, finalDmg, dmgType)
-        finalDmg = remainingDmg
+        finalDmg = if (remainingDmg.isFinite() && remainingDmg > 0.0) remainingDmg else 0.0
 
         monster.hp -= finalDmg
         monster.hitFlash = 1f
@@ -1943,12 +1987,37 @@ class GameEngine(
             monster.burnDps = maxOf(monster.burnDps, rawDamage * tower.type.burnDpsRatio)
             monster.burnTimer = 3.5f
         }
-        if (tower.type.poisonDpsRatio > 0f) {
-            monster.poisonStacks = (monster.poisonStacks + 1).coerceAtMost(5)
+        if (tower.type.poisonDpsRatio > 0f && monster.hp > 0.0) {
             monster.poisonCritRate = maxOf(monster.poisonCritRate, stats.critRate)
             monster.poisonCritDmg = maxOf(monster.poisonCritDmg, stats.critDmg)
             monster.poisonTimer = 4.5f
             if (monster.poisonTickTimer <= 0f) monster.poisonTickTimer = 1.0f
+            monster.poisonStacks = (monster.poisonStacks + 1).coerceAtMost(5)
+            if (monster.poisonStacks >= 5) {
+                monster.poisonStacks = 0
+                var burstRaw = monster.hp * tower.type.poisonDpsRatio.toDouble()
+                val burstCrit = Random.nextFloat() < monster.poisonCritRate
+                if (burstCrit) {
+                    val critMult = if (MonsterAffix.CRIT_GUARD in monster.affixes) monster.poisonCritDmg * 0.70 else monster.poisonCritDmg.toDouble()
+                    burstRaw *= critMult
+                }
+                val poisonMult = if (MonsterAffix.ANTIDOTE in monster.affixes) 0.4 else 1.0
+                val mitigated = BalanceFormulas.applyMagicResist(burstRaw * poisonMult, monster.baseMagicResist, stats.pierce)
+                val (afterShield, _) = absorbByShield(monster, mitigated, DamageType.MAGIC)
+                if (afterShield.isFinite() && afterShield > 0.0) {
+                    monster.hp -= afterShield
+                }
+                rings.add(RingEffect(nextId(), monster.x, monster.y, 0.95f, 0xFF84CC16, 0.28f, 0.28f))
+                if (afterShield > 0.5) {
+                    spawnFloatingText(
+                        monster.x + (Random.nextFloat() - 0.5f) * 0.22f,
+                        monster.y - 0.35f,
+                        if (burstCrit) "毒爆!${BalanceFormulas.formatCompact(afterShield)}" else "满毒-${BalanceFormulas.formatCompact(afterShield)}",
+                        if (burstCrit) 0xFFBEF264 else 0xFF84CC16,
+                        isLarge = burstCrit
+                    )
+                }
+            }
         }
         if (tower.type.armorShredRatio > 0f) {
             monster.armorShred = (monster.armorShred + tower.type.armorShredRatio * 0.5f)
@@ -1996,9 +2065,11 @@ class GameEngine(
             )
         }
 
-        if (monster.hp <= 0.0) {
-            handleMonsterDeath(monster, tower)
-            monsters.remove(monster)
+        if (!monster.hp.isFinite() || monster.hp <= 0.0) {
+            monster.hp = 0.0
+            if (monsters.remove(monster)) {
+                handleMonsterDeath(monster, tower)
+            }
             return
         }
 
@@ -2087,7 +2158,10 @@ class GameEngine(
     }
 
     fun activateCarrotStorm(): Boolean {
-        if (stormCharge < 100f || status != GameStatus.RUNNING) return false
+        if (stormCharge < 100f) return false
+        if (status != GameStatus.RUNNING && status != GameStatus.PREPARING) return false
+        if (monsters.isEmpty() && obstacles.none { it.kind == ObstacleKind.BOSS_BLOCK }) return false
+
         stormCharge = 0f
         onSfx(GameSfx.SHOOT_BOOM)
         val cx = map.cols * 0.5f
@@ -2098,28 +2172,55 @@ class GameEngine(
 
         val targets = monsters.toList()
         var slain = 0
+        var textCount = 0
         for (m in targets) {
-            if (m.hp <= 0.0) continue
-            // Strip 2 hit-count shield charges & 28% of all typed shields
-            if (m.hitShield > 0) m.hitShield = (m.hitShield - 2).coerceAtLeast(0)
-            m.physShield *= 0.72
-            m.magicShield *= 0.72
-            m.trueShield *= 0.72
-            // Deal hefty true damage (% maxHP + wave flat)
-            val stormDmg = m.maxHp * (if (m.bossType != null) 0.14 else 0.34) + BalanceFormulas.monsterBaseHp(wave) * 0.45
+            if (!m.hp.isFinite() || m.hp <= 0.0) {
+                m.hp = 0.0
+                if (monsters.remove(m)) {
+                    slain++
+                    handleMonsterDeath(m, null)
+                }
+                continue
+            }
+            val hadAnyShield = m.hitShield > 0 || m.physShield > 0.0 || m.magicShield > 0.0 || m.trueShield > 0.0
+            // True Shield Shatter: completely shatter non-boss shields, heavily strip boss shields
+            if (m.bossType == null) {
+                m.hitShield = 0
+                m.physShield = 0.0
+                m.magicShield = 0.0
+                m.trueShield = 0.0
+            } else {
+                if (m.hitShield > 0) {
+                    val strip = maxOf(5, (m.hitShield * 0.6f).roundToInt())
+                    m.hitShield = (m.hitShield - strip).coerceAtLeast(0)
+                }
+                m.physShield *= 0.30
+                m.magicShield *= 0.30
+                m.trueShield *= 0.30
+            }
+            // Deal hefty true damage directly to HP (% maxHP + wave flat)
+            val stormDmg = m.maxHp * (if (m.bossType != null) 0.20 else 0.45) + BalanceFormulas.monsterBaseHp(wave) * 0.85
             m.hp -= stormDmg
-            m.stunTimer = maxOf(m.stunTimer, if (m.bossType != null) 1.5f else 2.2f)
+            m.stunTimer = maxOf(m.stunTimer, if (m.bossType != null) 1.6f else 2.5f)
             m.hitFlash = 1f
-            rings.add(RingEffect(nextId(), m.x, m.y, 1.4f, 0xFFFFD84D, 0.36f, 0.36f))
-            beams.add(BeamEffect(nextId(), listOf(cx to 0.2f, m.x to m.y), 0xFFFFF3B0, 0.32f, 0.32f, 3.6f))
-            if (m.hp <= 0.0 && monsters.remove(m)) {
-                slain++
-                handleMonsterDeath(m, null)
+            rings.add(RingEffect(nextId(), m.x, m.y, 1.55f, if (hadAnyShield) 0xFF38BDF8 else 0xFFFFD84D, 0.42f, 0.42f))
+            beams.add(BeamEffect(nextId(), listOf(m.x to 0.0f, m.x to m.y), 0xFFFFF3B0, 0.36f, 0.36f, 4.0f))
+            if (textCount < 14) {
+                textCount++
+                val tag = if (hadAnyShield) "⚡破盾 -${BalanceFormulas.formatCompact(stormDmg)}" else "⚡-${BalanceFormulas.formatCompact(stormDmg)}"
+                spawnFloatingText(m.x, m.y - 0.35f, tag, if (hadAnyShield) 0xFF38BDF8 else 0xFFFFE066, isLarge = hadAnyShield || m.bossType != null)
+            }
+            if (!m.hp.isFinite() || m.hp <= 0.0) {
+                m.hp = 0.0
+                if (monsters.remove(m)) {
+                    slain++
+                    handleMonsterDeath(m, null)
+                }
             }
         }
         // Also blast Boss blocking cubes for extra relief!
         obstacles.filter { it.kind == ObstacleKind.BOSS_BLOCK }.toList().forEach { ob ->
-            applyHitToObstacle(ob, ob.maxHp * 0.45, null)
+            applyHitToObstacle(ob, ob.maxHp * 0.55, null)
         }
         if (slain >= 6 && plantFood < 5) {
             plantFood++

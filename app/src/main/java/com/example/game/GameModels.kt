@@ -99,8 +99,8 @@ enum class TowerType(
     POISON_LANTERN(
         5, "毒针塔", "毒", TowerCategory.CONTROL, 75,
         26.0, 1.4f, 2.7f, 0xFF558B2F, 0xFFC5E1A5,
-        "法术剧毒：每层造成当前生命5%法伤(可暴击)，叠5层",
-        splashRadiusTiles = 1.25f, poisonDpsRatio = 0.05f, basePierce = 0.15f, damageType = DamageType.MAGIC
+        "共用剧毒：全塔共享debuff，叠满5层立刻造成当前生命3%法伤(可暴击)",
+        splashRadiusTiles = 1.25f, poisonDpsRatio = 0.03f, basePierce = 0.15f, damageType = DamageType.MAGIC
     ),
     ARMOR_BREAKER(
         6, "鱼刺塔", "刺", TowerCategory.CONTROL, 85,
@@ -483,13 +483,13 @@ enum class MonsterKind(
     val coreDamage: Int,
     val magicResistMult: Double = 1.0
 ) {
-    NORMAL("粉泥怪", 1.15, 1.15, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.0),
-    FAST("闪电兔", 0.95, 0.80, 1.52f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 0.85),
-    ARMORED("铁甲龟", 2.75, 3.6, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 0.95),
-    SHIELDED("次数盾怪", 2.15, 2.3, 0.46f, 1.30f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.35),
-    SWARM("小飞鼠", 0.78, 0.70, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.70),
-    ELITE("尖角王", 6.4, 3.0, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 1.95),
-    BOSS("巨型首领", 34.0, 4.2, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 2.60)
+    NORMAL("粉泥怪", 1.35, 1.25, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.15),
+    FAST("闪电兔", 1.15, 0.95, 1.52f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0),
+    ARMORED("铁甲龟", 3.20, 3.6, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10),
+    SHIELDED("次数盾怪", 2.45, 2.3, 0.52f, 1.30f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.20),
+    SWARM("小飞鼠", 0.95, 0.85, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85),
+    ELITE("尖角王", 7.2, 3.1, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 1.95),
+    BOSS("巨型首领", 26.0, 4.0, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 2.40)
 }
 
 data class Monster(

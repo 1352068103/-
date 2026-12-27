@@ -74,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,6 +98,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.PlayerProfileEntity
+import com.example.game.ActiveSynergy
 import com.example.game.BalanceFormulas
 import com.example.game.BossType
 import com.example.game.DamageType
@@ -106,6 +108,7 @@ import com.example.game.GameStatus
 import com.example.game.MapDefinitions
 import com.example.game.MitamaSoul
 import com.example.game.Monster
+import com.example.game.ObstacleKind
 import com.example.game.RoguelikeRelic
 import com.example.game.TowerCategory
 import com.example.game.TowerEvolution
@@ -399,7 +402,10 @@ fun TitleScreen(
 
                 // Right Column: Big Sunny Candy Jelly Buttons Matrix
                 Column(
-                    modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)
                 ) {
                     // BIG Glossy Orange "开始作战!" Hero Button
@@ -415,7 +421,7 @@ fun TitleScreen(
                             .height(82.dp)
                             .testTag("start_game_button")
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f, fill = false)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     "开始作战!",
@@ -590,8 +596,10 @@ fun BattleScreen(
     onPickEvolution: (String, TowerEvolution) -> Unit = { _, _ -> }
 ) {
     var resetSignal by remember { mutableIntStateOf(0) }
-    var inspectBuildType by remember { androidx.compose.runtime.mutableStateOf<TowerType?>(null) }
-    var inspectPlacedTower by remember { androidx.compose.runtime.mutableStateOf<TowerInstance?>(null) }
+    var showMiniMap by remember { mutableStateOf(false) }
+    var showSynergySheet by remember { mutableStateOf(false) }
+    var inspectBuildType by remember { mutableStateOf<TowerType?>(null) }
+    var inspectPlacedTower by remember { mutableStateOf<TowerInstance?>(null) }
     val haptic = LocalHapticFeedback.current
     val selectedTower = snapshot.towers.firstOrNull { it.id == ui.selectedTowerId }
 
@@ -616,8 +624,11 @@ fun BattleScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                // Wave & scaling badge
+                // Left: Wave & Core Resources (scrollable so right controls never clip)
                 Row(
+                    modifier = Modifier
+                        .weight(0.92f)
+                        .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -634,34 +645,47 @@ fun BattleScreen(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
+                    HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
+                    HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), Color(0xFFE08B00))
+                    HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", JellyGreenDark)
+                    HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", JellyOrangeDark)
+                    HudBadge(Icons.Rounded.AutoAwesome, "${profile.soulEssence}", JellyPurpleDark)
                     Text(
-                        "×${String.format("%.1f", snapshot.monsterHpMultPreview)} 甲${BalanceFormulas.formatCompact(snapshot.monsterArmorPreview)} 抗${BalanceFormulas.formatCompact(snapshot.monsterMagicResistPreview)}",
+                        "×${String.format("%.1f", snapshot.monsterHpMultPreview)} 甲${BalanceFormulas.formatCompact(snapshot.monsterArmorPreview)}",
                         color = ChocoMuted,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         maxLines = 1
                     )
                 }
 
-                // Core Resources (rounded candy pills)
+                // Middle-Right: Scrollable tactical tools + God Thunder + Synergies (never covers map tiles!)
+                val stormCharged = snapshot.stormCharge >= 100f
+                val stormReady = stormCharged && (snapshot.monsters.isNotEmpty() || snapshot.obstacles.any { it.kind == ObstacleKind.BOSS_BLOCK }) &&
+                    (snapshot.status == GameStatus.RUNNING || snapshot.status == GameStatus.PREPARING)
+                val activeSynCount = snapshot.activeSynergies.count { it.tier > 0 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .weight(1.08f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
-                    HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), Color(0xFFE08B00))
-                    HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", JellyGreenDark)
-                    HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", JellyOrangeDark)
-                    HudBadge(Icons.Rounded.AutoAwesome, "${profile.soulEssence}", JellyPurpleDark)
-                }
-
-                Spacer(Modifier.weight(1f))
-
-                // Quick actions + Speed + Pause + Exit (scrollable on narrow screens)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                    SmallActionPill(
+                        label = when {
+                            stormReady -> "⚡神雷!"
+                            stormCharged -> "⚡就绪"
+                            else -> "⚡${snapshot.stormCharge.toInt()}%"
+                        },
+                        color = if (stormCharged) Color(0xFFD97706) else Color(0xFF475569),
+                        onClick = onActivateStorm,
+                        testTag = "carrot_storm_button"
+                    )
+                    SmallActionPill(
+                        label = if (activeSynCount > 0) "羁绊$activeSynCount" else "羁绊",
+                        color = if (activeSynCount > 0) JellyOrangeDark else Color(0xFF8B6F4E),
+                        onClick = { showSynergySheet = true },
+                        testTag = "synergy_pill"
+                    )
                     if (snapshot.relics.isNotEmpty()) {
                         SmallActionPill(
                             label = "祝福${snapshot.relics.sumOf { it.stacks }}",
@@ -687,6 +711,12 @@ fun BattleScreen(
                         color = JellyBlue,
                         onClick = { onToggleCodexSheet(true) },
                         testTag = "codex_pill"
+                    )
+                    SmallActionPill(
+                        label = if (showMiniMap) "收图" else "小图",
+                        color = if (showMiniMap) JellyOrange else Color(0xFF6B8E5B),
+                        onClick = { showMiniMap = !showMiniMap },
+                        testTag = "minimap_toggle_pill"
                     )
                     SmallActionPill(
                         label = "视角",
@@ -722,29 +752,31 @@ fun BattleScreen(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(
-                        onClick = onTogglePause,
-                        modifier = Modifier.size(48.dp).testTag("pause_button")
-                    ) {
-                        Icon(
-                            if (snapshot.status == GameStatus.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                            contentDescription = "暂停或继续",
-                            tint = ChocoInk,
-                            modifier = Modifier.size(21.dp)
-                        )
-                    }
-                    SmallActionPill(
-                        label = "退出",
-                        color = JellyRed,
-                        onClick = onExitToTitle,
-                        testTag = "exit_battle_pill"
+                }
+
+                // Pinned Far-Right Pause & Exit (ALWAYS visible without scrolling!)
+                IconButton(
+                    onClick = onTogglePause,
+                    modifier = Modifier.size(48.dp).testTag("pause_button")
+                ) {
+                    Icon(
+                        if (snapshot.status == GameStatus.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = "暂停或继续",
+                        tint = ChocoInk,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
+                SmallActionPill(
+                    label = "退出",
+                    color = JellyRed,
+                    onClick = onExitToTitle,
+                    testTag = "exit_battle_pill"
+                )
             }
         }
         Box(modifier = Modifier.fillMaxWidth().height(2.5.dp).background(ChocoOutline))
 
-        // 2. Unobstructed Center Playfield Viewport (takes ~73% of landscape screen!)
+        // 2. Unobstructed Center Playfield Viewport (left & right edges 100% clear for building!)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -761,6 +793,7 @@ fun BattleScreen(
                 activeSkin = profile.activeSkin(),
                 activeCarrotOutfit = profile.activeCarrotOutfit(),
                 resetSignal = resetSignal,
+                showMiniMap = showMiniMap,
                 onTileTap = onTileTap,
                 onSunTap = onSunTap,
                 onTileLongPress = { gx, gy ->
@@ -773,13 +806,14 @@ fun BattleScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Compact Boss HP & Exclusive Skill Bar pinned on Top-Left (below minimap)
+            // Compact Centered Transient HUD (Boss / Event / Combo) — leaves left & right build zones 100% clear!
             Column(
                 modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 10.dp, top = 48.dp)
-                    .widthIn(max = 216.dp),
-                horizontalAlignment = Alignment.Start
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp)
+                    .widthIn(max = 260.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 AnimatedVisibility(visible = snapshot.activeBoss != null) {
                     snapshot.activeBoss?.let { bossMonster ->
@@ -794,8 +828,7 @@ fun BattleScreen(
                     Surface(
                         color = Color(0xE88C2018),
                         shape = RoundedCornerShape(7.dp),
-                        border = BorderStroke(1.dp, ImperialGoldBright),
-                        modifier = Modifier.padding(top = 3.dp)
+                        border = BorderStroke(1.dp, ImperialGoldBright)
                     ) {
                         Text(
                             text = snapshot.bossSkillBanner.orEmpty(),
@@ -807,217 +840,45 @@ fun BattleScreen(
                         )
                     }
                 }
-                // Live Random Wave Event Pill
-                AnimatedVisibility(visible = snapshot.activeWaveEvent != WaveEvent.NONE) {
-                    val ev = snapshot.activeWaveEvent
-                    Surface(
-                        color = Color(ev.colorHex).copy(alpha = 0.94f),
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.6.dp, ChocoOutline),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.padding(top = 3.dp)
-                    ) {
-                        Text(
-                            text = "${ev.emoji} ${ev.displayName} · ${ev.shortDesc}",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(vertical = 3.dp, horizontal = 8.dp)
-                        )
-                    }
-                }
-                // Live TFT-Style Tower Synergy Badges
-                if (snapshot.activeSynergies.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.padding(top = 3.dp).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        snapshot.activeSynergies.forEach { syn ->
-                            val active = syn.tier > 0
-                            Surface(
-                                color = if (active) Color(syn.accentHex).copy(alpha = 0.93f) else Color(0xCCFFF8E8),
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.2.dp, if (active) Color.White else ChocoOutline.copy(alpha = 0.55f))
-                            ) {
-                                Text(
-                                    text = "${syn.emoji}${syn.name} ${syn.count}/${syn.nextThreshold}",
-                                    color = if (active) Color.White else ChocoInk,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Top-Right Floating Combo Fever Pill & Active "萝卜神雷" Ultimate Button
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 10.dp, top = 48.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                val stormReady = snapshot.stormCharge >= 100f && snapshot.status == GameStatus.RUNNING
-                val stormFrac = (snapshot.stormCharge / 100f).coerceIn(0f, 1f)
-                Surface(
-                    onClick = onActivateStorm,
-                    color = if (stormReady) Color(0xF5D97706) else Color(0xD91A2E25),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(if (stormReady) 2.dp else 1.dp, if (stormReady) Color(0xFFFFF3B0) else Color(0x66FFD84D)),
-                    modifier = Modifier.height(48.dp).testTag("carrot_storm_button")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    AnimatedVisibility(visible = snapshot.activeWaveEvent != WaveEvent.NONE) {
+                        val ev = snapshot.activeWaveEvent
+                        Surface(
+                            color = Color(ev.colorHex).copy(alpha = 0.94f),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.4.dp, ChocoOutline),
+                            shadowElevation = 2.dp
                         ) {
-                            Icon(
-                                Icons.Rounded.Bolt,
-                                contentDescription = "萝卜神雷",
-                                tint = if (stormReady) Color(0xFFFFFBEB) else ImperialGoldBright,
-                                modifier = Modifier.size(16.dp)
-                            )
                             Text(
-                                if (stormReady) "神雷爆发!" else "神雷 ${snapshot.stormCharge.toInt()}%",
-                                color = if (stormReady) Color(0xFFFFFBEB) else ImperialGoldBright,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1
+                                text = "${ev.emoji} ${ev.displayName}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
+                                maxLines = 1,
+                                modifier = Modifier.padding(vertical = 2.5.dp, horizontal = 8.dp)
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { stormFrac },
-                            color = if (stormReady) Color(0xFFFFF3B0) else ImperialGold,
-                            trackColor = Color(0x55000000),
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .width(78.dp)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(50))
-                        )
                     }
-                }
-
-                AnimatedVisibility(
-                    visible = snapshot.comboCount >= 3,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    val comboColor = when {
-                        snapshot.comboCount >= 100 -> Color(0xFFFF3E6C)
-                        snapshot.comboCount >= 50 -> Color(0xFFFF6B35)
-                        snapshot.comboCount >= 25 -> Color(0xFFFFB703)
-                        else -> Color(0xFF4ADE80)
-                    }
-                    val comboFrac = (snapshot.comboTimer / snapshot.comboMaxTimer.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    Surface(
-                        color = Color(0xE6261414),
-                        shape = RoundedCornerShape(9.dp),
-                        border = BorderStroke(1.2.dp, comboColor)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.End
+                    AnimatedVisibility(visible = snapshot.comboCount >= 3, enter = fadeIn(), exit = fadeOut()) {
+                        val comboColor = when {
+                            snapshot.comboCount >= 100 -> Color(0xFFFF3E6C)
+                            snapshot.comboCount >= 50 -> Color(0xFFFF6B35)
+                            snapshot.comboCount >= 25 -> Color(0xFFFFB703)
+                            else -> Color(0xFF4ADE80)
+                        }
+                        Surface(
+                            color = Color(0xE6261414),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.2.dp, comboColor)
                         ) {
                             Text(
                                 "${snapshot.comboCount} 连击",
                                 color = comboColor,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1
-                            )
-                            LinearProgressIndicator(
-                                progress = { comboFrac },
-                                color = comboColor,
-                                trackColor = Color(0x44FFFFFF),
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .width(66.dp)
-                                    .height(3.5.dp)
-                                    .clip(RoundedCornerShape(50))
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Compact Left-Side Build Prompt Pill (tiny footprint, never blocks center!)
-            val showPlacementBar = selectedTower == null && (ui.selectedBuildType != null || ui.pendingBuildTile != null)
-            androidx.compose.animation.AnimatedVisibility(
-                visible = showPlacementBar && !ui.showStoryIntro,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 10.dp, bottom = 6.dp)
-            ) {
-                val buildType = ui.selectedBuildType
-                val hasTile = ui.pendingBuildTile != null
-                val affordable = buildType != null && snapshot.gold >= buildType.cost
-                val accent = buildType?.let { Color(it.accentHex) } ?: Color(0xFFFFE066)
-                Surface(
-                    color = Color(0xE612261F),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.2.dp, if (buildType != null && !affordable) Color(0xFFFF6B6B) else accent),
-                    modifier = Modifier.widthIn(max = 228.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 8.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        if (buildType != null) {
-                            TowerArtBadge(type = buildType, size = 22.dp)
-                        }
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Text(
-                                text = when {
-                                    buildType != null && !affordable -> "${buildType.displayName} 差${buildType.cost - snapshot.gold}金"
-                                    buildType != null -> "建造·${buildType.displayName}(${buildType.cost}金)"
-                                    else -> "点下方炮塔建造"
-                                },
-                                color = if (buildType != null && !affordable) Color(0xFFFFB0A8) else Color.White,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (buildType != null && hasTile && affordable) {
-                                Text(
-                                    text = "点绿格即可放塔",
-                                    color = Color(0xFFD6EEDD),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        if (buildType != null) {
-                            IconButton(
-                                onClick = { inspectBuildType = buildType },
-                                modifier = Modifier.testTag("placement_info_button")
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Info,
-                                    contentDescription = "详情",
-                                    tint = accent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = onClearPlacement,
-                            modifier = Modifier.testTag("cancel_placement_button")
-                        ) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "取消",
-                                tint = Color(0xFFD6EEDD),
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
                             )
                         }
                     }
@@ -1277,6 +1138,32 @@ fun BattleScreen(
                         }
                     }
 
+                    // Compact Build Inspect & Cancel Pills inside Bottom Dock (never covers left map tiles!)
+                    ui.selectedBuildType?.let { activeBuild ->
+                        IconButton(
+                            onClick = { inspectBuildType = activeBuild },
+                            modifier = Modifier.size(48.dp).testTag("placement_info_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Info,
+                                contentDescription = "查看${activeBuild.displayName}详情",
+                                tint = Color(activeBuild.accentHex),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onClearPlacement,
+                            modifier = Modifier.size(48.dp).testTag("cancel_placement_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "取消建造",
+                                tint = JellyRedDark,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
                     // Pinned Right Next Wave Jelly CTA (Wave 1 only!) / Auto-Wave & Monster Counter
                     if (snapshot.status == GameStatus.PREPARING && snapshot.wave == 1) {
                         CarrotJellyButton(
@@ -1334,6 +1221,14 @@ fun BattleScreen(
         }
     }
 
+        // Synergy Sheet Dialog (opened from Top Bar '羁绊' pill)
+        if (showSynergySheet) {
+            SynergySheetDialog(
+                synergies = snapshot.activeSynergies,
+                onDismiss = { showSynergySheet = false }
+            )
+        }
+
         // Long-press Tower Detail Dialog (Build Bar Preview)
         inspectBuildType?.let { type ->
             TowerDetailPopupDialog(
@@ -1358,6 +1253,85 @@ fun BattleScreen(
                 onSelectToBuild = null,
                 onDismiss = { inspectPlacedTower = null }
             )
+        }
+    }
+}
+
+@Composable
+private fun SynergySheetDialog(
+    synergies: List<ActiveSynergy>,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = CreamPanel,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(2.6.dp, ChocoOutline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "✨ 炮塔阵容羁绊",
+                        color = ChocoInk,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                    )
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "关闭", tint = ChocoInk)
+                    }
+                }
+                synergies.forEach { syn ->
+                    val active = syn.tier > 0
+                    val accent = Color(syn.accentHex)
+                    CarrotCreamCard(
+                        containerColor = if (active) accent.copy(alpha = 0.14f) else CreamCard,
+                        borderColor = if (active) accent else CreamBorder,
+                        borderWidth = if (active) 2.dp else 1.4.dp,
+                        cornerRadius = 14.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(syn.emoji, fontSize = 22.sp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${syn.name} (${syn.count}/${syn.nextThreshold})",
+                                    color = if (active) accent else ChocoInk,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
+                                )
+                                Text(
+                                    syn.desc,
+                                    color = ChocoMuted,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                            Surface(
+                                color = if (active) accent else Color(0xFFEDE0C8),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    if (active) "${syn.tier}阶" else "未激活",
+                                    color = if (active) Color.White else ChocoMuted,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -2193,7 +2167,7 @@ private fun TowerDetailPopupDialog(
                     val effDmgType = if (type.isTrueDamage) DamageType.TRUE else type.damageType
                     add("伤害：${effDmgType.label}")
                     if (type.burnDpsRatio > 0f) add("真伤灼烧(叠3层)")
-                    if (type.poisonDpsRatio > 0f) add("剧毒5%法伤·可暴击(叠5层)")
+                    if (type.poisonDpsRatio > 0f) add("共用剧毒·满5层立刻爆3%当前生命法伤")
                     if (type.armorShredRatio > 0f) add("碎甲-${(type.armorShredRatio * 100).toInt()}%")
                     if (type.stunChance > 0f) add("眩晕${(type.stunChance * 100).toInt()}%")
                     if (type.goldPerHit > 0) add("命中+${type.goldPerHit}金")
