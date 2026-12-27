@@ -61,35 +61,27 @@ enum class TowerType(
     val isTrueDamage: Boolean = false,
     val isHoming: Boolean = false,
     val isPulse: Boolean = false,
-    val damageType: DamageType = DamageType.PHYSICAL
+    val damageType: DamageType = DamageType.PHYSICAL,
+    val isBuildable: Boolean = true
 ) {
-    // ─── 辅助 (Support + Aura + Economy: ALL attack AND radiate stackable buffs!) ───
-    KUNAI(
-        1, "瓶子炮", "瓶", TowerCategory.SUPPORT, 40,
-        30.0, 2.2f, 2.8f, 0xFF3A7D5C, 0xFFFFD84D,
-        "快速物理点射 + 辐射光环：周围炮塔攻速+15%",
-        auraSpdBonus = 0.15f, damageType = DamageType.PHYSICAL
-    ),
-    TALISMAN(
-        2, "星星塔", "星", TowerCategory.SUPPORT, 65,
-        34.0, 2.5f, 3.1f, 0xFFFF5C8A, 0xFFFFE5EE,
-        "法术追踪必中 + 光环：周围暴击+12% 暴伤+25% 破甲+10%",
-        auraCritRateBonus = 0.12f, auraCritDmgBonus = 0.25f, auraPierceBonus = 0.10f, isHoming = true, damageType = DamageType.MAGIC
-    ),
+    // ─── 辅助 (Unified Aura + Support + Economy) ───
     GALE_FAN(
-        7, "太阳花", "日", TowerCategory.SUPPORT, 85,
-        38.0, 1.2f, 2.4f, 0xFFE67E22, 0xFFFFF3A8,
-        "全周法术清群拆矿 + 光环：射程+15% 攻击+10% 攻速+8%",
-        splashRadiusTiles = 2.4f, auraAtkBonus = 0.10f, auraSpdBonus = 0.08f, auraRangeBonus = 0.15f, isPulse = true, damageType = DamageType.MAGIC
+        7, "光环太阳花", "光", TowerCategory.SUPPORT, 95,
+        42.0, 1.25f, 2.9f, 0xFFE67E22, 0xFFFFF3A8,
+        "合体全能光环塔：给周围炮塔+18%攻/+16%速/+12%暴/+25%暴伤/+12%破甲/+15%射程，自身全周清矿产阳光+每波生金",
+        splashRadiusTiles = 2.6f, goldPerHit = 2,
+        auraAtkBonus = 0.18f, auraSpdBonus = 0.16f, auraCritRateBonus = 0.12f,
+        auraCritDmgBonus = 0.25f, auraPierceBonus = 0.12f, auraRangeBonus = 0.15f,
+        isPulse = true, damageType = DamageType.MAGIC
     ),
     LUCKY_CAT(
         15, "金元宝", "金", TowerCategory.SUPPORT, 110,
         32.0, 1.1f, 2.8f, 0xFFE09F3E, 0xFFFFF3D6,
-        "命中掉+2金产利息 + 光环：周围攻击+20%",
-        goldPerHit = 2, auraAtkBonus = 0.20f, damageType = DamageType.PHYSICAL
+        "（已并入光环太阳花）",
+        goldPerHit = 2, auraAtkBonus = 0.20f, damageType = DamageType.PHYSICAL, isBuildable = false
     ),
 
-    // ─── 控制 (Control: slow, poison, armor-shred + stun, freeze) ───
+    // ─── 控制 (Control: slow, shared-poison burst, armor-shred + stun, freeze) ───
     FROST_ORB(
         4, "便便塔", "慢", TowerCategory.CONTROL, 55,
         30.0, 1.3f, 2.7f, 0xFF8B5E3C, 0xFFFFDFB0,
@@ -115,7 +107,19 @@ enum class TowerType(
         splashRadiusTiles = 1.5f, slowPercent = 0.50f, slowDuration = 2.8f, freezeChance = 0.25f, damageType = DamageType.MAGIC
     ),
 
-    // ─── 攻击 (Pure high-impact DPS) ───
+    // ─── 攻击 (Cheap & high-impact DPS) ───
+    KUNAI(
+        1, "瓶子炮", "瓶", TowerCategory.ATTACK, 40,
+        38.0, 2.25f, 2.9f, 0xFF3A7D5C, 0xFFFFD84D,
+        "快速物理点射，性价比极高的开局清怪与拆矿小炮",
+        damageType = DamageType.PHYSICAL
+    ),
+    TALISMAN(
+        2, "星星塔", "星", TowerCategory.ATTACK, 65,
+        44.0, 2.5f, 3.2f, 0xFFFF5C8A, 0xFFFFE5EE,
+        "法术追踪星星必中不偏，专克高速与残影怪",
+        isHoming = true, damageType = DamageType.MAGIC
+    ),
     FLAME_CANNON(
         3, "汽油瓶", "火", TowerCategory.ATTACK, 75,
         48.0, 1.0f, 2.6f, 0xFFD9532F, 0xFFFFCA3A,
@@ -156,6 +160,10 @@ enum class TowerType(
     val emitsAura: Boolean
         get() = auraAtkBonus > 0f || auraSpdBonus > 0f || auraCritRateBonus > 0f ||
             auraCritDmgBonus > 0f || auraPierceBonus > 0f || auraRangeBonus > 0f
+
+    companion object {
+        val BUILDABLE: List<TowerType> by lazy { entries.filter { it.isBuildable } }
+    }
 }
 
 enum class MitamaRarity(
@@ -207,128 +215,133 @@ enum class MitamaSet(
     val auraAmp: Float = 0f,
     val goldBonus: Float = 0f
 ) {
-    // 8 基础散件
+    // 8 基础散件（纯技能·不加面板数值）
     COMP_SWORD(
-        "sword", "大剑", 0xFFF59E0B, "⚔️", true, null, null,
-        "攻击+18%", "基础散件 · 可二合一合成成装",
-        atkPct = 0.18f
+        "sword", "破刃小刀", 0xFFF59E0B, "⚔️", true, null, null,
+        "技能·锋芒：每3击附带100%物理斩击",
+        "散件技能 · 可二合一合成末世/无尽等神装"
     ),
     COMP_BOW(
-        "bow", "弯弓", 0xFF10B981, "🏹", true, null, null,
-        "攻速+18%", "基础散件 · 可二合一合成成装",
-        atkSpd = 0.18f
+        "bow", "速射弓弦", 0xFF10B981, "🏹", true, null, null,
+        "技能·连矢：20%几率追加1发60%飞箭",
+        "散件技能 · 可二合一合成电刀/末世/飓风"
     ),
     COMP_ROD(
-        "rod", "魔棒", 0xFF8B5CF6, "🪄", true, null, null,
-        "伤害+20%", "基础散件 · 可二合一合成成装",
-        atkPct = 0.20f
+        "rod", "星尘魔杖", 0xFF8B5CF6, "🪄", true, null, null,
+        "技能·星弹：命中溅射0.8格35%法伤",
+        "散件技能 · 可二合一合成卢登回响/鬼书"
     ),
     COMP_GLOVE(
-        "glove", "拳套", 0xFFEC4899, "🥊", true, null, null,
-        "暴击+15%", "基础散件 · 可二合一合成成装",
-        critRate = 0.15f
+        "glove", "火花拳套", 0xFFEC4899, "🥊", true, null, null,
+        "技能·火花：22%几率弹跳1道50%小电弧",
+        "散件技能 · 可二合一合成无尽/冥火/破甲弓"
     ),
     COMP_TEAR(
-        "tear", "水滴", 0xFF38BDF8, "💧", true, null, null,
-        "攻速+12% · 破甲+10%", "基础散件 · 可二合一合成成装",
-        atkSpd = 0.12f, pierce = 0.10f
+        "tear", "魔力水滴", 0xFF38BDF8, "💧", true, null, null,
+        "技能·回能：18%几率当前冷却减半",
+        "散件技能 · 可二合一合成电刀/蓝霸符/冰心"
     ),
     COMP_BELT(
-        "belt", "腰带", 0xFF22C55E, "🦺", true, null, null,
-        "射程+10% · 攻击+10%", "基础散件 · 可二合一合成成装",
-        rangePct = 0.10f, atkPct = 0.10f
+        "belt", "太阳徽记", 0xFF22C55E, "🦺", true, null, null,
+        "技能·炙烤：命中附带18%真伤灼烧(1层)",
+        "散件技能 · 可二合一合成日炎/鬼书/聚宝剑"
     ),
     COMP_ARMOR(
-        "armor", "铁甲", 0xFF64748B, "🛡️", true, null, null,
-        "破甲+16% · 攻击+8%", "基础散件 · 可二合一合成成装",
-        pierce = 0.16f, atkPct = 0.08f
+        "armor", "寒铁碎片", 0xFF64748B, "🛡️", true, null, null,
+        "技能·寒霜：20%几率减速25%持续1.2秒",
+        "散件技能 · 可二合一合成冰心/飓风/日炎"
     ),
     COMP_SPATULA(
         "spatula", "金铲铲", 0xFFFFC300, "🍳", true, null, null,
-        "全属性+8%", "配任意散件合成【金铲铲皇冠】!",
-        atkPct = 0.08f, atkSpd = 0.08f, critRate = 0.08f, pierce = 0.08f
+        "技能·淘金：30%几率命中额外+2金币",
+        "配任意散件合成【神雷金铲皇冠】!"
     ),
 
-    // 16 二合一成装（简单易懂·无斩杀）
-    INFINITY_EDGE(
-        "infinity_edge", "暴击大剑", 0xFFFFA000, "🗡️", false, "sword", "glove",
-        "暴击+35% · 暴伤+45%", "大剑+拳套：高暴击高暴伤核心",
-        critRate = 0.35f, critDmg = 0.45f
-    ),
-    GUINSOO(
-        "guinsoo", "越打越快刀", 0xFFFF5722, "🔥", false, "rod", "bow",
-        "攻击+12% · 攻速+24%", "魔棒+弯弓：每次命中叠+4%攻速(上限+72%)",
-        atkPct = 0.12f, atkSpd = 0.24f
-    ),
+    // 16 二合一纯技能成装（零数值加成 · 全特效技能流派）
     GIANT_SLAYER(
-        "giant_slayer", "打王神剑", 0xFFE53935, "⚒️", false, "sword", "bow",
-        "攻击+24% · 攻速+18%", "大剑+弯弓：打首领/精英额外+28%伤害",
-        atkPct = 0.24f, atkSpd = 0.18f
-    ),
-    JEWELED_GAUNTLET(
-        "jeweled_gauntlet", "法爆拳套", 0xFFAB47BC, "💎", false, "rod", "glove",
-        "攻击+22% · 暴击+26% · 暴伤+35%", "魔棒+拳套：法术与技能暴击爆发",
-        atkPct = 0.22f, critRate = 0.26f, critDmg = 0.35f
-    ),
-    SHOJIN(
-        "shojin", "连发长矛", 0xFF29B6F6, "🔱", false, "sword", "tear",
-        "攻击+20% · 攻速+26% · 破甲+18%", "大剑+水滴：均衡高频破甲神器",
-        atkPct = 0.20f, atkSpd = 0.26f, pierce = 0.18f
-    ),
-    LAST_WHISPER(
-        "last_whisper", "破甲神弓", 0xFFFB7185, "🎯", false, "bow", "glove",
-        "攻速+22% · 暴击+24%", "弯弓+拳套：暴击时碎甲30%",
-        atkSpd = 0.22f, critRate = 0.24f
-    ),
-    BLOOD_GOLD(
-        "blood_gold", "招财宝剑", 0xFFF59E0B, "🪙", false, "sword", "belt",
-        "攻击+28% · 掉落+12%", "大剑+腰带：每次命中额外+3金币",
-        atkPct = 0.28f, goldBonus = 0.12f
+        "giant_slayer", "末世破败刃", 0xFFE53935, "🩸", false, "sword", "bow",
+        "技能·末世：每次命中额外造成当前生命4%物伤",
+        "光明→当前生命6%物伤 · 血刃撕裂专克坦克与首领"
     ),
     STATIKK_SHIV(
-        "statikk_shiv", "闪电飞刃", 0xFF00B4D8, "⚡", false, "bow", "tear",
-        "攻速+28% · 破甲+14%", "弯弓+水滴：暴击触发连环闪电",
-        atkSpd = 0.28f, pierce = 0.14f
-    ),
-    MORELLO(
-        "morello", "灼烧宝书", 0xFFEF4444, "📕", false, "rod", "belt",
-        "攻击+24% · 射程+10%", "魔棒+腰带：命中附加真伤灼烧(叠3层)",
-        atkPct = 0.24f, rangePct = 0.10f
-    ),
-    BLUE_BUFF(
-        "blue_buff", "疾速水滴", 0xFF2563EB, "🔷", false, "tear", "tear",
-        "攻速+42% · 暴击+14% · 破甲+10%", "水滴+水滴：超高攻速引擎",
-        atkSpd = 0.42f, critRate = 0.14f, pierce = 0.10f
+        "statikk_shiv", "斯塔缇克电刀", 0xFF00B4D8, "⚡", false, "bow", "tear",
+        "技能·电刀：每3击弹射4名敌人110%法伤+破1盾碎甲",
+        "光明→每2击弹射5名165%法伤 · 高频清群破次数盾"
     ),
     RABADON(
-        "rabadon", "超级法帽", 0xFF7C3AED, "🎩", false, "rod", "rod",
-        "伤害+52% · 光环+12%", "魔棒+魔棒：简单粗暴大幅加伤害",
-        atkPct = 0.52f, auraAmp = 0.12f
+        "rabadon", "卢登的回响", 0xFF7C3AED, "🔮", false, "rod", "rod",
+        "技能·回响：每3击引爆1.85格145%法伤+4发追踪弹",
+        "光明→每2击引爆220%法伤+6发弹 · 奥术爆发核心"
+    ),
+    INFINITY_EDGE(
+        "infinity_edge", "无尽天罚剑", 0xFFFFA000, "🗡️", false, "sword", "glove",
+        "技能·天罚：每4击必暴天罚重劈240%真伤溅射",
+        "光明→每3击340%真伤暴劈 · 极致力大砖飞"
+    ),
+    GUINSOO(
+        "guinsoo", "鬼索幻影刃", 0xFFFF5722, "🔥", false, "rod", "bow",
+        "技能·幻影：满5击触发2发75%伤害幻影追击",
+        "光明→满5击触发3发110%幻影连击 · 连击神装"
+    ),
+    JEWELED_GAUNTLET(
+        "jeweled_gauntlet", "冥火破盾套", 0xFFAB47BC, "💎", false, "rod", "glove",
+        "技能·冥火：每次命中引爆55%额外法伤(对盾×2)",
+        "光明→85%额外法伤(对护盾×2) · 专炸法盾与物理盾"
+    ),
+    SHOJIN(
+        "shojin", "青龙疾风矛", 0xFF29B6F6, "🔱", false, "sword", "tear",
+        "技能·青龙：40%几率触发90%剑气斩并缩短冷却",
+        "光明→60%几率触发135%剑气 · 连招不停歇"
+    ),
+    LAST_WHISPER(
+        "last_whisper", "穿甲狙击弓", 0xFFFB7185, "🎯", false, "bow", "glove",
+        "技能·狙击：每3击射出160%真伤破甲箭(碎甲40%)",
+        "光明→每2击射出240%真伤箭 · 无视铁甲重炮"
+    ),
+    BLOOD_GOLD(
+        "blood_gold", "聚宝点金剑", 0xFFF59E0B, "🪙", false, "sword", "belt",
+        "技能·点金：命中+3金，击杀炸1.5格70%真伤再+8金",
+        "光明→命中+5金，击杀炸105%真伤+12金 · 印钞爆破"
+    ),
+    MORELLO(
+        "morello", "鬼书炼狱炎", 0xFFEF4444, "📕", false, "rod", "belt",
+        "技能·重伤：1.3格黑炎灼烧(5层)+封锁75%回血",
+        "光明→灼烧×1.5+1.7格黑炎 · 完克回血与重生怪"
+    ),
+    BLUE_BUFF(
+        "blue_buff", "蓝霸符瞬星", 0xFF2563EB, "🔷", false, "tear", "tear",
+        "技能·瞬星：每2击立即减65%冷却并射2发奥术飞星",
+        "光明→每2击减80%冷却并射3发90%飞星 · 机关枪模式"
     ),
     HURRICANE(
-        "hurricane", "双发旋风弓", 0xFF14B8A6, "🌀", false, "bow", "armor",
-        "攻速+24% · 暴击+12%", "弯弓+铁甲：35%概率额外再射一发",
-        atkSpd = 0.24f, critRate = 0.12f
+        "hurricane", "飓风分裂箭", 0xFF14B8A6, "🌀", false, "bow", "armor",
+        "技能·分裂：每次攻击额外向2名敌人射出65%追踪箭",
+        "光明→额外向3名敌人射出95%风箭 · 单体变群伤"
     ),
     SUNFIRE_AURA(
-        "sunfire_aura", "增益光环盾", 0xFFF97316, "☀️", false, "armor", "belt",
-        "射程+14% · 光环+26% · 攻击+12%", "铁甲+腰带：大幅强化周围炮塔",
-        rangePct = 0.14f, auraAmp = 0.26f, atkPct = 0.12f
+        "sunfire_aura", "日炎圣焰盾", 0xFFF97316, "☀️", false, "armor", "belt",
+        "技能·圣焰：每2.2s灼烧2.8格120%真伤并加速友塔",
+        "光明→每1.5s爆发180%圣焰震波 · 前排光环战神"
     ),
     FROZEN_HEART(
-        "frozen_heart", "寒冰铁甲", 0xFF0EA5E9, "❄️", false, "armor", "tear",
-        "破甲+22% · 攻速+14%", "铁甲+水滴：22%概率冰冻敌人1秒",
-        pierce = 0.22f, atkSpd = 0.14f
+        "frozen_heart", "极寒冰心甲", 0xFF0EA5E9, "❄️", false, "armor", "tear",
+        "技能·冰心：每3击引爆1.9格冰星减速55%+38%冰冻",
+        "光明→每2击引爆55%几率冰冻 · 全能强控装"
     ),
     SPATULA_CROWN(
-        "spatula_crown", "金铲铲皇冠", 0xFFFFB703, "👑", false, "spatula", "spatula",
-        "全属性+24% · 射程+12%", "金铲铲+任意散件：超强全能皇冠!",
-        atkPct = 0.26f, atkSpd = 0.24f, critRate = 0.18f, pierce = 0.18f, rangePct = 0.12f, goldBonus = 0.15f
+        "spatula_crown", "神雷金铲冠", 0xFFFFB703, "👑", false, "spatula", "spatula",
+        "技能·天雷：每4击落雷210%真伤破2盾晕+波末+25金",
+        "光明→每3击315%真伤破3盾+波末+38金 · 全能神冠"
     ),
     THIEVES_GLOVES(
-        "thieves_gloves", "万能手套", 0xFFDB2777, "🧤", false, "glove", "glove",
-        "攻+22% · 速+24% · 暴+28% · 破+16%", "拳套+拳套：综合全面强力装",
-        atkPct = 0.22f, atkSpd = 0.24f, critRate = 0.28f, pierce = 0.16f
+        "thieves_gloves", "星陨万能套", 0xFFDB2777, "🧤", false, "glove", "glove",
+        "技能·星陨：每击随机落雷/冰冻新星/碎甲/爆金币",
+        "光明→每击同时连发2种随机技能 · 惊喜百宝箱"
+    ),
+    CRIT_CONVERTER(
+        "crit_converter", "溢暴转攻刃", 0xFFE11D48, "💢", false, "glove", "armor",
+        "技能·溢暴转攻：超出100%暴击每1%转+3%攻击并触发真伤斩",
+        "光明→每溢出1%暴击转+4.5%攻击 · 暴击溢出流核心神装"
     );
 
     companion object {
@@ -356,7 +369,7 @@ data class MitamaSoul(
     val id: String,
     val set: MitamaSet,
     val slot: Int, // 1..3 for TFT equipment slots (normalized on equip)
-    val rarity: MitamaRarity, // COMMON/FINE = 散件, RARE/EPIC = 成装, MYTHIC = 光明至臻成装(×1.50)
+    val rarity: MitamaRarity, // COMMON/FINE = 散件, RARE/EPIC = 成装, MYTHIC = 光明至臻成装(×1.50技能威力)
     val level: Int, // unused (kept for DB compatibility)
     val mainType: MitamaStatType,
     val mainBaseValue: Float,
@@ -398,17 +411,11 @@ data class MitamaSoul(
     }
 
     fun summaryLine(): String {
-        val parts = mutableListOf<String>()
-        val m = tierMultiplier
-        if (set.atkPct > 0f) parts.add("攻+${(set.atkPct * m * 100).toInt()}%")
-        if (set.atkSpd > 0f) parts.add("速+${(set.atkSpd * m * 100).toInt()}%")
-        if (set.critRate > 0f) parts.add("暴+${(set.critRate * m * 100).toInt()}%")
-        if (set.critDmg > 0f) parts.add("暴伤+${(set.critDmg * m * 100).toInt()}%")
-        if (set.pierce > 0f) parts.add("破+${(set.pierce * m * 100).toInt()}%")
-        if (set.rangePct > 0f) parts.add("程+${(set.rangePct * m * 100).toInt()}%")
-        if (set.auraAmp > 0f) parts.add("环+${(set.auraAmp * m * 100).toInt()}%")
-        if (set.goldBonus > 0f) parts.add("金+${(set.goldBonus * m * 100).toInt()}%")
-        return parts.joinToString(" · ").ifEmpty { set.twoPieceDesc }
+        return if (isRadiant) {
+            "✨光明强化(×1.5)：${set.fourPieceDesc}"
+        } else {
+            set.twoPieceDesc
+        }
     }
 }
 
@@ -452,7 +459,8 @@ data class ComputedTowerStats(
     val goldBonus: Float,
     val activeTwoSets: List<MitamaSet>,
     val activeFourSet: MitamaSet?,
-    val radiantCount: Int = 0
+    val radiantCount: Int = 0,
+    val overcappedCrit: Float = 0f
 )
 
 enum class RelicId {
@@ -489,7 +497,7 @@ enum class MonsterKind(
     SHIELDED("次数盾怪", 2.45, 2.3, 0.52f, 1.30f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.20),
     SWARM("小飞鼠", 0.95, 0.85, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85),
     ELITE("尖角王", 7.2, 3.1, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 1.95),
-    BOSS("巨型首领", 26.0, 4.0, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 2.40)
+    BOSS("巨型首领", 19.0, 2.5, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 1.80)
 }
 
 data class Monster(
@@ -542,7 +550,8 @@ data class Monster(
     var impThrowUsed: Boolean = false,
     var tileAttackCooldown: Float = 0f,
     var lapsRemaining: Int = 0,
-    val isTreasure: Boolean = false
+    val isTreasure: Boolean = false,
+    var grievousWoundsTimer: Float = 0f
 ) {
     val shield: Double get() = physShield + magicShield + trueShield
     val maxShield: Double get() = maxPhysShield + maxMagicShield + maxTrueShield
@@ -638,7 +647,9 @@ data class TowerInstance(
     var overdriveTimer: Float = 0f,
     var guinsooStacks: Int = 0,
     var evolutions: List<TowerEvolution> = emptyList(),
-    var warDrumTimer: Float = 4.5f
+    var warDrumTimer: Float = 4.5f,
+    var attackCount: Int = 0,
+    var sunfireTimer: Float = 1.8f
 ) {
     /** Tower unlocks an evolution pick at Lv.5 and a second pick at Lv.10! */
     fun unlockedEvolutionCount(): Int = (if (level >= 5) 1 else 0) + (if (level >= 10) 1 else 0)
@@ -663,7 +674,8 @@ data class Projectile(
     val isCrit: Boolean,
     val pierce: Float,
     val effectHit: Float,
-    val goldPerHit: Int
+    val goldPerHit: Int,
+    val triggerEquipSkill: Boolean = false
 )
 
 data class BeamEffect(

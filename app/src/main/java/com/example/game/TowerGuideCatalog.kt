@@ -14,28 +14,28 @@ data class TowerGuideInfo(
 object TowerGuideCatalog {
     fun forType(type: TowerType): TowerGuideInfo = when (type) {
         TowerType.KUNAI -> TowerGuideInfo(
-            roleTag = "攻速辅助",
-            plainSummary = "既能快速点射打怪拆矿，还能让周围炮塔攻速+15%（可叠加）！",
-            placementTip = "紧挨着火箭炮、多重箭或手电筒摆放，便宜又全队提速。",
-            dmgStars = 2, rangeStars = 3, speedStars = 5, utilityLabel = "攻速环", utilityStars = 5
+            roleTag = "高性价比点射",
+            plainSummary = "攻速快、造价极低，前期清怪与顺手拆宝箱开局神塔！",
+            placementTip = "开局摆在出怪口或拐角直线处，40金轻松稳住前几波。",
+            dmgStars = 3, rangeStars = 3, speedStars = 5, utilityLabel = "速射", utilityStars = 4
         )
         TowerType.TALISMAN -> TowerGuideInfo(
-            roleTag = "暴击辅助",
-            plainSummary = "追踪星星必中不偏，同时给周围炮塔加暴击+12%、暴伤+25%和破甲+10%！",
-            placementTip = "放在输出塔群中心，整片核心火力暴击率与破甲肉眼可见暴涨。",
-            dmgStars = 2, rangeStars = 4, speedStars = 5, utilityLabel = "暴击环", utilityStars = 5
+            roleTag = "追踪法伤",
+            plainSummary = "发射法术追踪星星必中不偏，专克闪电兔和残影闪避怪！",
+            placementTip = "摆在弯道或高地中心，全图拦截残血逃跑怪。",
+            dmgStars = 3, rangeStars = 4, speedStars = 5, utilityLabel = "必中", utilityStars = 4
         )
         TowerType.GALE_FAN -> TowerGuideInfo(
-            roleTag = "全能拆矿",
-            plainSummary = "向四周一圈喷射太阳环清群拆金矿，还能给周围塔加射程+15%、攻击+10%、攻速+8%！",
-            placementTip = "放在被路线和宝箱围住的黄金位置，拆矿和给队友拓射程一举两得！",
-            dmgStars = 3, rangeStars = 3, speedStars = 3, utilityLabel = "全能环", utilityStars = 5
+            roleTag = "合体全能光环",
+            plainSummary = "六边形全能光环辅助！给周围塔加攻击/攻速/暴击/暴伤/破甲/射程，并能全周清矿掉阳光、每波生金！",
+            placementTip = "摆在核心输出塔群正中央！1座即可激活【光环阵】，2座直接拉满+55%光环倍率。",
+            dmgStars = 3, rangeStars = 4, speedStars = 3, utilityLabel = "全能环", utilityStars = 5
         )
         TowerType.LUCKY_CAT -> TowerGuideInfo(
-            roleTag = "打钱攻击环",
-            plainSummary = "攻击命中必掉+2金币且每波生利息，同时给周围炮塔加20%攻击力！",
-            placementTip = "前中期尽早架在输出塔旁，既帮主力加攻击又能疯狂滚动经济。",
-            dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "双收益", utilityStars = 5
+            roleTag = "已并入太阳花",
+            plainSummary = "原金元宝攻击环与每波生金能力已全部合并入「光环太阳花」。",
+            placementTip = "直接在辅助栏建造「光环太阳花」即可。",
+            dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "已合并", utilityStars = 4
         )
         TowerType.FROST_ORB -> TowerGuideInfo(
             roleTag = "群体减速",
@@ -44,10 +44,10 @@ object TowerGuideCatalog {
             dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "控制", utilityStars = 5
         )
         TowerType.POISON_LANTERN -> TowerGuideInfo(
-            roleTag = "剧毒破甲",
-            plainSummary = "范围挂上持续剧毒掉血，还自带15%破甲，专磨高血厚皮怪。",
-            placementTip = "放在路线前半段或逆流减速带上，怪兽边走边狂掉血。",
-            dmgStars = 3, rangeStars = 3, speedStars = 3, utilityLabel = "持续", utilityStars = 4
+            roleTag = "共用剧毒爆破",
+            plainSummary = "所有毒针塔共享中毒层数，叠满5层立刻爆掉目标当前生命3%法伤(可暴击)！",
+            placementTip = "放2~3座毒针塔分散或集中叠毒，打高血王怪暴击毒爆极爽。",
+            dmgStars = 3, rangeStars = 3, speedStars = 3, utilityLabel = "百分比", utilityStars = 5
         )
         TowerType.ARMOR_BREAKER -> TowerGuideInfo(
             roleTag = "碎甲眩晕",
@@ -63,7 +63,7 @@ object TowerGuideCatalog {
         )
         TowerType.FLAME_CANNON -> TowerGuideInfo(
             roleTag = "范围灼烧",
-            plainSummary = "炮弹落地炸一片，还会点燃怪兽每秒持续灼烧掉血。",
+            plainSummary = "炮弹落地炸一片，还会点燃怪兽每秒持续真伤灼烧掉血。",
             placementTip = "放在直线通道或双路交汇点，一发炸中越多怪越赚！",
             dmgStars = 4, rangeStars = 3, speedStars = 2, utilityLabel = "范围", utilityStars = 4
         )
@@ -75,8 +75,8 @@ object TowerGuideCatalog {
         )
         TowerType.FOXFIRE -> TowerGuideInfo(
             roleTag = "三箭齐发",
-            plainSummary = "一次射出3发必中追踪箭，清小怪和打首领都极稳。",
-            placementTip = "放在「瓶子炮」「金元宝」辅助光环旁边，三箭吃满加成极猛。",
+            plainSummary = "一次射出3发必中追踪箭，搭配末世/电刀等特效装备触发爆炸！",
+            placementTip = "紧挨着「光环太阳花」摆放，三箭吃满全能光环极猛。",
             dmgStars = 4, rangeStars = 4, speedStars = 3, utilityLabel = "多发", utilityStars = 5
         )
         TowerType.SOLAR_BEAM -> TowerGuideInfo(
@@ -87,15 +87,15 @@ object TowerGuideCatalog {
         )
         TowerType.METEOR_MORTAR -> TowerGuideInfo(
             roleTag = "超远重炮",
-            plainSummary = "超远射程重磅轰炸 + 35%破甲 + 灼烧，覆盖半张地图！",
-            placementTip = "放在后排角落就能跨路轰炸，挨着「瓶子炮」提速后直接起飞。",
+            plainSummary = "超远射程重磅轰炸 + 35%破甲 + 真伤灼烧，覆盖半张地图！",
+            placementTip = "放在后排角落就能跨路轰炸，挨着「光环太阳花」直接起飞。",
             dmgStars = 5, rangeStars = 5, speedStars = 1, utilityLabel = "范围", utilityStars = 5
         )
         TowerType.SUSANOO -> TowerGuideInfo(
             roleTag = "终极真伤",
-            plainSummary = "终极雷暴真伤连锁3目标，无视65%高额护甲，高层无尽核心！",
-            placementTip = "攒够钱放在黄金核心位，四周架满「金元宝/星星/瓶子炮」光环。",
-            dmgStars = 5, rangeStars = 4, speedStars = 3, utilityLabel = "破甲", utilityStars = 5
+            plainSummary = "终极雷暴真伤连锁3目标，无视护甲与法抗，高层无尽核心！",
+            placementTip = "攒够钱放在黄金核心位，四周摆满「光环太阳花」叠加光环。",
+            dmgStars = 5, rangeStars = 4, speedStars = 3, utilityLabel = "真伤", utilityStars = 5
         )
     }
 }

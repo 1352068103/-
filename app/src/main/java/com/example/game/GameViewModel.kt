@@ -1132,9 +1132,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val preferred = when (tower.type.category) {
-            TowerCategory.SUPPORT -> setOf(MitamaSet.SUNFIRE_AURA, MitamaSet.SPATULA_CROWN, MitamaSet.BLOOD_GOLD, MitamaSet.RABADON)
-            TowerCategory.CONTROL -> setOf(MitamaSet.FROZEN_HEART, MitamaSet.MORELLO, MitamaSet.BLUE_BUFF, MitamaSet.SHOJIN)
-            TowerCategory.ATTACK -> setOf(MitamaSet.INFINITY_EDGE, MitamaSet.GUINSOO, MitamaSet.GIANT_SLAYER, MitamaSet.JEWELED_GAUNTLET, MitamaSet.LAST_WHISPER, MitamaSet.HURRICANE, MitamaSet.STATIKK_SHIV)
+            TowerCategory.SUPPORT -> setOf(MitamaSet.SUNFIRE_AURA, MitamaSet.SPATULA_CROWN, MitamaSet.BLOOD_GOLD, MitamaSet.BLUE_BUFF)
+            TowerCategory.CONTROL -> setOf(MitamaSet.FROZEN_HEART, MitamaSet.MORELLO, MitamaSet.STATIKK_SHIV, MitamaSet.SPATULA_CROWN)
+            TowerCategory.ATTACK -> setOf(MitamaSet.CRIT_CONVERTER, MitamaSet.GIANT_SLAYER, MitamaSet.STATIKK_SHIV, MitamaSet.RABADON, MitamaSet.INFINITY_EDGE, MitamaSet.HURRICANE, MitamaSet.GUINSOO, MitamaSet.SHOJIN, MitamaSet.JEWELED_GAUNTLET, MitamaSet.LAST_WHISPER, MitamaSet.THIEVES_GLOVES)
         }
         val picked = available
             .sortedWith(

@@ -68,11 +68,11 @@ object MitamaGenerator {
     }
 
     /**
-     * Starter bundle so players immediately feel 金铲铲之战 equipment crafting & 3-slot gearing!
+     * Starter bundle so players immediately feel skill-based equipment (电刀/回响/末世 crafting)!
      */
     fun generateStarterSouls(): List<MitamaSoul> {
         return listOf(
-            generate(forcedSet = MitamaSet.INFINITY_EDGE, forcedSlot = 1, forcedRarity = MitamaRarity.EPIC),
+            generate(forcedSet = MitamaSet.STATIKK_SHIV, forcedSlot = 1, forcedRarity = MitamaRarity.EPIC),
             generate(forcedSet = MitamaSet.COMP_SWORD, forcedSlot = 2, forcedRarity = MitamaRarity.FINE),
             generate(forcedSet = MitamaSet.COMP_BOW, forcedSlot = 3, forcedRarity = MitamaRarity.COMMON),
             generate(forcedSet = MitamaSet.COMP_ROD, forcedSlot = 1, forcedRarity = MitamaRarity.COMMON),
@@ -88,42 +88,20 @@ object MitamaGenerator {
     }
 
     fun computeBonus(souls: List<MitamaSoul>): ComputedMitamaBonus {
-        var atkPct = 0f
-        var atkSpd = 0f
-        var critRate = 0f
-        var critDmg = 0f
-        var pierce = 0f
-        var rangePct = 0f
-        var auraAmp = 0f
-        var goldBonus = 0f
-        var radiantCount = 0
-
-        souls.take(3).forEach { soul ->
-            val mult = soul.tierMultiplier
-            if (soul.isRadiant) radiantCount++
-            val item = soul.set
-            atkPct += item.atkPct * mult
-            atkSpd += item.atkSpd * mult
-            critRate += item.critRate * mult
-            critDmg += item.critDmg * mult
-            pierce += item.pierce * mult
-            rangePct += item.rangePct * mult
-            auraAmp += item.auraAmp * mult
-            goldBonus += item.goldBonus * mult
-        }
-
-        val itemSets = souls.take(3).map { it.set }
+        val equipped = souls.take(3)
+        val radiantCount = equipped.count { it.isRadiant }
+        val itemSets = equipped.map { it.set }
         return ComputedMitamaBonus(
             atkFlat = 0.0,
-            atkPct = atkPct,
-            atkSpdPct = atkSpd,
-            critRate = critRate,
-            critDmg = critDmg,
-            pierce = pierce,
-            rangePct = rangePct,
-            auraAmp = auraAmp,
+            atkPct = 0f,
+            atkSpdPct = 0f,
+            critRate = 0f,
+            critDmg = 0f,
+            pierce = 0f,
+            rangePct = 0f,
+            auraAmp = 0f,
             effectHit = 0f,
-            goldBonus = goldBonus,
+            goldBonus = 0f,
             activeTwoSets = itemSets,
             activeFourSet = itemSets.firstOrNull { !it.isComponent },
             radiantCount = radiantCount

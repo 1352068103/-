@@ -16,8 +16,7 @@ object MapDefinitions {
             var cy = y1
             if (result.isEmpty()) result.add(cx to cy)
             while (cx != x2 || cy != y2) {
-                cx += dx
-                cy += dy
+                if (cx != x2) cx += dx else cy += dy
                 result.add(cx to cy)
             }
         }
@@ -25,73 +24,61 @@ object MapDefinitions {
     }
 
     /**
-     * Helper to construct a Y-shaped dual-entry map: two arms merge immediately into
-     * one shared trunk with multiple perpendicular crossing loops leading to the core.
-     */
-    private fun buildYPaths(
-        arm1: List<Pair<Int, Int>>,
-        arm2: List<Pair<Int, Int>>,
-        trunk: List<Pair<Int, Int>>
-    ): List<List<Pair<Int, Int>>> {
-        return listOf(
-            buildPath(arm1 + trunk.drop(1)),
-            buildPath(arm2 + trunk.drop(1))
-        )
-    }
-
-    /**
-     * Map 1: 「阳光果园」 - Y形双口合流 · 单主干3大交叉回环
+     * Map 1: 「阳光果园」 (22x7)
+     * 拓扑：双门DNA交叉双螺旋（南北双口交替穿插，构筑3座中心孤岛，终局汇流右端）
      */
     val SUNNY_ORCHARD: GameMapDef = run {
-        val cols = 24
-        val rows = 6
-        val trunk = listOf(
-            2 to 2, 7 to 2, 7 to 0, 4 to 0, 4 to 4,
-            13 to 4, 13 to 1, 10 to 1, 10 to 5,
-            19 to 5, 19 to 0, 16 to 0, 16 to 3, 22 to 3
+        val cols = 22
+        val rows = 7
+        val northRoute = buildPath(
+            listOf(
+                0 to 1, 4 to 1, 4 to 5, 10 to 5, 10 to 1, 16 to 1, 16 to 3, 21 to 3
+            )
         )
-        val paths = buildYPaths(
-            arm1 = listOf(0 to 0, 2 to 0, 2 to 2),
-            arm2 = listOf(0 to 5, 2 to 5, 2 to 2),
-            trunk = trunk
+        val southRoute = buildPath(
+            listOf(
+                0 to 5, 7 to 5, 7 to 1, 13 to 1, 13 to 5, 18 to 5, 18 to 3, 21 to 3
+            )
         )
+        val paths = listOf(northRoute, southRoute)
         val pathSet = paths.flatten().toSet()
+
         val water = setOf(
-            0 to 2, 0 to 3, 23 to 0, 23 to 5
+            0 to 3, 1 to 3, 20 to 0, 21 to 0, 20 to 6, 21 to 6
         ).filterNot { it in pathSet }.toSet()
 
         val trees = setOf(
-            1 to 1, 1 to 4, 14 to 0, 21 to 0, 23 to 2
+            0 to 0, 2 to 0, 19 to 1, 19 to 5, 21 to 1, 21 to 5
         ).filterNot { it in pathSet || it in water }.toSet()
 
         val obstacles = listOf(
-            Triple(5, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(6, 1, ObstacleKind.STONE_LANTERN),
             Triple(5, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(8, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(11, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(12, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(14, 2, ObstacleKind.BAMBOO_CLUMP),
-            Triple(17, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(18, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(17, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(18, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(20, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(21, 2, ObstacleKind.STONE_LANTERN),
-            Triple(20, 4, ObstacleKind.SHRINE_SEAL),
-            Triple(6, 5, ObstacleKind.GOLDEN_CHEST),
-            Triple(8, 5, ObstacleKind.MOSS_ROCK),
-            Triple(15, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(3, 3, ObstacleKind.GOLDEN_CHEST)
+            Triple(6, 3, ObstacleKind.SHRINE_SEAL),
+            Triple(8, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(9, 3, ObstacleKind.STONE_LANTERN),
+            Triple(11, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(12, 3, ObstacleKind.SHRINE_SEAL),
+            Triple(14, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(15, 3, ObstacleKind.BAMBOO_CLUMP),
+            Triple(5, 0, ObstacleKind.GOLDEN_CHEST),
+            Triple(8, 0, ObstacleKind.GOLDEN_CHEST),
+            Triple(11, 0, ObstacleKind.MOSS_ROCK),
+            Triple(15, 0, ObstacleKind.GOLDEN_CHEST),
+            Triple(5, 6, ObstacleKind.GOLDEN_CHEST),
+            Triple(9, 6, ObstacleKind.GOLDEN_CHEST),
+            Triple(12, 6, ObstacleKind.STONE_LANTERN),
+            Triple(15, 6, ObstacleKind.GOLDEN_CHEST),
+            Triple(2, 3, ObstacleKind.SHRINE_SEAL),
+            Triple(17, 1, ObstacleKind.GOLDEN_CHEST)
         )
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
         val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
-            listOf(5 to 0, 6 to 0, 11 to 1, 12 to 1, 17 to 0, 18 to 0).forEach {
+            listOf(1 to 1, 2 to 1, 1 to 5, 2 to 5).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(6 to 4, 7 to 4, 8 to 4, 12 to 5, 13 to 5, 14 to 5, 17 to 3, 18 to 3).forEach {
+            listOf(19 to 3, 20 to 3, 11 to 1, 12 to 1).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -99,7 +86,7 @@ object MapDefinitions {
         GameMapDef(
             id = "sakura_garden",
             name = "阳光果园",
-            subtitle = "Y形双口合流 · 单路3回环+传送带",
+            subtitle = "双路交叉螺旋 · 3座孤岛穿插交锋",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -112,56 +99,61 @@ object MapDefinitions {
     }
 
     /**
-     * Map 2: 「黄金沙洲」 - Y形双口合流 · 单主干3大沙漠回环
+     * Map 2: 「黄金沙洲」 (23x7)
+     * 拓扑：太极沙漏 · 东西双龙对角夹击中央绿洲之心 (11, 3)
      */
     val GOLDEN_DESERT: GameMapDef = run {
-        val cols = 24
-        val rows = 6
-        val trunk = listOf(
-            3 to 3, 8 to 3, 8 to 0, 5 to 0, 5 to 5,
-            14 to 5, 14 to 0, 11 to 0, 11 to 3,
-            20 to 3, 20 to 1, 17 to 1, 17 to 5, 22 to 5, 22 to 2
+        val cols = 23
+        val rows = 7
+        val westPincer = buildPath(
+            listOf(
+                0 to 0, 8 to 0, 8 to 2, 2 to 2, 2 to 6, 9 to 6, 9 to 4, 11 to 4, 11 to 3
+            )
         )
-        val paths = buildYPaths(
-            arm1 = listOf(0 to 1, 3 to 1, 3 to 3),
-            arm2 = listOf(0 to 5, 3 to 5, 3 to 3),
-            trunk = trunk
+        val eastPincer = buildPath(
+            listOf(
+                22 to 6, 14 to 6, 14 to 4, 20 to 4, 20 to 0, 13 to 0, 13 to 2, 11 to 2, 11 to 3
+            )
         )
+        val paths = listOf(westPincer, eastPincer)
         val pathSet = paths.flatten().toSet()
+
         val water = setOf(
-            0 to 0, 0 to 3, 23 to 0, 23 to 5
+            10 to 3, 12 to 3, 0 to 6, 22 to 0
         ).filterNot { it in pathSet }.toSet()
 
         val trees = setOf(
-            1 to 2, 1 to 4, 9 to 0, 16 to 0, 23 to 2
+            0 to 3, 0 to 5, 22 to 1, 22 to 3, 11 to 0, 11 to 6
         ).filterNot { it in pathSet || it in water }.toSet()
 
         val obstacles = listOf(
-            Triple(6, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(7, 2, ObstacleKind.STONE_LANTERN),
-            Triple(6, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(9, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(12, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(13, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(12, 4, ObstacleKind.MOSS_ROCK),
-            Triple(15, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(18, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(19, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(18, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(21, 3, ObstacleKind.BAMBOO_CLUMP),
-            Triple(21, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(16, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(9, 4, ObstacleKind.SHRINE_SEAL),
-            Triple(4, 2, ObstacleKind.GOLDEN_CHEST)
+            Triple(4, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(6, 1, ObstacleKind.STONE_LANTERN),
+            Triple(4, 4, ObstacleKind.GOLDEN_CHEST),
+            Triple(6, 4, ObstacleKind.SHRINE_SEAL),
+            Triple(5, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(7, 3, ObstacleKind.BAMBOO_CLUMP),
+            Triple(3, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(10, 1, ObstacleKind.SHRINE_SEAL),
+            Triple(12, 5, ObstacleKind.SHRINE_SEAL),
+            Triple(16, 2, ObstacleKind.SHRINE_SEAL),
+            Triple(18, 2, ObstacleKind.GOLDEN_CHEST),
+            Triple(15, 3, ObstacleKind.BAMBOO_CLUMP),
+            Triple(17, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(16, 5, ObstacleKind.STONE_LANTERN),
+            Triple(18, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(19, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(10, 5, ObstacleKind.MOSS_ROCK),
+            Triple(12, 1, ObstacleKind.MOSS_ROCK)
         )
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
         val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
-            listOf(6 to 0, 7 to 0, 12 to 0, 13 to 0, 18 to 1, 19 to 1).forEach {
+            listOf(4 to 2, 5 to 2, 17 to 4, 18 to 4).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(7 to 5, 8 to 5, 9 to 5, 10 to 5, 12 to 3, 13 to 3, 18 to 5, 19 to 5).forEach {
+            listOf(5 to 6, 6 to 6, 16 to 0, 17 to 0).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -169,7 +161,7 @@ object MapDefinitions {
         GameMapDef(
             id = "golden_desert",
             name = "黄金沙洲",
-            subtitle = "Y形双口合流 · 单路3回环+流沙带",
+            subtitle = "东西双龙夹击 · 守卫中央绿洲之心",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -182,57 +174,60 @@ object MapDefinitions {
     }
 
     /**
-     * Map 3: 「冰晶雪谷」 - Y形双口合流 · 单主干4重冰环折返
+     * Map 3: 「冰晶雪谷」 (23x7)
+     * 拓扑：三叉星芒汇流 · 北/西/南三方同时涌入星芒节点 (12, 3)，汇合后直穿右端折线
      */
     val FROST_VALLEY: GameMapDef = run {
-        val cols = 24
-        val rows = 6
-        val trunk = listOf(
-            1 to 2, 6 to 2, 6 to 0, 3 to 0, 3 to 5,
-            11 to 5, 11 to 0, 8 to 0, 8 to 3,
-            16 to 3, 16 to 0, 13 to 0, 13 to 5,
-            21 to 5, 21 to 1, 18 to 1, 18 to 3, 23 to 3
+        val cols = 23
+        val rows = 7
+        val finalGauntlet = listOf(12 to 3, 15 to 3, 15 to 1, 19 to 1, 19 to 5, 21 to 5, 21 to 3)
+        val northRoute = buildPath(
+            listOf(3 to 0, 3 to 2, 8 to 2, 8 to 0, 12 to 0, 12 to 3) + finalGauntlet.drop(1)
         )
-        val paths = buildYPaths(
-            arm1 = listOf(0 to 0, 1 to 0, 1 to 2),
-            arm2 = listOf(0 to 4, 1 to 4, 1 to 2),
-            trunk = trunk
+        val westRoute = buildPath(
+            listOf(0 to 3, 5 to 3, 5 to 4, 9 to 4, 9 to 3, 12 to 3) + finalGauntlet.drop(1)
         )
+        val southRoute = buildPath(
+            listOf(3 to 6, 3 to 5, 7 to 5, 7 to 6, 12 to 6, 12 to 3) + finalGauntlet.drop(1)
+        )
+        val paths = listOf(northRoute, westRoute, southRoute)
         val pathSet = paths.flatten().toSet()
+
         val water = setOf(
-            0 to 2, 0 to 5, 23 to 0, 23 to 5
+            0 to 0, 0 to 6, 17 to 3, 22 to 0, 22 to 6
         ).filterNot { it in pathSet }.toSet()
 
         val trees = setOf(
-            2 to 1, 7 to 0, 12 to 0, 17 to 0, 22 to 0
+            1 to 0, 1 to 6, 13 to 0, 14 to 6, 22 to 1, 22 to 5
         ).filterNot { it in pathSet || it in water }.toSet()
 
         val obstacles = listOf(
-            Triple(4, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(5, 1, ObstacleKind.SHRINE_SEAL),
-            Triple(4, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(5, 4, ObstacleKind.STONE_LANTERN),
-            Triple(9, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(10, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(9, 4, ObstacleKind.MOSS_ROCK),
+            Triple(5, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(6, 1, ObstacleKind.SHRINE_SEAL),
+            Triple(10, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(11, 2, ObstacleKind.STONE_LANTERN),
+            Triple(2, 2, ObstacleKind.GOLDEN_CHEST),
+            Triple(2, 4, ObstacleKind.MOSS_ROCK),
+            Triple(7, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(10, 4, ObstacleKind.SHRINE_SEAL),
+            Triple(11, 4, ObstacleKind.GOLDEN_CHEST),
+            Triple(5, 6, ObstacleKind.GOLDEN_CHEST),
+            Triple(9, 5, ObstacleKind.BAMBOO_CLUMP),
             Triple(14, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(15, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(14, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(15, 4, ObstacleKind.BAMBOO_CLUMP),
-            Triple(19, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(20, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(19, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(20, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(7, 4, ObstacleKind.GOLDEN_CHEST)
+            Triple(17, 2, ObstacleKind.SHRINE_SEAL),
+            Triple(17, 4, ObstacleKind.GOLDEN_CHEST),
+            Triple(16, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(20, 2, ObstacleKind.STONE_LANTERN),
+            Triple(20, 4, ObstacleKind.GOLDEN_CHEST)
         )
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
         val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
-            listOf(4 to 0, 5 to 0, 9 to 0, 10 to 0, 14 to 0, 15 to 0, 19 to 1, 20 to 1).forEach {
+            listOf(9 to 0, 10 to 0, 9 to 6, 10 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(5 to 5, 6 to 5, 7 to 5, 15 to 5, 16 to 5, 17 to 5, 19 to 3, 20 to 3).forEach {
+            listOf(16 to 1, 17 to 1, 19 to 3, 19 to 4).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -240,7 +235,7 @@ object MapDefinitions {
         GameMapDef(
             id = "frost_valley",
             name = "冰晶雪谷",
-            subtitle = "Y形双口合流 · 单路4回环+冰滑带",
+            subtitle = "北西南三路星芒 · 单核节点交汇",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -253,56 +248,56 @@ object MapDefinitions {
     }
 
     /**
-     * Map 4: 「樱花秘境」 - Y形双口合流 · 单主干3大风车樱环
+     * Map 4: 「樱花秘境」 (22x7)
+     * 拓扑：双环樱花大螺旋 · 外环绕城一整圈再盘旋潜入内环神社之心 (11, 3)
      */
     val SAKURA_SANCTUARY: GameMapDef = run {
-        val cols = 24
-        val rows = 6
-        val trunk = listOf(
-            2 to 3, 9 to 3, 9 to 0, 5 to 0, 5 to 5,
-            13 to 5, 13 to 1, 11 to 1, 11 to 4,
-            18 to 4, 18 to 0, 15 to 0, 15 to 2, 22 to 2
+        val cols = 22
+        val rows = 7
+        val spiralRoute = buildPath(
+            listOf(
+                1 to 0, 19 to 0, 19 to 6, 2 to 6, 2 to 2, 16 to 2, 16 to 4, 7 to 4, 7 to 3, 11 to 3
+            )
         )
-        val paths = buildYPaths(
-            arm1 = listOf(0 to 0, 2 to 0, 2 to 3),
-            arm2 = listOf(0 to 5, 2 to 5, 2 to 3),
-            trunk = trunk
-        )
+        val paths = listOf(spiralRoute)
         val pathSet = paths.flatten().toSet()
+
         val water = setOf(
-            0 to 2, 0 to 3, 23 to 0, 23 to 5
+            0 to 3, 0 to 4, 21 to 2, 21 to 3, 13 to 3, 14 to 3
         ).filterNot { it in pathSet }.toSet()
 
         val trees = setOf(
-            1 to 1, 1 to 4, 10 to 0, 19 to 0, 23 to 4
+            0 to 0, 0 to 6, 21 to 0, 21 to 6, 1 to 5, 20 to 1
         ).filterNot { it in pathSet || it in water }.toSet()
 
         val obstacles = listOf(
-            Triple(6, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(7, 2, ObstacleKind.STONE_LANTERN),
-            Triple(8, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(6, 4, ObstacleKind.SHRINE_SEAL),
-            Triple(8, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(12, 2, ObstacleKind.GOLDEN_CHEST),
+            Triple(5, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(8, 1, ObstacleKind.STONE_LANTERN),
+            Triple(11, 1, ObstacleKind.SHRINE_SEAL),
+            Triple(14, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(17, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(18, 3, ObstacleKind.BAMBOO_CLUMP),
+            Triple(18, 4, ObstacleKind.GOLDEN_CHEST),
+            Triple(5, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(8, 5, ObstacleKind.SHRINE_SEAL),
+            Triple(11, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(14, 5, ObstacleKind.STONE_LANTERN),
+            Triple(17, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(4, 3, ObstacleKind.SHRINE_SEAL),
+            Triple(5, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(9, 3, ObstacleKind.MOSS_ROCK),
             Triple(12, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(14, 2, ObstacleKind.BAMBOO_CLUMP),
-            Triple(16, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(17, 1, ObstacleKind.SHRINE_SEAL),
-            Triple(16, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(17, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(20, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(20, 3, ObstacleKind.SHRINE_SEAL),
-            Triple(21, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(3, 1, ObstacleKind.MOSS_ROCK)
+            Triple(15, 3, ObstacleKind.GOLDEN_CHEST),
+            Triple(1, 2, ObstacleKind.GOLDEN_CHEST)
         )
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
         val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
-            listOf(6 to 0, 7 to 0, 8 to 0, 16 to 0, 17 to 0).forEach {
+            listOf(9 to 0, 10 to 0, 11 to 0, 10 to 6, 11 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(7 to 5, 8 to 5, 9 to 5, 14 to 4, 15 to 4, 16 to 4, 19 to 2, 20 to 2).forEach {
+            listOf(10 to 2, 11 to 2, 12 to 2, 9 to 4, 10 to 4).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -310,7 +305,7 @@ object MapDefinitions {
         GameMapDef(
             id = "sakura_sanctuary",
             name = "樱花秘境",
-            subtitle = "Y形双口合流 · 单路3风车回环",
+            subtitle = "双环落英螺旋 · 71格超长盘旋迷阵",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -323,57 +318,53 @@ object MapDefinitions {
     }
 
     /**
-     * Map 5: 「熔岩堡垒」 - Y形双口合流 · 单主干4重烈焰回环
+     * Map 5: 「熔岩堡垒」 (23x7)
+     * 拓扑：四面围城 · 四角火山闸门全开，折返后经东西双熔岩大桥围攻中央王座 (11, 3)
      */
     val VOLCANO_FORTRESS: GameMapDef = run {
-        val cols = 24
-        val rows = 6
-        val trunk = listOf(
-            2 to 2, 7 to 2, 7 to 0, 4 to 0, 4 to 5,
-            10 to 5, 10 to 1, 8 to 1, 8 to 3,
-            15 to 3, 15 to 0, 12 to 0, 12 to 5,
-            20 to 5, 20 to 0, 17 to 0, 17 to 3, 22 to 3
-        )
-        val paths = buildYPaths(
-            arm1 = listOf(0 to 1, 2 to 1, 2 to 2),
-            arm2 = listOf(0 to 4, 2 to 4, 2 to 2),
-            trunk = trunk
-        )
+        val cols = 23
+        val rows = 7
+        val nwSiege = buildPath(listOf(0 to 0, 10 to 0, 10 to 2, 4 to 2, 4 to 3, 11 to 3))
+        val swSiege = buildPath(listOf(0 to 6, 10 to 6, 10 to 4, 4 to 4, 4 to 3, 11 to 3))
+        val neSiege = buildPath(listOf(22 to 0, 12 to 0, 12 to 2, 18 to 2, 18 to 3, 11 to 3))
+        val seSiege = buildPath(listOf(22 to 6, 12 to 6, 12 to 4, 18 to 4, 18 to 3, 11 to 3))
+        val paths = listOf(nwSiege, swSiege, neSiege, seSiege)
         val pathSet = paths.flatten().toSet()
+
         val water = setOf(
-            0 to 0, 0 to 5, 23 to 0, 23 to 5
+            11 to 0, 11 to 6, 0 to 3, 22 to 3
         ).filterNot { it in pathSet }.toSet()
 
         val trees = setOf(
-            1 to 0, 11 to 0, 16 to 0, 21 to 0, 23 to 1
+            11 to 2, 11 to 4, 0 to 1, 0 to 5, 22 to 1, 22 to 5
         ).filterNot { it in pathSet || it in water }.toSet()
 
         val obstacles = listOf(
-            Triple(5, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(3, 1, ObstacleKind.GOLDEN_CHEST),
             Triple(6, 1, ObstacleKind.SHRINE_SEAL),
-            Triple(5, 3, ObstacleKind.GOLDEN_CHEST),
-            Triple(6, 4, ObstacleKind.STONE_LANTERN),
-            Triple(9, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(9, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(13, 1, ObstacleKind.SHRINE_SEAL),
-            Triple(14, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(13, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(14, 4, ObstacleKind.BAMBOO_CLUMP),
-            Triple(18, 1, ObstacleKind.GOLDEN_CHEST),
-            Triple(19, 2, ObstacleKind.SHRINE_SEAL),
-            Triple(18, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(19, 4, ObstacleKind.GOLDEN_CHEST),
-            Triple(21, 2, ObstacleKind.GOLDEN_CHEST),
-            Triple(3, 3, ObstacleKind.MOSS_ROCK)
+            Triple(8, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(3, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(6, 5, ObstacleKind.STONE_LANTERN),
+            Triple(8, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(14, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(16, 1, ObstacleKind.SHRINE_SEAL),
+            Triple(19, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(14, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(16, 5, ObstacleKind.BAMBOO_CLUMP),
+            Triple(19, 5, ObstacleKind.GOLDEN_CHEST),
+            Triple(2, 3, ObstacleKind.SHRINE_SEAL),
+            Triple(20, 3, ObstacleKind.SHRINE_SEAL),
+            Triple(11, 1, ObstacleKind.GOLDEN_CHEST),
+            Triple(11, 5, ObstacleKind.GOLDEN_CHEST)
         )
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
         val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
-            listOf(5 to 0, 6 to 0, 13 to 0, 14 to 0, 18 to 0, 19 to 0).forEach {
+            listOf(5 to 0, 6 to 0, 5 to 6, 6 to 6, 16 to 0, 17 to 0, 16 to 6, 17 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(5 to 5, 6 to 5, 7 to 5, 13 to 5, 14 to 5, 15 to 5, 18 to 3, 19 to 3).forEach {
+            listOf(7 to 3, 8 to 3, 9 to 3, 13 to 3, 14 to 3, 15 to 3).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -381,7 +372,7 @@ object MapDefinitions {
         GameMapDef(
             id = "volcano_fortress",
             name = "熔岩堡垒",
-            subtitle = "Y形双口合流 · 单路4烈焰回环",
+            subtitle = "四角围攻王座 · 东西熔岩双桥决战",
             cols = cols,
             rows = rows,
             paths = paths,

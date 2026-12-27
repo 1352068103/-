@@ -15,36 +15,32 @@ import kotlin.math.roundToInt
 object BalanceFormulas {
 
     /**
-     * Progressive infinite scaling multiplier (doubles every 11 waves):
+     * Progressive infinite scaling multiplier (doubles every 16 waves):
      * Wave 1  -> 1.00x
-     * Wave 12 -> 2.00x
-     * Wave 23 -> 4.00x
-     * Wave 34 -> 8.00x ...
+     * Wave 17 -> 2.00x
+     * Wave 33 -> 4.00x
+     * Wave 49 -> 8.00x ...
      */
     fun twentyWaveDoubleMultiplier(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
-        return 2.0.pow(w / 10.0)
+        return 2.0.pow(w / 16.0)
     }
 
     fun monsterBaseHp(wave: Int): Double {
         val w = (wave - 1).coerceAtLeast(0)
         val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyRamp = 1.0 + w * 0.44 + w * w * 0.012
+        val earlyRamp = 1.0 + w * 0.42 + w * w * 0.008
         return (310.0 * earlyRamp * tierDouble)
     }
 
     fun monsterBaseArmor(wave: Int): Double {
-        val w = (wave - 1).coerceAtLeast(0)
-        val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyBase = 32.0 + w * 4.8
-        return earlyBase * tierDouble
+        val w = (wave - 1).coerceAtLeast(0).toDouble()
+        return 30.0 + w * 4.5 + kotlin.math.sqrt(w) * 14.0
     }
 
     fun monsterBaseMagicResist(wave: Int): Double {
-        val w = (wave - 1).coerceAtLeast(0)
-        val tierDouble = twentyWaveDoubleMultiplier(wave)
-        val earlyBase = 22.0 + w * 3.2
-        return earlyBase * tierDouble
+        val w = (wave - 1).coerceAtLeast(0).toDouble()
+        return 20.0 + w * 3.0 + kotlin.math.sqrt(w) * 9.0
     }
 
     fun monsterCountForWave(wave: Int): Int {
@@ -62,7 +58,7 @@ object BalanceFormulas {
      * Anti-inflation gold per kill: grows logarithmically so wave 100 doesn't drop 10,000 coins per creep!
      */
     fun goldPerKill(wave: Int, kind: MonsterKind, goldBonusPct: Float): Int {
-        val base = 2.6 + ln(1.0 + wave * 0.9) * 1.50
+        val base = 2.6 + ln(1.0 + wave * 0.9) * 1.50 + (wave * 0.12).coerceAtMost(14.0)
         val raw = base * kind.goldMult * (1f + goldBonusPct)
         return raw.roundToInt().coerceAtLeast(2)
     }
@@ -71,8 +67,8 @@ object BalanceFormulas {
      * Modest wave-clear bonus (also anti-inflationary).
      */
     fun waveClearGold(wave: Int): Int {
-        val bonus = 16.0 + ln(1.0 + wave) * 9.5 + (wave * 0.45).coerceAtMost(45.0)
-        val bossBonus = if (wave % 10 == 0) 35.0 else 0.0
+        val bonus = 16.0 + ln(1.0 + wave) * 9.5 + (wave * 0.75).coerceAtMost(90.0)
+        val bossBonus = if (wave % 10 == 0) 45.0 else 0.0
         return (bonus + bossBonus).roundToInt()
     }
 
@@ -94,7 +90,7 @@ object BalanceFormulas {
         if (level <= 1) return baseDamage
         val lv = level - 1
         val milestone = floor(lv / 10.0)
-        return baseDamage * (1.0 + lv * 0.36) * 1.28.pow(milestone)
+        return baseDamage * (1.0 + lv * 0.40) * 1.32.pow(milestone)
     }
 
     /**

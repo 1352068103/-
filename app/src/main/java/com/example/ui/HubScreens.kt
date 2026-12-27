@@ -1279,7 +1279,7 @@ private fun ShopTabContent(
                                 selectedItem.twoPieceDesc,
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

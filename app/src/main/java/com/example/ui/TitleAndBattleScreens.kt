@@ -106,6 +106,7 @@ import com.example.game.GameEngine
 import com.example.game.GameSnapshot
 import com.example.game.GameStatus
 import com.example.game.MapDefinitions
+import com.example.game.MitamaSet
 import com.example.game.MitamaSoul
 import com.example.game.Monster
 import com.example.game.ObstacleKind
@@ -1075,7 +1076,7 @@ fun BattleScreen(
 
                     // Sunny Cream Horizontal Tower Cards
                     val towersInCat = remember(ui.selectedCategory) {
-                        TowerType.entries.filter { it.category == ui.selectedCategory }
+                        TowerType.BUILDABLE.filter { it.category == ui.selectedCategory }
                     }
                     LazyRow(
                         modifier = Modifier.weight(1f),
@@ -1581,11 +1582,18 @@ private fun TowerInspectorCard(
             }
             Text(
                 buildString {
-                    append("攻${BalanceFormulas.formatCompact(stats.damage)} 速${String.format("%.2f", stats.attackRate)} 暴${(stats.critRate * 100).toInt()}% 破${(stats.pierce * 100).toInt()}%")
+                    val critStr = if (stats.overcappedCrit > 0f) {
+                        val convTag = if (MitamaSet.CRIT_CONVERTER in stats.activeTwoSets) "→攻" else ""
+                        "暴100%(溢${(stats.overcappedCrit * 100).toInt()}%$convTag)"
+                    } else {
+                        "暴${(stats.critRate * 100).toInt()}%"
+                    }
+                    append("攻${BalanceFormulas.formatCompact(stats.damage)} 速${String.format("%.2f", stats.attackRate)} $critStr 破${(stats.pierce * 100).toInt()}%")
                     if (tower.type.emitsAura) {
-                        append(" · 环")
-                        if (stats.emitAtkBonus > 0f) append("+攻${(stats.emitAtkBonus * 100).toInt()}%")
-                        if (stats.emitSpdBonus > 0f) append("+速${(stats.emitSpdBonus * 100).toInt()}%")
+                        append(" · 全能环+${(stats.emitAtkBonus * 100).toInt()}%攻/${(stats.emitSpdBonus * 100).toInt()}%速/${(stats.emitCritRateBonus * 100).toInt()}%暴/${(stats.emitRangeBonus * 100).toInt()}%程")
+                    }
+                    if (equippedSouls.isNotEmpty()) {
+                        append(" · 技:${equippedSouls.joinToString("/") { it.set.displayName }}")
                     }
                 },
                 color = ChocoMuted,
@@ -1991,6 +1999,7 @@ private fun TowerDetailPopupDialog(
     val spd = liveStats?.attackRate ?: type.attackRate
     val rng = liveStats?.rangeTiles ?: type.rangeTiles
     val crit = liveStats?.critRate ?: 0.05f
+    val overcapped = liveStats?.overcappedCrit ?: 0f
     val critDmg = liveStats?.critDmg ?: 1.5f
     val pierce = liveStats?.pierce ?: type.basePierce
     val dps = dmg * spd * type.multiTargets.coerceAtLeast(1)
@@ -2139,7 +2148,8 @@ private fun TowerDetailPopupDialog(
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             StatMiniChip("攻速", "${String.format("%.2f", spd)}次/秒", JellyGreenDark, Modifier.weight(1f))
-                            StatMiniChip("暴击", "${(crit * 100).toInt()}% (${(critDmg * 100).toInt()}%)", JellyPinkDark, Modifier.weight(1f))
+                            val critLabel = if (overcapped > 0f) "100%+溢${(overcapped * 100).toInt()}% (${(critDmg * 100).toInt()}%)" else "${(crit * 100).toInt()}% (${(critDmg * 100).toInt()}%)"
+                            StatMiniChip("暴击", critLabel, JellyPinkDark, Modifier.weight(1f))
                             StatMiniChip("无视护甲", "${(pierce * 100).toInt()}%", JellyPurpleDark, Modifier.weight(1f))
                         }
                     }
@@ -2170,11 +2180,17 @@ private fun TowerDetailPopupDialog(
                     if (type.poisonDpsRatio > 0f) add("共用剧毒·满5层立刻爆3%当前生命法伤")
                     if (type.armorShredRatio > 0f) add("碎甲-${(type.armorShredRatio * 100).toInt()}%")
                     if (type.stunChance > 0f) add("眩晕${(type.stunChance * 100).toInt()}%")
-                    if (type.goldPerHit > 0) add("命中+${type.goldPerHit}金")
+                    if (type.goldPerHit > 0) add("命中+${type.goldPerHit}金 · 每波生金")
                     if (type.isHoming) add("必中追踪")
                     if (type.isLaser) add("激光升温")
                     if (type.isPulse) add("全周攻击")
                     if (liveStats != null && liveStats.stackedAuraSources > 0) add("已吃${liveStats.stackedAuraSources}个光环")
+                    if (liveStats != null && liveStats.overcappedCrit > 0f && MitamaSet.CRIT_CONVERTER in liveStats.activeTwoSets) {
+                        add("溢暴${(liveStats.overcappedCrit * 100).toInt()}%已转攻击")
+                    }
+                    liveStats?.activeTwoSets?.distinct()?.forEach { eq ->
+                        add("${eq.emoji}${eq.displayName}")
+                    }
                 }
                 if (tags.isNotEmpty()) {
                     Row(

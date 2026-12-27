@@ -617,10 +617,10 @@ fun MitamaShrineScreen(
                                             modifier = Modifier.padding(top = 2.dp)
                                         )
                                         Text(
-                                            if (selectedSoul.set.isComponent) {
-                                                selectedSoul.set.fourPieceDesc
-                                            } else {
-                                                "${selectedSoul.set.fourPieceDesc} · 配方：${selectedSoul.set.recipeLabel()}"
+                                            when {
+                                                selectedSoul.set.isComponent -> selectedSoul.set.fourPieceDesc
+                                                selectedSoul.isRadiant -> "✨已达光明顶阶(1.5倍技能威力) · 配方：${selectedSoul.set.recipeLabel()}"
+                                                else -> "${selectedSoul.set.fourPieceDesc} · 配方：${selectedSoul.set.recipeLabel()}"
                                             },
                                             color = ChocoMuted,
                                             style = MaterialTheme.typography.labelSmall,
@@ -1107,7 +1107,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                             .weight(1f)
                             .padding(horizontal = 12.dp)
                     ) {
-                        listOf("${TowerType.entries.size}种炮塔", "装备合成", "${MonsterAffix.entries.size}种词条", "怪兽首领").forEachIndexed { i, title ->
+                        listOf("${TowerType.BUILDABLE.size}种炮塔", "技能装备", "${MonsterAffix.entries.size}种词条", "怪兽首领").forEachIndexed { i, title ->
                             val active = tab == i
                             Surface(
                                 onClick = { tab = i },
@@ -1150,7 +1150,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                     contentPadding = PaddingValues(vertical = 4.dp)
                 ) {
                     when (tab) {
-                        0 -> items(TowerType.entries, key = { it.id }) { t ->
+                        0 -> items(TowerType.BUILDABLE, key = { it.id }) { t ->
                             CarrotCreamCard(
                                 containerColor = CreamCard,
                                 borderColor = Color(t.accentHex).copy(alpha = 0.7f),
