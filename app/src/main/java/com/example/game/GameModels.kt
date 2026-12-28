@@ -7,6 +7,66 @@ import com.example.ui.theme.RarityFine
 import com.example.ui.theme.RarityMythic
 import com.example.ui.theme.RarityRare
 
+enum class DifficultyMode(
+    val label: String,
+    val desc: String,
+    val hpMult: Double,
+    val armorMult: Double,
+    val speedMult: Float,
+    val rewardMult: Float,
+    val accentHex: Long
+) {
+    STANDARD("标准模式", "稳步攀升 · 策略考验", 1.15, 1.0, 1.0f, 1.0f, 0xFF26A65B),
+    CHALLENGE("勇者挑战", "血甲+65% · 词条提前 · 奖励×1.4", 1.65, 1.35, 1.08f, 1.4f, 0xFFFF8C24),
+    INFERNO("炼狱无尽", "血甲×2.4 · 移速+16% · 奖励×2.0", 2.40, 1.75, 1.16f, 2.0f, 0xFFE63946)
+}
+
+enum class TerrainTileKind(
+    val label: String,
+    val shortTag: String,
+    val desc: String,
+    val colorHex: Long,
+    val borderHex: Long
+) {
+    HIGH_GROUND("狙击高地", "高", "高地加成：射程 +25%、暴击率 +18%", 0xFF38BDF8, 0xFF0284C7),
+    MANA_NEXUS("聚能法阵", "阵", "法阵加成：攻速 +28%、破甲 +10%", 0xFFC084FC, 0xFF7C3AED),
+    GOLD_VEIN("黄金矿脉", "矿", "矿脉加成：每次攻击额外 +2 金币、对盾伤 +25%", 0xFFFACC15, 0xFFD97706),
+    VOLCANO_FORGE("狂怒熔台", "熔", "熔台加成：攻击力 +35%、暴伤 +35%，攻速 -10%", 0xFFFB7185, 0xFFDC2626)
+}
+
+enum class GroundZoneKind(val label: String, val colorHex: Long) {
+    NAPALM("烈焰焦油", 0xFFFF6B35),
+    MUD("黏滞泥沼", 0xFF8B5E3C)
+}
+
+data class GroundZone(
+    val id: Long,
+    val x: Float,
+    val y: Float,
+    val radius: Float,
+    val kind: GroundZoneKind,
+    val dps: Double,
+    val slowAmount: Float,
+    var life: Float,
+    val maxLife: Float,
+    val ownerTowerId: String,
+    var tickTimer: Float = 0.25f
+)
+
+enum class WaveFormation(
+    val displayName: String,
+    val emoji: String,
+    val hint: String,
+    val colorHex: Long
+) {
+    BALANCED("常规先遣阵", "⚔️", "均衡混合推进", 0xFF64748B),
+    RUSH_SWARM("极速虫潮", "🐇", "闪电兔+小飞鼠 · 推荐减速/链雷/泥沼", 0xFF26A65B),
+    IRON_PHALANX("重甲铁壁阵", "🛡️", "高甲铁甲龟 · 推荐鱼刺破甲/手电筒/毒伤", 0xFFF59E0B),
+    ARCANE_SHIELD("灵盾矩阵", "🔮", "高法抗次数盾 · 推荐多重箭/瓶子速射", 0xFF38BDF8),
+    ELITE_VANGUARD("精锐突击团", "👹", "尖角王领衔 · 推荐单体爆发+强控", 0xFFEF4444),
+    BOSS_ASSAULT("首领降临", "👑", "巨型首领亲征 · 备好能量豆与破盾", 0xFF9B5DE5)
+}
+
 enum class TowerCategory(val label: String) {
     ATTACK("攻击"),
     CONTROL("控制"),
@@ -62,99 +122,102 @@ enum class TowerType(
     val isHoming: Boolean = false,
     val isPulse: Boolean = false,
     val damageType: DamageType = DamageType.PHYSICAL,
-    val isBuildable: Boolean = true
+    val isBuildable: Boolean = true,
+    val minRangeTiles: Float = 0f
 ) {
-    // ─── 辅助 (Unified Aura + Support + Economy) ───
+    // ─── 辅助 (Distinct Support Roles: Sun/Haste vs Crit/Bounty) ───
     GALE_FAN(
-        7, "光环太阳花", "光", TowerCategory.SUPPORT, 105,
-        40.0, 0.42f, 2.9f, 0xFFE67E22, 0xFFFFF3A8,
-        "光环辅助核心：给周围炮塔+20%攻/+18%速/+6%破甲/+15%射程，全周清矿产阳光+每波生金",
-        splashRadiusTiles = 2.9f, goldPerHit = 1,
-        auraAtkBonus = 0.20f, auraSpdBonus = 0.18f,
-        auraPierceBonus = 0.06f, auraRangeBonus = 0.15f,
+        7, "光环太阳花", "光", TowerCategory.SUPPORT, 115,
+        24.0, 0.36f, 2.6f, 0xFFE67E22, 0xFFFFF3A8,
+        "太阳能量核心：周围友塔+14%攻/+14%速，耀斑脉冲削次数盾并剥除闪避+产阳光",
+        splashRadiusTiles = 2.6f, goldPerHit = 1,
+        auraAtkBonus = 0.14f, auraSpdBonus = 0.14f,
         isPulse = true, damageType = DamageType.MAGIC
     ),
     LUCKY_CAT(
-        15, "金元宝", "金", TowerCategory.SUPPORT, 110,
-        32.0, 0.37f, 2.8f, 0xFFE09F3E, 0xFFFFF3D6,
-        "（已并入光环太阳花）",
-        goldPerHit = 1, auraAtkBonus = 0.20f, damageType = DamageType.PHYSICAL, isBuildable = false
+        15, "招财战鼓猫", "猫", TowerCategory.SUPPORT, 95,
+        28.0, 0.45f, 2.7f, 0xFFE09F3E, 0xFFFFF3D6,
+        "暴击悬赏辅助：周围友塔+12%暴击/+35%暴伤/+8%射程，普攻标记【悬赏】使目标易伤+15%且击杀+30%金",
+        goldPerHit = 1,
+        auraCritRateBonus = 0.12f, auraCritDmgBonus = 0.35f, auraRangeBonus = 0.08f,
+        isHoming = true, damageType = DamageType.PHYSICAL, isBuildable = true
     ),
 
-    // ─── 控制 (Control: AoE slow, shared-poison burst, armor-shred + stun, 360° frost nova) ───
+    // ─── 控制 (Distinct Crowd-Control: Mud+Knockback / Plague Contagion / Armor Spear / Cryo Shatter) ───
     FROST_ORB(
         4, "便便塔", "慢", TowerCategory.CONTROL, 55,
-        32.0, 0.48f, 2.8f, 0xFF8B5E3C, 0xFFFFDFB0,
-        "低价物理广域减速45%（1.55格），高性价比开局控场",
-        splashRadiusTiles = 1.55f, slowPercent = 0.45f, slowDuration = 2.8f, damageType = DamageType.PHYSICAL
+        26.0, 0.50f, 2.8f, 0xFF8B5E3C, 0xFFFFDFB0,
+        "黏滞泥沼+击退：留下3.5秒45%减速泥潭，每第4发将非首领怪往回击退0.7格",
+        splashRadiusTiles = 1.45f, slowPercent = 0.45f, slowDuration = 2.5f, damageType = DamageType.PHYSICAL
     ),
     POISON_LANTERN(
         5, "毒针塔", "毒", TowerCategory.CONTROL, 75,
-        28.0, 0.50f, 2.8f, 0xFF558B2F, 0xFFC5E1A5,
-        "共用剧毒：1.4格范围叠毒，叠满5层立刻爆当前生命3%法伤(可暴击)",
-        splashRadiusTiles = 1.40f, poisonDpsRatio = 0.03f, basePierce = 0.08f, damageType = DamageType.MAGIC
+        24.0, 0.52f, 2.9f, 0xFF558B2F, 0xFFC5E1A5,
+        "瘟疫重伤传播：封锁75%回血，5层毒爆掉当前生命3.5%法伤；中毒死亡将毒素传染周围",
+        splashRadiusTiles = 1.30f, poisonDpsRatio = 0.035f, basePierce = 0.08f, damageType = DamageType.MAGIC
     ),
     ARMOR_BREAKER(
         6, "鱼刺塔", "刺", TowerCategory.CONTROL, 95,
-        62.0, 0.45f, 3.1f, 0xFF456D85, 0xFFFFD166,
-        "物理重击：36%碎甲 + 14%穿透 + 28%几率眩晕",
-        armorShredRatio = 0.36f, basePierce = 0.14f, stunChance = 0.28f, stunDuration = 1.1f, damageType = DamageType.PHYSICAL
+        58.0, 0.48f, 3.2f, 0xFF456D85, 0xFFFFD166,
+        "破甲长矛：50%碎甲+18%破甲+32%眩晕，并按目标护甲值追加真实伤害，重甲克星",
+        armorShredRatio = 0.50f, basePierce = 0.18f, stunChance = 0.32f, stunDuration = 1.15f, damageType = DamageType.PHYSICAL
     ),
     BLIZZARD(
         11, "冰冻星", "冰", TowerCategory.CONTROL, 115,
-        42.0, 0.40f, 2.5f, 0xFF2B8CBE, 0xFFEAF6FF,
-        "全周极寒脉冲：2.5格全范围减速52% + 28%几率原地冰冻",
-        splashRadiusTiles = 2.5f, slowPercent = 0.52f, slowDuration = 3.0f, freezeChance = 0.28f, isPulse = true, damageType = DamageType.MAGIC
+        34.0, 0.42f, 2.6f, 0xFF2B8CBE, 0xFFEAF6FF,
+        "极寒碎冰阵：全周减速52%+32%冰冻；物理/爆炸击中冰冻怪触发+35%碎冰爆发!",
+        splashRadiusTiles = 2.6f, slowPercent = 0.52f, slowDuration = 3.0f, freezeChance = 0.32f, isPulse = true, damageType = DamageType.MAGIC
     ),
 
-    // ─── 攻击 (Cheap Starters -> Specialized AoE / Single-Target -> Heavy Siege) ───
+    // ─── 攻击 (Each tower has a genuine mechanical niche, no Rocket monopoly!) ───
     KUNAI(
         1, "瓶子炮", "瓶", TowerCategory.ATTACK, 40,
-        44.0, 0.85f, 3.0f, 0xFF3A7D5C, 0xFFFFD84D,
-        "超低价速射主力：全塔最快攻速 + 8%基础破甲，升级极其便宜",
-        basePierce = 0.08f, damageType = DamageType.PHYSICAL
+        36.0, 0.90f, 3.0f, 0xFF3A7D5C, 0xFFFFD84D,
+        "连击专注机枪：连击同目标每击+12%伤(上限+120%)，每6发打出穿透3怪的电磁束",
+        basePierce = 0.10f, damageType = DamageType.PHYSICAL
     ),
     TALISMAN(
         2, "星星塔", "星", TowerCategory.ATTACK, 65,
-        46.0, 0.80f, 3.3f, 0xFFFF5C8A, 0xFFFFE5EE,
-        "必中法术追踪星星：对高速怪与半血以下目标伤害+35%",
+        42.0, 0.78f, 3.3f, 0xFFFF5C8A, 0xFFFFE5EE,
+        "弹射追星收割：星弹额外弹射1名敌人，对高速怪/残血必暴且+40%伤，击杀返还40%冷却",
         isHoming = true, damageType = DamageType.MAGIC
     ),
     FLAME_CANNON(
-        3, "汽油瓶", "火", TowerCategory.ATTACK, 70,
-        58.0, 0.44f, 2.8f, 0xFFD9532F, 0xFFFFCA3A,
-        "广域法术爆破(1.7格) + 真伤灼烧，叠满3层引爆额外真伤",
-        splashRadiusTiles = 1.70f, burnDpsRatio = 0.48f, damageType = DamageType.MAGIC
+        3, "汽油瓶", "火", TowerCategory.ATTACK, 75,
+        46.0, 0.44f, 2.8f, 0xFFD9532F, 0xFFFFCA3A,
+        "焦油燃烧地带：落地留下3.5秒灼烧火海（持续真伤并禁用闪避），叠满3层引爆真伤",
+        splashRadiusTiles = 1.55f, burnDpsRatio = 0.45f, damageType = DamageType.MAGIC
     ),
     LIGHTNING_PILLAR(
         8, "闪电球", "电", TowerCategory.ATTACK, 110,
-        56.0, 0.48f, 3.2f, 0xFF5B4B9E, 0xFFFFE066,
-        "6目标长链法术闪电（几乎不衰减），怪群越密清场越强",
+        48.0, 0.50f, 3.2f, 0xFF5B4B9E, 0xFFFFE066,
+        "感电超导链：6链法术闪电并施加【感电】(受击+15%伤且每2次受击溅射电弧)",
         chainCount = 6, damageType = DamageType.MAGIC
     ),
     FOXFIRE(
         9, "多重箭", "箭", TowerCategory.ATTACK, 125,
-        30.0, 0.46f, 3.3f, 0xFF2A9D8F, 0xFF9BF6FF,
-        "同时射出3发物理必中追踪箭矢，多线输出与特效能手",
-        multiTargets = 3, isHoming = true, damageType = DamageType.PHYSICAL
+        24.0, 0.52f, 3.3f, 0xFF2A9D8F, 0xFF9BF6FF,
+        "破盾连弩：一次射出4发必中箭（仅1名怪时集中齐射+35%伤），极速拆次数盾专精",
+        multiTargets = 4, isHoming = true, damageType = DamageType.PHYSICAL
     ),
     SOLAR_BEAM(
         13, "手电筒", "光", TowerCategory.ATTACK, 150,
-        58.0, 0.65f, 3.4f, 0xFFD99B26, 0xFFFFF3B0,
-        "纯单体法术激光锁定升温(最高+200%)，专熔高血首领",
-        isLaser = true, basePierce = 0.12f, damageType = DamageType.MAGIC
+        52.0, 0.68f, 3.4f, 0xFFD99B26, 0xFFFFF3B0,
+        "溶甲光束炮：持续锁定升温最高+240%，同时熔毁目标护甲与法抗最高60%，专克Boss",
+        isLaser = true, basePierce = 0.14f, damageType = DamageType.MAGIC
     ),
     METEOR_MORTAR(
-        14, "火箭炮", "炮", TowerCategory.ATTACK, 185,
-        215.0, 0.26f, 5.0f, 0xFFB83227, 0xFFFFCA3A,
-        "超远程巨型重炮：2.25格巨额爆炸 + 18%破甲碎甲 + 真伤灼烧",
-        splashRadiusTiles = 2.25f, burnDpsRatio = 0.32f, armorShredRatio = 0.18f, basePierce = 0.18f, damageType = DamageType.PHYSICAL
+        14, "火箭炮", "炮", TowerCategory.ATTACK, 205,
+        195.0, 0.24f, 4.2f, 0xFFB83227, 0xFFFFCA3A,
+        "超距重炮(有1.65格近身盲区)：无法攻击近身怪! 极远距离2.15格重磅爆破+碎冰联动",
+        splashRadiusTiles = 2.15f, burnDpsRatio = 0.28f, armorShredRatio = 0.10f, basePierce = 0.08f,
+        damageType = DamageType.PHYSICAL, minRangeTiles = 1.65f
     ),
     SUSANOO(
         20, "超级炮", "超", TowerCategory.ATTACK, 260,
-        175.0, 0.38f, 3.7f, 0xFF2B2D42, 0xFF64DFDF,
-        "终极真伤4链雷暴，无视护甲与法抗，后期核心重器",
-        chainCount = 4, isTrueDamage = true, basePierce = 0.325f, damageType = DamageType.TRUE
+        155.0, 0.36f, 3.7f, 0xFF2B2D42, 0xFF64DFDF,
+        "蓄能轨道炮：未攻击时持续充能（最高蓄满3.0倍真伤天雷），4链无视护甲与法抗",
+        chainCount = 4, isTrueDamage = true, basePierce = 0.35f, damageType = DamageType.TRUE
     );
 
     val emitsAura: Boolean
@@ -223,7 +286,6 @@ enum class MitamaSet(
     val auraAmp: Float = 0f,
     val goldBonus: Float = 0f
 ) {
-    // 8 基础散件（纯技能·不加面板数值）
     COMP_SWORD(
         "sword", "破刃小刀", 0xFFF59E0B, "⚔️", true, null, null,
         "技能·锋芒：每2击附带90%物理斩击",
@@ -265,7 +327,6 @@ enum class MitamaSet(
         "配任意散件合成【神雷金铲皇冠】!"
     ),
 
-    // 16 二合一纯技能成装（零数值加成 · 全特效技能流派）
     GIANT_SLAYER(
         "giant_slayer", "末世破败刃", 0xFFE53935, "🩸", false, "sword", "bow",
         "技能·末世：每次命中额外造成当前生命5.5%物伤",
@@ -376,9 +437,9 @@ data class MitamaSubStat(
 data class MitamaSoul(
     val id: String,
     val set: MitamaSet,
-    val slot: Int, // 1..3 for TFT equipment slots (normalized on equip)
-    val rarity: MitamaRarity, // COMMON/FINE = 散件, RARE/EPIC = 成装, MYTHIC = 光明至臻成装(×1.50技能威力)
-    val level: Int, // unused (kept for DB compatibility)
+    val slot: Int,
+    val rarity: MitamaRarity,
+    val level: Int,
     val mainType: MitamaStatType,
     val mainBaseValue: Float,
     val substats: List<MitamaSubStat>,
@@ -468,15 +529,40 @@ data class ComputedTowerStats(
     val activeTwoSets: List<MitamaSet>,
     val activeFourSet: MitamaSet?,
     val radiantCount: Int = 0,
-    val overcappedCrit: Float = 0f
+    val overcappedCrit: Float = 0f,
+    val terrainTile: TerrainTileKind? = null,
+    val isLoneWolf: Boolean = false
 )
 
+enum class RelicRarity(val label: String, val colorHex: Long) {
+    COMMON("普通", 0xFF26A65B),
+    RARE("稀有", 0xFF3A86FF),
+    EPIC("史诗", 0xFF9B5DE5),
+    CURSED("禁忌契约", 0xFFE63946)
+}
+
 enum class RelicId {
-    GLOBAL_ATK, GLOBAL_SPD, CRIT_BLESSING, ARMOR_CRACK,
-    CHEAP_UPGRADE, AURA_OVERDRIVE, WAVE_INTEREST, SLOW_BOOST,
-    BOSS_SLAYER, RADISH_HEAL, EXTRA_BOUNTY, FREEZE_TOUCH,
-    SOUL_MAGNET, TRUE_SPARK, LONG_REACH, CHAIN_PLUS,
-    SPLASH_AMP, LUCKY_CHARM
+    SHATTER_ICE_NOVA,
+    CONDUCTIVE_CHAIN,
+    PLAGUE_SPREAD,
+    LONE_WOLF,
+    ELITE_SQUAD,
+    EXECUTIONER,
+    SHIELD_BREAKER,
+    KNOCKBACK_GALE,
+    ECHO_CAST,
+    ARCANE_OVERLOAD,
+    CHEAP_UPGRADE,
+    WAVE_INTEREST,
+    BOSS_SLAYER,
+    SPLASH_AMP,
+    AURA_OVERDRIVE,
+    FAST_LEVELING,
+    RADISH_AEGIS,
+    CHRONO_RIFT,
+    CURSED_GLASS_CANNON,
+    CURSED_BLOOD_BOUNTY,
+    CURSED_IRON_TRIAL
 }
 
 data class RoguelikeRelic(
@@ -484,8 +570,12 @@ data class RoguelikeRelic(
     val name: String,
     val desc: String,
     val accentHex: Long,
+    val rarity: RelicRarity = RelicRarity.COMMON,
+    val emoji: String = "✨",
     val stacks: Int = 1
-)
+) {
+    val isCursed: Boolean get() = rarity == RelicRarity.CURSED
+}
 
 enum class MonsterKind(
     val label: String,
@@ -500,12 +590,12 @@ enum class MonsterKind(
     val magicResistMult: Double = 1.0
 ) {
     NORMAL("粉泥怪", 1.35, 1.25, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.15),
-    FAST("闪电兔", 1.15, 0.95, 1.52f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0),
-    ARMORED("铁甲龟", 3.20, 3.6, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10),
-    SHIELDED("次数盾怪", 2.45, 2.3, 0.52f, 1.30f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.20),
-    SWARM("小飞鼠", 0.95, 0.85, 1.34f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85),
-    ELITE("尖角王", 7.2, 3.1, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 1.95),
-    BOSS("巨型首领", 19.0, 2.5, 0.66f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 1.80)
+    FAST("闪电兔", 1.15, 0.95, 1.54f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0),
+    ARMORED("铁甲龟", 3.30, 3.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10),
+    SHIELDED("次数盾怪", 2.55, 2.3, 0.56f, 1.35f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.35),
+    SWARM("小飞鼠", 0.98, 0.85, 1.38f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85),
+    ELITE("尖角王", 7.6, 3.2, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 2.0),
+    BOSS("巨型首领", 20.5, 2.7, 0.68f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 1.95)
 }
 
 data class Monster(
@@ -520,6 +610,7 @@ data class Monster(
     var baseArmor: Double,
     var baseMagicResist: Double = 0.0,
     var armorShred: Float = 0f,
+    var magicShred: Float = 0f,
     var slowAmount: Float = 0f,
     var slowTimer: Float = 0f,
     var freezeTimer: Float = 0f,
@@ -558,22 +649,29 @@ data class Monster(
     var impThrowUsed: Boolean = false,
     var tileAttackCooldown: Float = 0f,
     var lapsRemaining: Int = 0,
+    val maxLaps: Int = 1,
     val isTreasure: Boolean = false,
     var grievousWoundsTimer: Float = 0f,
     var vulnRatio: Float = 0f,
-    var vulnTimer: Float = 0f
+    var vulnTimer: Float = 0f,
+    var shockedTimer: Float = 0f,
+    var shockedHitCounter: Int = 0,
+    var bountyMarkTimer: Float = 0f,
+    var dodgeDisabledTimer: Float = 0f,
+    var knockbackResistTimer: Float = 0f,
+    var enrageTriggered: Boolean = false
 ) {
     val shield: Double get() = physShield + magicShield + trueShield
     val maxShield: Double get() = maxPhysShield + maxMagicShield + maxTrueShield
 }
 
 enum class ObstacleKind(val label: String, val baseHp: Double, val goldBonus: Int, val colorHex: Long) {
-    MOSS_ROCK("小石块", 95.0, 14, 0xFF7D8570),
-    BAMBOO_CLUMP("小树丛", 130.0, 18, 0xFF3D9957),
-    STONE_LANTERN("彩灯柱", 190.0, 26, 0xFFC0A078),
-    GOLDEN_CHEST("黄金宝箱", 260.0, 42, 0xFFF5B727),
-    SHRINE_SEAL("紫晶矿", 340.0, 34, 0xFF9B5DE5),
-    BOSS_BLOCK("封锁方块", 420.0, 22, 0xFFE63946)
+    MOSS_ROCK("小石块", 105.0, 16, 0xFF7D8570),
+    BAMBOO_CLUMP("小树丛", 145.0, 20, 0xFF3D9957),
+    STONE_LANTERN("彩灯柱", 210.0, 28, 0xFFC0A078),
+    GOLDEN_CHEST("黄金宝箱", 280.0, 44, 0xFFF5B727),
+    SHRINE_SEAL("紫晶矿", 360.0, 36, 0xFF9B5DE5),
+    BOSS_BLOCK("封锁方块", 440.0, 24, 0xFFE63946)
 }
 
 data class MapObstacle(
@@ -600,24 +698,24 @@ enum class TowerEvolution(
     val shortDesc: String,
     val accentHex: Long
 ) {
-    // PRECISION evolutions (瓶子炮/星星塔/多重箭/手电筒 — pure single-target / rapid fire, NEVER steals AoE identity!)
-    DOUBLE_SHOT(TowerEvoGroup.PRECISION, "连射狂潮", "🎯", "每次攻击额外发射 1 发副弹（伤害60%）", 0xFFFF7A00),
-    CRIT_CANNON(TowerEvoGroup.PRECISION, "致命专注", "💥", "暴击率+22%、暴伤+65%，对精英/首领+32%伤害", 0xFFEF4444),
-    RAPID_OVERCLOCK(TowerEvoGroup.PRECISION, "超频连发", "⚡", "攻速+35%、射程+15%，专注高速点杀", 0xFF0EA5E9),
+    // PRECISION evolutions (瓶子炮/星星塔/多重箭/手电筒)
+    DOUBLE_SHOT(TowerEvoGroup.PRECISION, "连射狂潮", "🎯", "每次攻击额外发射 1 发副弹（伤害65%）", 0xFFFF7A00),
+    CRIT_CANNON(TowerEvoGroup.PRECISION, "致命专注", "💥", "暴击率+24%、暴伤+70%，对精英/首领+35%伤害", 0xFFEF4444),
+    RAPID_OVERCLOCK(TowerEvoGroup.PRECISION, "超频连发", "⚡", "攻速+38%、射程+18%、破甲+12%，专注点杀", 0xFF0EA5E9),
 
-    // AOE_STORM evolutions (汽油瓶/闪电球/火箭炮/超级炮 — exclusive massive AoE & crowd scaling!)
-    BLAST_EXPAND(TowerEvoGroup.AOE_STORM, "广域爆破", "💣", "溅射半径+38% / 弹射+2目标，群攻伤害+36%", 0xFFF97316),
-    CLUSTER_CORE(TowerEvoGroup.AOE_STORM, "聚怪轰杀", "🔥", "每多命中1名敌人伤害+12%（最高+72%）", 0xFFEF4444),
-    AFTERSHOCK(TowerEvoGroup.AOE_STORM, "余震裂变", "🌋", "引爆1.65格65%真实余震波，附带20%碎甲", 0xFF8B5CF6),
+    // AOE_STORM evolutions (汽油瓶/闪电球/火箭炮/超级炮)
+    BLAST_EXPAND(TowerEvoGroup.AOE_STORM, "广域爆破", "💣", "溅射半径+38% / 弹射+2目标，群攻伤害+38%", 0xFFF97316),
+    CLUSTER_CORE(TowerEvoGroup.AOE_STORM, "聚怪轰杀", "🔥", "每多命中1名敌人伤害+14%（最高+84%）", 0xFFEF4444),
+    AFTERSHOCK(TowerEvoGroup.AOE_STORM, "余震裂变", "🌋", "引爆1.7格70%真实余震波并碎甲24%", 0xFF8B5CF6),
 
     // CONTROL evolutions (便便塔/毒针塔/鱼刺塔/冰冻星)
-    SHATTER_ICE(TowerEvoGroup.CONTROL, "极寒碎甲", "❄️", "伤害+45%、范围+20%，命中额外碎甲22%", 0xFF06B6D4),
-    PULSE_RING(TowerEvoGroup.CONTROL, "寒潮延控", "🌀", "攻速+38%，减速/冰冻/眩晕/剧毒持续+35%", 0xFF3B82F6),
-    VULN_CURSE(TowerEvoGroup.CONTROL, "易伤诅咒", "🧪", "受击目标受到全塔伤害额外+18%（持续3.5s）", 0xFF84CC16),
+    SHATTER_ICE(TowerEvoGroup.CONTROL, "极寒碎甲", "❄️", "伤害+48%、范围+22%，命中额外碎甲25%", 0xFF06B6D4),
+    PULSE_RING(TowerEvoGroup.CONTROL, "寒潮延控", "🌀", "攻速+40%，减速/冰冻/眩晕/泥沼/剧毒持续+38%", 0xFF3B82F6),
+    VULN_CURSE(TowerEvoGroup.CONTROL, "易伤诅咒", "🧪", "受击目标受到全塔伤害额外+22%（持续4.0s）", 0xFF84CC16),
 
-    // SUPPORT evolutions (光环太阳花)
-    MEGA_AURA(TowerEvoGroup.SUPPORT, "光环扩音", "📣", "光环范围+35%，光环增益效果+45%", 0xFFFF9F1C),
-    GOLD_RAIN(TowerEvoGroup.SUPPORT, "摇钱金光", "💰", "每波结束必掉大阳光球，辅助生金+30%", 0xFFFACC15),
+    // SUPPORT evolutions (光环太阳花 / 招财战鼓猫)
+    MEGA_AURA(TowerEvoGroup.SUPPORT, "光环扩音", "📣", "光环范围+35%，光环增益效果+50%", 0xFFFF9F1C),
+    GOLD_RAIN(TowerEvoGroup.SUPPORT, "摇钱金光", "💰", "每波结束掉大阳光球，辅助生金+40%且攻击+30%", 0xFFFACC15),
     WAR_DRUM(TowerEvoGroup.SUPPORT, "狂热节拍", "🥁", "光环攻速再+25%，定期触发周围塔迷你狂暴", 0xFFEC4899);
 
     companion object {
@@ -632,12 +730,12 @@ enum class WaveEvent(
     val colorHex: Long
 ) {
     NONE("", "", "", 0xFF000000),
-    GOLD_RUSH("黄金狂欢", "💰", "全图金币×2 + 天降阳光球", 0xFFF59E0B),
-    HASTE_STORM("极速风暴", "⚡", "全场炮塔攻速 +40%", 0xFF0EA5E9),
-    CRIT_PARTY("暴击派对", "🔥", "全场暴击+30% 暴伤+40%", 0xFFEF4444),
+    GOLD_RUSH("黄金狂欢", "💰", "全图金币×1.8 + 天降阳光球", 0xFFF59E0B),
+    HASTE_STORM("极速风暴", "⚡", "全场炮塔攻速 +35%", 0xFF0EA5E9),
+    CRIT_PARTY("暴击派对", "🔥", "全场暴击+25% 暴伤+35%", 0xFFEF4444),
     TREASURE_GOBLIN("宝箱兔来袭", "🎁", "击杀闪光宝藏兔爆金币+装备+1抽!", 0xFFEC4899),
-    SLOW_MO("慢动作时刻", "❄️", "全场怪物移速 -30%", 0xFF06B6D4),
-    CANDY_RAIN("糖果雨", "🍬", "送 1 颗能量豆 + 3 颗大阳光球", 0xFF22C55E)
+    SLOW_MO("寒流时刻", "❄️", "全场怪物移速 -25%", 0xFF06B6D4),
+    CANDY_RAIN("补给空投", "🍬", "送 1 颗能量豆 + 2 颗大阳光球", 0xFF22C55E)
 }
 
 data class ActiveSynergy(
@@ -646,7 +744,7 @@ data class ActiveSynergy(
     val name: String,
     val count: Int,
     val nextThreshold: Int,
-    val tier: Int, // 0 = inactive, 1 = bronze, 2 = gold, 3 = prismatic
+    val tier: Int,
     val desc: String,
     val accentHex: Long
 )
@@ -664,6 +762,9 @@ data class TowerInstance(
     var pulseAnim: Float = 0f,
     var lastTargetId: Long? = null,
     var laserRamp: Float = 0f,
+    var focusTargetId: Long? = null,
+    var focusStacks: Int = 0,
+    var idleCharge: Float = 0f,
     var kills: Int = 0,
     var sealTimer: Float = 0f,
     var slowAuraTimer: Float = 0f,
@@ -675,8 +776,8 @@ data class TowerInstance(
     var attackCount: Int = 0,
     var sunfireTimer: Float = 1.8f
 ) {
-    /** Tower unlocks an evolution pick at Lv.5 and a second pick at Lv.10! */
-    fun unlockedEvolutionCount(): Int = (if (level >= 5) 1 else 0) + (if (level >= 10) 1 else 0)
+    /** Tower unlocks evolutions earlier at Lv.4 and Lv.8! */
+    fun unlockedEvolutionCount(): Int = (if (level >= 4) 1 else 0) + (if (level >= 8) 1 else 0)
     fun canEvolveNow(): Boolean = evolutions.size < unlockedEvolutionCount()
     fun evolutionStacks(evo: TowerEvolution): Int = evolutions.count { it == evo }
 }
@@ -699,7 +800,8 @@ data class Projectile(
     val pierce: Float,
     val effectHit: Float,
     val goldPerHit: Int,
-    val triggerEquipSkill: Boolean = false
+    val triggerEquipSkill: Boolean = false,
+    val bounceCountLeft: Int = 0
 )
 
 data class BeamEffect(
@@ -815,6 +917,7 @@ data class GameMapDef(
     val id: String,
     val name: String,
     val subtitle: String,
+    val mechanicTag: String,
     val cols: Int,
     val rows: Int,
     val paths: List<List<Pair<Int, Int>>>,
@@ -822,9 +925,10 @@ data class GameMapDef(
     val decorTrees: Set<Pair<Int, Int>>,
     val obstacles: List<Triple<Int, Int, ObstacleKind>>,
     val theme: MapTheme = MapTheme.ORCHARD,
-    val conveyorTiles: Map<Pair<Int, Int>, ConveyorKind> = emptyMap()
+    val conveyorTiles: Map<Pair<Int, Int>, ConveyorKind> = emptyMap(),
+    val terrainTiles: Map<Pair<Int, Int>, TerrainTileKind> = emptyMap(),
+    val hiddenTerrainTiles: Map<Pair<Int, Int>, TerrainTileKind> = emptyMap()
 ) {
-    /** Primary path alias for compatibility with single-path helpers. */
     val path: List<Pair<Int, Int>> get() = paths.first()
     val spawnPoints: List<Pair<Int, Int>> get() = paths.map { it.first() }.distinct()
     val coreTile: Pair<Int, Int> get() = paths.first().last()
@@ -835,7 +939,8 @@ enum class AppScreen {
     TITLE,
     BATTLE,
     SHRINE,
-    HUB
+    HUB,
+    SURVIVAL
 }
 
 enum class GameStatus {
@@ -848,6 +953,7 @@ enum class GameStatus {
 
 data class GameSnapshot(
     val map: GameMapDef,
+    val difficulty: DifficultyMode = DifficultyMode.STANDARD,
     val wave: Int = 1,
     val maxWaves: Int = Int.MAX_VALUE,
     val status: GameStatus = GameStatus.PREPARING,
@@ -866,8 +972,11 @@ data class GameSnapshot(
     val beams: List<BeamEffect> = emptyList(),
     val rings: List<RingEffect> = emptyList(),
     val floatingTexts: List<FloatingText> = emptyList(),
+    val groundZones: List<GroundZone> = emptyList(),
+    val revealedTerrainTiles: Map<Pair<Int, Int>, TerrainTileKind> = emptyMap(),
     val relics: List<RoguelikeRelic> = emptyList(),
     val pendingRelicChoices: List<RoguelikeRelic> = emptyList(),
+    val relicRerollsLeft: Int = 2,
     val focusedObstacleId: Long? = null,
     val droppedSoulsThisRun: Int = 0,
     val monsterHpMultPreview: Double = 1.0,
@@ -881,6 +990,7 @@ data class GameSnapshot(
     val unlockedAffixCount: Int = 0,
     val nextBossWave: Int = 10,
     val nextBossType: BossType = BossType.OROCHI,
+    val nextWaveFormation: WaveFormation = WaveFormation.BALANCED,
     val plantFood: Int = 1,
     val lawnmowersLeft: Int = 1,
     val sunOrbs: List<SunOrb> = emptyList(),

@@ -1,6 +1,6 @@
 {
   "name": "萝卜保卫战",
-  "description": "横屏超长地图无尽肉鸽塔防，20种可爱防御塔无上限升级，搭配符灵套装、扭蛋抽卡、外观皮肤与7大首领挑战。",
+  "description": "融入饥荒荒野肉鸽生存与经典塔防双模式：含饱食度、理智值、黑夜查理、实时伐木采矿、科技合成与破晓肉鸽生存赐福！",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

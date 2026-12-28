@@ -31,11 +31,13 @@ object MitamaGenerator {
         forcedSet: MitamaSet? = null,
         forcedSlot: Int? = null,
         forcedRarity: MitamaRarity? = null,
-        guaranteedHigh: Boolean = false
+        guaranteedHigh: Boolean = false,
+        forceComponent: Boolean = false
     ): MitamaSoul {
         val item = forcedSet ?: when {
+            forceComponent -> MitamaSet.COMPONENTS.random()
             forcedRarity == MitamaRarity.MYTHIC || guaranteedHigh -> MitamaSet.COMPLETED.random()
-            Random.nextFloat() < (0.28f + wave / 160f).coerceAtMost(0.55f) -> MitamaSet.COMPLETED.random()
+            Random.nextFloat() < (0.15f + wave / 240f).coerceAtMost(0.40f) -> MitamaSet.COMPLETED.random()
             else -> MitamaSet.COMPONENTS.random()
         }
         val rarity = when {

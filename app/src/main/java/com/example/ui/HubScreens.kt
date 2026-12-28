@@ -81,6 +81,7 @@ import com.example.game.GachaPullResult
 import com.example.game.HubTab
 import com.example.game.MapDefinitions
 import com.example.game.MitamaSet
+import com.example.game.MitamaSoul
 import com.example.game.PermBuffId
 import com.example.game.StoryCatalog
 import com.example.game.StoryRewardTier
@@ -116,6 +117,7 @@ import kotlin.math.sin
 fun HubScreen(
     profile: PlayerProfileEntity,
     ui: UiControlState,
+    ownedSouls: List<MitamaSoul> = emptyList(),
     onSelectTab: (HubTab) -> Unit,
     onBack: () -> Unit,
     onPullGacha: (Int) -> Unit,
@@ -133,6 +135,11 @@ fun HubScreen(
     onExchangeRandomGolden: () -> Unit = {},
     onExchangeMythic: () -> Unit = {},
     onExchangeSetGolden: (MitamaSet, Int?) -> Unit = { _, _ -> },
+    onExchangeSpecificComponent: (MitamaSet) -> Unit = {},
+    onUpgradeSoulToRadiant: (String) -> Unit = {},
+    onBuyPlantFood: () -> Unit = {},
+    onBuyLawnmower: () -> Unit = {},
+    onBuyStormCharge: () -> Unit = {},
     onExchangeDiamondsForDust: () -> Unit = {},
     onExchangeDustForEssence: () -> Unit = {}
 ) {
@@ -348,11 +355,17 @@ fun HubScreen(
                     }
                     HubTab.SHOP -> ShopTabContent(
                         profile = profile,
+                        ownedSouls = ownedSouls,
                         onSalvageAllDuplicateSkins = onSalvageAllDuplicateSkins,
                         onSalvageAllDuplicateOutfits = onSalvageAllDuplicateOutfits,
                         onExchangeRandomGolden = onExchangeRandomGolden,
                         onExchangeMythic = onExchangeMythic,
                         onExchangeSetGolden = onExchangeSetGolden,
+                        onExchangeSpecificComponent = onExchangeSpecificComponent,
+                        onUpgradeSoulToRadiant = onUpgradeSoulToRadiant,
+                        onBuyPlantFood = onBuyPlantFood,
+                        onBuyLawnmower = onBuyLawnmower,
+                        onBuyStormCharge = onBuyStormCharge,
                         onExchangeDiamondsForDust = onExchangeDiamondsForDust,
                         onExchangeDustForEssence = onExchangeDustForEssence
                     )
@@ -979,15 +992,24 @@ private fun PoolPill(text: String, color: Color) {
 @Composable
 private fun ShopTabContent(
     profile: PlayerProfileEntity,
+    ownedSouls: List<MitamaSoul>,
     onSalvageAllDuplicateSkins: () -> Unit,
     onSalvageAllDuplicateOutfits: () -> Unit,
     onExchangeRandomGolden: () -> Unit,
     onExchangeMythic: () -> Unit,
     onExchangeSetGolden: (MitamaSet, Int?) -> Unit,
+    onExchangeSpecificComponent: (MitamaSet) -> Unit,
+    onUpgradeSoulToRadiant: (String) -> Unit,
+    onBuyPlantFood: () -> Unit,
+    onBuyLawnmower: () -> Unit,
+    onBuyStormCharge: () -> Unit,
     onExchangeDiamondsForDust: () -> Unit,
     onExchangeDustForEssence: () -> Unit
 ) {
-    var selectedItem by remember { mutableStateOf(MitamaSet.INFINITY_EDGE) }
+    var isComponentMode by remember { mutableStateOf(true) }
+    var selectedComponent by remember { mutableStateOf(MitamaSet.COMP_SPATULA) }
+    var selectedCompleted by remember { mutableStateOf(MitamaSet.INFINITY_EDGE) }
+
     val skinDups = profile.skinDuplicates()
     val outfitDups = profile.carrotOutfitDuplicates()
     val dupSkinCount = skinDups.values.sum()
@@ -998,13 +1020,20 @@ private fun ShopTabContent(
     val totalDupDia = skinDups.entries.sumOf { (s, c) -> s.rarity.salvageDiamonds * c } +
         outfitDups.entries.sumOf { (id, c) -> com.example.game.CarrotOutfitCatalog.findById(id).rarity.salvageDiamonds * c }
 
+    val upgradableSouls = remember(ownedSouls) {
+        ownedSouls.filter { !it.set.isComponent && !it.isRadiant }
+    }
+    var selectedUpgradeSoulId by remember(upgradableSouls) {
+        mutableStateOf(upgradableSouls.firstOrNull()?.id)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // LEFT COLUMN: Chest Offerings + Resource Exchange + Duplicate Salvage
+        // LEFT COLUMN: Radiant Forge + Tactical Supplies + Duplicate Salvage + Currency Exchange
         Column(
             modifier = Modifier
                 .weight(0.95f)
@@ -1059,158 +1088,231 @@ private fun ShopTabContent(
                 }
             }
 
-            // Boutique Pair: Random Completed Box & Radiant Completed Item
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // 1. ✨ 光明觉醒工坊 (Radiant Forge: Upgrade any owned completed gear to Radiant!)
+            CarrotCreamCard(
+                containerColor = Color(0xFFFFF7ED),
+                borderColor = JellyOrangeDark,
+                borderWidth = 2.dp,
+                cornerRadius = 18.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                ShopChestCard(
-                    emoji = "🎁",
-                    badge = "35% 出光明",
-                    title = "随机成装礼盒",
-                    desc = "必出二合一成装",
-                    currentDust = profile.runeDust,
-                    costDust = 100,
-                    bgColor = Color(0xFFFFF8DF),
-                    accentColor = JellyYellowDark,
-                    btnTop = JellyYellow,
-                    btnBottom = JellyYellowDark,
-                    btnTextColor = ChocoInk,
-                    testTag = "exchange_random_golden_button",
-                    onClick = onExchangeRandomGolden,
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                ShopChestCard(
-                    emoji = "✨",
-                    badge = "100% 必光明",
-                    title = "光明至臻成装",
-                    desc = "顶级属性 ×1.5 倍",
-                    currentDust = profile.runeDust,
-                    costDust = 240,
-                    bgColor = Color(0xFFFFEEF2),
-                    accentColor = JellyRed,
-                    btnTop = JellyRed,
-                    btnBottom = JellyRedDark,
-                    btnTextColor = Color.White,
-                    testTag = "exchange_mythic_button",
-                    onClick = onExchangeMythic,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-            }
-
-            // Bottom Pair: Currency Conversions (clean stacked layout so titles & rates never truncate!)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CarrotCreamCard(
-                    containerColor = CreamCard,
-                    borderColor = JellyBlue,
-                    borderWidth = 1.8.dp,
-                    modifier = Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("✨ 光明觉醒工坊", color = ChocoInk, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black))
+                        Surface(color = JellyOrange, shape = RoundedCornerShape(50)) {
+                            Text("80 金晶", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                        }
+                    }
+                    Text(
+                        "将已有成装注入神圣星能，升级为【光明至臻版】(技能威力 ×1.50 倍)！",
+                        color = ChocoMuted,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                    if (upgradableSouls.isEmpty()) {
+                        Surface(
+                            color = Color(0xFFFFFDF5),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, CreamBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Text(
-                                "💎 钻石换金晶",
-                                color = ChocoInk,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                "120 钻 → 45 金晶",
-                                color = JellyBlueDark,
+                                "暂无待觉醒成装，请在右侧兑换散件合成神装后再来觉醒！",
+                                color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1
+                                modifier = Modifier.padding(8.dp)
                             )
                         }
+                    } else {
+                        // Horizontal scrollable chips of upgradable gear
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            upgradableSouls.forEach { soul ->
+                                val isSelected = soul.id == selectedUpgradeSoulId
+                                Surface(
+                                    onClick = { selectedUpgradeSoulId = soul.id },
+                                    color = if (isSelected) JellyOrange else Color.White,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(if (isSelected) 2.dp else 1.2.dp, if (isSelected) ChocoOutline else Color(soul.set.colorHex)),
+                                    modifier = Modifier.height(38.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(soul.set.emoji, fontSize = 14.sp)
+                                        Text(
+                                            soul.set.displayName,
+                                            color = if (isSelected) Color.White else ChocoInk,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        CarrotJellyButton(
+                            onClick = { selectedUpgradeSoulId?.let { onUpgradeSoulToRadiant(it) } },
+                            enabled = profile.runeDust >= 80 && selectedUpgradeSoulId != null,
+                            topColor = JellyOrange,
+                            bottomColor = JellyOrangeDark,
+                            cornerRadius = 12.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            val selSoul = upgradableSouls.firstOrNull { it.id == selectedUpgradeSoulId }
+                            val label = if (profile.runeDust < 80) "金晶不足 (拥有${profile.runeDust}/80)"
+                                else if (selSoul != null) "80金晶 觉醒【光明·${selSoul.set.displayName}】"
+                                else "请先选择装备"
+                            Text(label, color = if (profile.runeDust >= 80) Color.White else ChocoMuted, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+
+            // 2. 🛡️ 高波救援战备特供 (Tactical High-Wave Supplies)
+            CarrotCreamCard(
+                containerColor = Color(0xFFF0FDF4),
+                borderColor = JellyGreenDark,
+                borderWidth = 2.dp,
+                cornerRadius = 18.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("🛡️ 高波救援战备特供", color = ChocoInk, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black))
+                    Text("用于深渊高波次突围：快速补充能量豆、割草机与终极神雷！", color = ChocoMuted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Plant Food
+                        Surface(
+                            onClick = onBuyPlantFood,
+                            color = Color.White,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.2.dp, JellyGreenDark),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("🍬 能量豆+1", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                                Text("25金晶", color = JellyGreenDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp))
+                            }
+                        }
+                        // Lawnmower
+                        Surface(
+                            onClick = onBuyLawnmower,
+                            color = Color.White,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.2.dp, JellyRedDark),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("🚜 割草机+1", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                                Text("45金晶", color = JellyRedDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp))
+                            }
+                        }
+                        // Storm Charge
+                        Surface(
+                            onClick = onBuyStormCharge,
+                            color = Color.White,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.2.dp, JellyYellowDark),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text("⚡ 神雷满充", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                                Text("35金晶", color = JellyOrangeDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Currency conversions (Diamond -> Dust, Dust -> Essence)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CarrotCreamCard(containerColor = CreamCard, borderColor = JellyBlue, borderWidth = 1.8.dp, modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("💎 钻石换金晶", color = ChocoInk, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
+                        Text("120 钻 → 45 金晶", color = JellyBlueDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         CarrotJellyButton(
                             onClick = onExchangeDiamondsForDust,
                             enabled = profile.magatama >= 120,
                             topColor = JellyBlue,
                             bottomColor = JellyBlueDark,
                             cornerRadius = 12.dp,
-                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .testTag("exchange_dia_for_dust_button")
                         ) {
-                            Text(
-                                if (profile.magatama >= 120) "立即兑换" else "钻石不足 (${profile.magatama}/120)",
-                                color = if (profile.magatama >= 120) Color.White else ChocoMuted,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1
-                            )
+                            Text(if (profile.magatama >= 120) "立即兑换" else "钻石不足", color = if (profile.magatama >= 120) Color.White else ChocoMuted, fontWeight = FontWeight.Black)
                         }
                     }
                 }
-
-                CarrotCreamCard(
-                    containerColor = CreamCard,
-                    borderColor = JellyPurple,
-                    borderWidth = 1.8.dp,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                "⭐ 金晶换星尘",
-                                color = ChocoInk,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                "40 金晶 → 120 星尘",
-                                color = JellyPurpleDark,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                maxLines = 1
-                            )
-                        }
+                CarrotCreamCard(containerColor = CreamCard, borderColor = JellyPurple, borderWidth = 1.8.dp, modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("⭐ 金晶换星尘", color = ChocoInk, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
+                        Text("40 金晶 → 120 星尘", color = JellyPurpleDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                         CarrotJellyButton(
                             onClick = onExchangeDustForEssence,
                             enabled = profile.runeDust >= 40,
                             topColor = JellyPurple,
                             bottomColor = JellyPurpleDark,
                             cornerRadius = 12.dp,
-                            contentPadding = PaddingValues(horizontal = 8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .testTag("exchange_dust_for_essence_button")
                         ) {
-                            Text(
-                                if (profile.runeDust >= 40) "立即兑换" else "金晶不足 (${profile.runeDust}/40)",
-                                color = if (profile.runeDust >= 40) Color.White else ChocoMuted,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1
-                            )
+                            Text(if (profile.runeDust >= 40) "立即兑换" else "金晶不足", color = if (profile.runeDust >= 40) Color.White else ChocoMuted, fontWeight = FontWeight.Black)
                         }
                     }
                 }
             }
         }
 
-        // RIGHT COLUMN: Targeted Completed Equipment Boutique Grid (4-column visual shelf!)
-        val selAccent = Color(selectedItem.colorHex)
+        // RIGHT COLUMN: Targeted Selection Emporium (Sub-tabs: 🍳 自选基础散件 (40金) vs 👑 自选二合一成装 (120金))
+        val currentTarget = if (isComponentMode) selectedComponent else selectedCompleted
+        val selAccent = Color(currentTarget.colorHex)
+
         CarrotCreamCard(
             containerColor = CreamPanel,
             borderColor = selAccent,
@@ -1226,6 +1328,39 @@ private fun ShopTabContent(
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Sub-tabs at top
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = { isComponentMode = true },
+                        color = if (isComponentMode) JellyYellow else CreamCard,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(if (isComponentMode) 2.dp else 1.2.dp, if (isComponentMode) ChocoOutline else CreamBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("🍳 自选基础散件 (40金)", color = ChocoInk, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black))
+                        }
+                    }
+                    Surface(
+                        onClick = { isComponentMode = false },
+                        color = if (!isComponentMode) JellyOrange else CreamCard,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(if (!isComponentMode) 2.dp else 1.2.dp, if (!isComponentMode) ChocoOutline else CreamBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("👑 自选成装 (120金)", color = if (!isComponentMode) Color.White else ChocoInk, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black))
+                        }
+                    }
+                }
+
                 // Selected Item Detail & Buy CTA Header
                 CarrotCreamCard(
                     containerColor = Color(0xFFFFFDF7),
@@ -1249,55 +1384,51 @@ private fun ShopTabContent(
                                 .border(2.dp, selAccent, RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(selectedItem.emoji, fontSize = 23.sp)
+                            Text(currentTarget.emoji, fontSize = 23.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text(
-                                    selectedItem.displayName,
-                                    color = ChocoInk,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                                    maxLines = 1
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(currentTarget.displayName, color = ChocoInk, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
                                 Surface(
-                                    color = Color(0xFFFFF1C7),
+                                    color = if (isComponentMode) Color(0xFFE0F2FE) else Color(0xFFFFF1C7),
                                     shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.dp, JellyOrangeDark.copy(alpha = 0.5f))
+                                    border = BorderStroke(1.dp, if (isComponentMode) JellyBlueDark.copy(alpha = 0.5f) else JellyOrangeDark.copy(alpha = 0.5f))
                                 ) {
                                     Text(
-                                        "28%出光明",
-                                        color = JellyOrangeDark,
+                                        if (isComponentMode) "散件·随心合" else "成装·纯技能",
+                                        color = if (isComponentMode) JellyBlueDark else JellyOrangeDark,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
                                 }
                             }
                             Text(
-                                selectedItem.twoPieceDesc,
+                                currentTarget.twoPieceDesc,
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        val cost = if (isComponentMode) 40 else 120
+                        val canAfford = profile.runeDust >= cost
                         CarrotJellyButton(
-                            onClick = { onExchangeSetGolden(selectedItem, null) },
-                            enabled = profile.runeDust >= 150,
-                            topColor = JellyOrange,
-                            bottomColor = JellyOrangeDark,
+                            onClick = {
+                                if (isComponentMode) onExchangeSpecificComponent(selectedComponent)
+                                else onExchangeSetGolden(selectedCompleted, null)
+                            },
+                            enabled = canAfford,
+                            topColor = if (isComponentMode) JellyYellow else JellyOrange,
+                            bottomColor = if (isComponentMode) JellyYellowDark else JellyOrangeDark,
                             cornerRadius = 14.dp,
                             contentPadding = PaddingValues(horizontal = 12.dp),
                             modifier = Modifier
                                 .height(48.dp)
-                                .widthIn(min = 98.dp)
-                                .testTag("exchange_set_golden_button")
+                                .widthIn(min = 96.dp)
                         ) {
                             Text(
-                                if (profile.runeDust >= 150) "150金兑换" else "差${150 - profile.runeDust}金",
-                                color = if (profile.runeDust >= 150) Color.White else ChocoMuted,
+                                if (canAfford) "${cost}金兑换" else "差${cost - profile.runeDust}金",
+                                color = if (canAfford) (if (isComponentMode) ChocoInk else Color.White) else ChocoMuted,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                 maxLines = 1
                             )
@@ -1305,7 +1436,8 @@ private fun ShopTabContent(
                     }
                 }
 
-                // 4-Column Visual Equipment Shelf
+                // Grid of items: 8 components OR 16 completed items
+                val itemsList = if (isComponentMode) MitamaSet.COMPONENTS else MitamaSet.COMPLETED
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1315,11 +1447,14 @@ private fun ShopTabContent(
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    items(MitamaSet.COMPLETED, key = { it.name }) { item ->
-                        val active = item == selectedItem
+                    items(itemsList, key = { it.name }) { item ->
+                        val active = if (isComponentMode) item == selectedComponent else item == selectedCompleted
                         val accent = Color(item.colorHex)
                         Surface(
-                            onClick = { selectedItem = item },
+                            onClick = {
+                                if (isComponentMode) selectedComponent = item
+                                else selectedCompleted = item
+                            },
                             color = if (active) Color(0xFFFFF3C7) else Color(0xFFFFFDF7),
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(

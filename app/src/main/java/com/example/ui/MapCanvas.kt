@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.game.BossType
 import com.example.game.ConveyorKind
+import com.example.game.GroundZoneKind
 import com.example.game.MapTheme
 import com.example.game.GameEngine
 import com.example.game.GameSnapshot
@@ -59,6 +60,7 @@ import com.example.game.Monster
 import com.example.game.MonsterAffix
 import com.example.game.MonsterKind
 import com.example.game.ObstacleKind
+import com.example.game.TerrainTileKind
 import com.example.game.TowerCategory
 import com.example.game.TowerInstance
 import com.example.game.TowerSkinId
@@ -353,6 +355,40 @@ fun GameMapCanvas(
                                 size = Size(tileW + 0.6f, tileH + 0.6f)
                             )
                         }
+                        // Tactical terrain tile (High Ground / Mana Nexus / Gold Vein / Volcano Forge)
+                        val terrain = snapshot.revealedTerrainTiles[gx to gy] ?: map.terrainTiles[gx to gy]
+                        if (terrain != null) {
+                            val padX = tileW * 0.06f
+                            val padY = tileH * 0.06f
+                            val tFill = Color(terrain.colorHex)
+                            val tBorder = Color(terrain.borderHex)
+                            val pulse = (sin(frameTick * 0.09 + gx * 1.1 + gy) * 0.5 + 0.5).toFloat()
+                            drawRoundRect(
+                                color = tFill.copy(alpha = 0.24f + 0.08f * pulse),
+                                topLeft = Offset(left + padX, top + padY),
+                                size = Size(tileW - padX * 2f, tileH - padY * 2f),
+                                cornerRadius = CornerRadius(tilePx * 0.18f, tilePx * 0.18f)
+                            )
+                            drawRoundRect(
+                                color = tBorder.copy(alpha = 0.88f),
+                                topLeft = Offset(left + padX, top + padY),
+                                size = Size(tileW - padX * 2f, tileH - padY * 2f),
+                                cornerRadius = CornerRadius(tilePx * 0.18f, tilePx * 0.18f),
+                                style = Stroke(width = (tilePx * 0.055f).coerceAtLeast(1.8f))
+                            )
+                            val tagR = (tilePx * 0.17f).coerceAtLeast(5f)
+                            val tagCx = left + tileW * 0.22f
+                            val tagCy = top + tileH * 0.22f
+                            drawCircle(color = tBorder, radius = tagR, center = Offset(tagCx, tagCy))
+                            val tSz = (tilePx * 0.24f).coerceIn(10f, 24f)
+                            floatingStrokePaint.textSize = tSz
+                            floatingStrokePaint.strokeWidth = (tSz * 0.24f).coerceIn(1.8f, 4f)
+                            floatingStrokePaint.color = android.graphics.Color.argb(230, 32, 18, 12)
+                            drawContext.canvas.nativeCanvas.drawText(terrain.shortTag, tagCx, tagCy + tSz * 0.35f, floatingStrokePaint)
+                            floatingFillPaint.textSize = tSz
+                            floatingFillPaint.color = android.graphics.Color.WHITE
+                            drawContext.canvas.nativeCanvas.drawText(terrain.shortTag, tagCx, tagCy + tSz * 0.35f, floatingFillPaint)
+                        }
                         // Highlight ONLY truly empty buildable tiles during placement mode!
                         val isFree = (gx to gy) !in occupiedTiles
                         if (selectedBuildType != null && isFree) {
@@ -472,6 +508,44 @@ fun GameMapCanvas(
                 }
             }
 
+            // 2.7 Persistent Tactical Ground Zones (Napalm Fire Pools & Mud Slow Swamps)
+            snapshot.groundZones.forEach { gz ->
+                val cx = originX + gz.x * tileW
+                val cy = originY + gz.y * tileH
+                val rx = gz.radius * tileW
+                val ry = gz.radius * tileH
+                val lifeAlpha = (gz.life / gz.maxLife.coerceAtLeast(0.1f)).coerceIn(0.25f, 1f)
+                val pulse = (sin(frameTick * 0.18 + gz.id) * 0.5 + 0.5).toFloat()
+                when (gz.kind) {
+                    GroundZoneKind.NAPALM -> {
+                        drawOval(
+                            color = Color(0xFFFF6B35).copy(alpha = 0.28f * lifeAlpha),
+                            topLeft = Offset(cx - rx, cy - ry),
+                            size = Size(rx * 2f, ry * 2f)
+                        )
+                        drawOval(
+                            color = Color(0xFFFFD166).copy(alpha = (0.35f + 0.30f * pulse) * lifeAlpha),
+                            topLeft = Offset(cx - rx * 0.72f, cy - ry * 0.72f),
+                            size = Size(rx * 1.44f, ry * 1.44f),
+                            style = Stroke(width = (tilePx * 0.06f).coerceAtLeast(2f))
+                        )
+                    }
+                    GroundZoneKind.MUD -> {
+                        drawOval(
+                            color = Color(0xFF6F4523).copy(alpha = 0.42f * lifeAlpha),
+                            topLeft = Offset(cx - rx, cy - ry),
+                            size = Size(rx * 2f, ry * 2f)
+                        )
+                        drawOval(
+                            color = Color(0xFFA67449).copy(alpha = 0.52f * lifeAlpha),
+                            topLeft = Offset(cx - rx * 0.58f, cy - ry * 0.58f),
+                            size = Size(rx * 1.16f, ry * 1.16f),
+                            style = Stroke(width = (tilePx * 0.05f).coerceAtLeast(1.8f))
+                        )
+                    }
+                }
+            }
+
             // 3. Decorative Cartoon Trees / Props
             map.decorTrees.forEach { (tx, ty) ->
                 val cx = originX + (tx + 0.5f) * tileW
@@ -556,6 +630,24 @@ fun GameMapCanvas(
                     size = Size(rx * 2f, ry * 2f),
                     style = Stroke(width = 3f)
                 )
+                if (selectedTower.type.minRangeTiles > 0f) {
+                    val mrx = selectedTower.type.minRangeTiles * tileW
+                    val mry = selectedTower.type.minRangeTiles * tileH
+                    drawOval(
+                        color = Color(0x28EF4444),
+                        topLeft = Offset(cx - mrx, cy - mry),
+                        size = Size(mrx * 2f, mry * 2f)
+                    )
+                    drawOval(
+                        color = Color(0xCCEF4444),
+                        topLeft = Offset(cx - mrx, cy - mry),
+                        size = Size(mrx * 2f, mry * 2f),
+                        style = Stroke(
+                            width = 2.4f,
+                            pathEffect = PathEffect.dashPathEffect(previewDashIntervals, -(frameTick * 0.6f))
+                        )
+                    )
+                }
             } else if (pendingBuildTile != null) {
                 val (px, py) = pendingBuildTile
                 val left = originX + px * tileW
@@ -588,6 +680,24 @@ fun GameMapCanvas(
                             pathEffect = PathEffect.dashPathEffect(previewDashIntervals, -(frameTick * 0.8f))
                         )
                     )
+                    if (selectedBuildType.minRangeTiles > 0f) {
+                        val mrx = selectedBuildType.minRangeTiles * tileW
+                        val mry = selectedBuildType.minRangeTiles * tileH
+                        drawOval(
+                            color = Color(0x2CEF4444),
+                            topLeft = Offset(cx - mrx, cy - mry),
+                            size = Size(mrx * 2f, mry * 2f)
+                        )
+                        drawOval(
+                            color = Color(0xDCEF4444),
+                            topLeft = Offset(cx - mrx, cy - mry),
+                            size = Size(mrx * 2f, mry * 2f),
+                            style = Stroke(
+                                width = 2.4f,
+                                pathEffect = PathEffect.dashPathEffect(previewDashIntervals, -(frameTick * 0.6f))
+                            )
+                        )
+                    }
                     // Preview aura connection links from/to existing towers!
                     if (selectedBuildType.emitsAura) {
                         snapshot.towers.forEach { t ->

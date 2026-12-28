@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
 private fun MitamaTDApp(viewModel: GameViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    val survivalSnapshot by viewModel.survivalSnapshot.collectAsStateWithLifecycle()
     val profile by viewModel.profileFlow.collectAsStateWithLifecycle()
     val souls by viewModel.soulsFlow.collectAsStateWithLifecycle()
     val equippedMap by viewModel.equippedMap.collectAsStateWithLifecycle()
@@ -130,6 +131,23 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     }
                 }
             }
+        } else if (ui.screen == AppScreen.SURVIVAL) {
+            var lastStepNanos = 0L
+            val minIntervalNs = 22_000_000L
+            while (true) {
+                withFrameNanos { frameNanos ->
+                    if (lastStepNanos == 0L) {
+                        lastStepNanos = frameNanos
+                    } else {
+                        val deltaNs = frameNanos - lastStepNanos
+                        if (deltaNs >= minIntervalNs) {
+                            lastStepNanos = frameNanos
+                            val dt = (deltaNs / 1_000_000_000f).coerceIn(0f, 0.05f)
+                            viewModel.stepSurvivalFrame(dt)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -147,13 +165,16 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     AppScreen.TITLE -> TitleScreen(
                         profile = profile,
                         soulCount = souls.size,
+                        selectedDifficulty = ui.selectedDifficulty,
+                        onSelectDifficulty = { viewModel.playClick(); viewModel.selectDifficulty(it) },
                         bgmEnabled = ui.bgmEnabled,
                         sfxEnabled = ui.sfxEnabled,
                         onToggleBgm = viewModel::toggleBgm,
                         onToggleSfx = viewModel::toggleSfx,
                         onPlayClick = viewModel::playClick,
                         onSelectMap = { viewModel.playClick(); viewModel.selectMap(it) },
-                        onStartGame = { viewModel.playClick(); viewModel.startNewGame(it) },
+                        onStartGame = { viewModel.playClick(); viewModel.startNewGame(it, ui.selectedDifficulty) },
+                        onStartSurvival = { viewModel.playClick(); viewModel.startSurvivalMode() },
                         onOpenShrine = { viewModel.playClick(); viewModel.openShrine(null) },
                         onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
                         onOpenCodex = { viewModel.playClick(); viewModel.toggleCodexSheet(true) }
@@ -192,10 +213,11 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onToggleSfx = viewModel::toggleSfx,
                             onPlayClick = viewModel::playClick,
                             onChooseRelic = { viewModel.playClick(); viewModel.chooseRelic(it) },
+                            onRerollRelic = { viewModel.playClick(); viewModel.rerollRelicChoices() },
                             onToggleRelicSheet = { viewModel.playClick(); viewModel.toggleRelicSheet(it) },
                             onToggleCodexSheet = { viewModel.playClick(); viewModel.toggleCodexSheet(it) },
                             onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
-                            onRestart = { viewModel.playClick(); viewModel.startNewGame(snapshot.map.id) },
+                            onRestart = { viewModel.playClick(); viewModel.startNewGame(snapshot.map.id, ui.selectedDifficulty) },
                             onExitToTitle = { viewModel.playClick(); viewModel.goToTitle() },
                             onDismissStoryIntro = { viewModel.playClick(); viewModel.dismissStoryIntro() },
                             onConfirmBuild = { viewModel.playClick(); viewModel.confirmPendingBuild() },
@@ -239,6 +261,7 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     AppScreen.HUB -> HubScreen(
                         profile = profile,
                         ui = ui,
+                        ownedSouls = souls,
                         onSelectTab = { viewModel.playClick(); viewModel.selectHubTab(it) },
                         onBack = { viewModel.playClick(); viewModel.closeHub() },
                         onPullGacha = { viewModel.playClick(); viewModel.performGachaPull(it) },
@@ -250,14 +273,45 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                         onSalvageAllDuplicateOutfits = { viewModel.playClick(); viewModel.salvageAllDuplicateCarrotOutfits() },
                         onClaimAchievement = { viewModel.playClick(); viewModel.claimAchievement(it) },
                         onClaimStoryReward = { viewModel.playClick(); viewModel.claimStoryReward(it) },
-                        onStartMap = { viewModel.playClick(); viewModel.startNewGame(it) },
+                        onStartMap = { viewModel.playClick(); viewModel.startNewGame(it, ui.selectedDifficulty) },
                         onSalvageDuplicateSkin = { viewModel.playClick(); viewModel.salvageDuplicateSkin(it) },
                         onSalvageAllDuplicateSkins = { viewModel.playClick(); viewModel.salvageAllDuplicateSkins() },
                         onExchangeRandomGolden = { viewModel.playClick(); viewModel.exchangeRandomGoldenRune() },
                         onExchangeMythic = { viewModel.playClick(); viewModel.exchangeMythicRune() },
                         onExchangeSetGolden = { set, slot -> viewModel.playClick(); viewModel.exchangeSelectedSetGoldenRune(set, slot) },
+                        onExchangeSpecificComponent = { viewModel.playClick(); viewModel.exchangeSpecificComponent(it) },
+                        onUpgradeSoulToRadiant = { viewModel.playClick(); viewModel.upgradeSoulToRadiant(it) },
+                        onBuyPlantFood = { viewModel.playClick(); viewModel.buyTacticalPlantFood() },
+                        onBuyLawnmower = { viewModel.playClick(); viewModel.buyTacticalLawnmower() },
+                        onBuyStormCharge = { viewModel.playClick(); viewModel.buyTacticalStormCharge() },
                         onExchangeDiamondsForDust = { viewModel.playClick(); viewModel.exchangeDiamondsForDust() },
                         onExchangeDustForEssence = { viewModel.playClick(); viewModel.exchangeDustForEssence() }
+                    )
+
+                    AppScreen.SURVIVAL -> com.example.ui.survival.SurvivalScreen(
+                        snapshot = survivalSnapshot,
+                        worldMap = viewModel.survivalEngine.worldMap,
+                        ownedSouls = souls,
+                        onMoveInput = viewModel::setSurvivalMoveInput,
+                        onHarvest = viewModel::survivalInteractOrHarvest,
+                        onAttack = viewModel::survivalAttack,
+                        onTapWorld = viewModel::survivalTapWorld,
+                        onCraft = viewModel::survivalCraft,
+                        onUseItem = viewModel::survivalUseItem,
+                        onChooseBoon = viewModel::survivalChooseBoon,
+                        onEquipTowerWeapon = viewModel::survivalEquipTowerWeapon,
+                        onDeployTower = viewModel::survivalDeployTower,
+                        onEquipMitama = viewModel::survivalEquipMitama,
+                        onUnequipMitama = viewModel::survivalUnequipMitama,
+                        onForgeMitama = viewModel::survivalForgeMitama,
+                        onToggleBuildMode = viewModel::toggleSurvivalBuildMode,
+                        onSelectHousePiece = viewModel::selectSurvivalHousePiece,
+                        onTapHouseTile = viewModel::tapSurvivalHouseTile,
+                        onBuildQuickCottage = viewModel::buildQuickSurvivalCottage,
+                        onCheckHousing = viewModel::checkSurvivalHousing,
+                        onTeleportHome = viewModel::teleportSurvivalHome,
+                        onRestart = viewModel::restartSurvivalMode,
+                        onExitToMenu = viewModel::exitSurvivalMode
                     )
                 }
             }

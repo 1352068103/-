@@ -2,9 +2,6 @@ package com.example.game
 
 object MapDefinitions {
 
-    /**
-     * Generates a strictly orthogonal path connecting consecutive waypoints.
-     */
     private fun buildPath(waypoints: List<Pair<Int, Int>>): List<Pair<Int, Int>> {
         val result = mutableListOf<Pair<Int, Int>>()
         for (i in 0 until waypoints.lastIndex) {
@@ -25,20 +22,16 @@ object MapDefinitions {
 
     /**
      * Map 1: 「阳光果园」 (22x7)
-     * 拓扑：双门DNA交叉双螺旋（南北双口交替穿插，构筑3座中心孤岛，终局汇流右端）
+     * 特色：双道螺旋 + 中心狙击高地 & 隐藏聚能法阵
      */
     val SUNNY_ORCHARD: GameMapDef = run {
         val cols = 22
         val rows = 7
         val northRoute = buildPath(
-            listOf(
-                0 to 1, 4 to 1, 4 to 5, 10 to 5, 10 to 1, 16 to 1, 16 to 3, 21 to 3
-            )
+            listOf(0 to 1, 4 to 1, 4 to 5, 10 to 5, 10 to 1, 16 to 1, 16 to 3, 21 to 3)
         )
         val southRoute = buildPath(
-            listOf(
-                0 to 5, 7 to 5, 7 to 1, 13 to 1, 13 to 5, 18 to 5, 18 to 3, 21 to 3
-            )
+            listOf(0 to 5, 7 to 5, 7 to 1, 13 to 1, 13 to 5, 18 to 5, 18 to 3, 21 to 3)
         )
         val paths = listOf(northRoute, southRoute)
         val pathSet = paths.flatten().toSet()
@@ -74,7 +67,9 @@ object MapDefinitions {
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
-        val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
+        val obstacleSet = obstacles.map { it.first to it.second }.toSet()
+
+        val conveyors = buildMap {
             listOf(1 to 1, 2 to 1, 1 to 5, 2 to 5).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
@@ -83,10 +78,25 @@ object MapDefinitions {
             }
         }
 
+        val terrainTiles = mapOf(
+            (5 to 2) to TerrainTileKind.HIGH_GROUND,
+            (11 to 4) to TerrainTileKind.MANA_NEXUS,
+            (14 to 2) to TerrainTileKind.GOLD_VEIN,
+            (8 to 4) to TerrainTileKind.HIGH_GROUND
+        ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstacleSet }
+
+        val hiddenTerrainTiles = mapOf(
+            (6 to 3) to TerrainTileKind.MANA_NEXUS,
+            (12 to 3) to TerrainTileKind.VOLCANO_FORGE,
+            (2 to 3) to TerrainTileKind.GOLD_VEIN,
+            (9 to 3) to TerrainTileKind.HIGH_GROUND
+        ).filterKeys { it in obstacleSet }
+
         GameMapDef(
             id = "sakura_garden",
             name = "阳光果园",
             subtitle = "双路交叉螺旋 · 3座孤岛穿插交锋",
+            mechanicTag = "🏔️ 双路交叉 · 拆紫晶解锁聚能法阵",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -94,26 +104,24 @@ object MapDefinitions {
             decorTrees = trees,
             obstacles = obstacles,
             theme = MapTheme.ORCHARD,
-            conveyorTiles = conveyors
+            conveyorTiles = conveyors,
+            terrainTiles = terrainTiles,
+            hiddenTerrainTiles = hiddenTerrainTiles
         )
     }
 
     /**
      * Map 2: 「黄金沙洲」 (23x7)
-     * 拓扑：太极沙漏 · 东西双龙对角夹击中央绿洲之心 (11, 3)
+     * 特色：东西夹击 · 聚宝矿脉 + 狂风加速带
      */
     val GOLDEN_DESERT: GameMapDef = run {
         val cols = 23
         val rows = 7
         val westPincer = buildPath(
-            listOf(
-                0 to 0, 8 to 0, 8 to 2, 2 to 2, 2 to 6, 9 to 6, 9 to 4, 11 to 4, 11 to 3
-            )
+            listOf(0 to 0, 8 to 0, 8 to 2, 2 to 2, 2 to 6, 9 to 6, 9 to 4, 11 to 4, 11 to 3)
         )
         val eastPincer = buildPath(
-            listOf(
-                22 to 6, 14 to 6, 14 to 4, 20 to 4, 20 to 0, 13 to 0, 13 to 2, 11 to 2, 11 to 3
-            )
+            listOf(22 to 6, 14 to 6, 14 to 4, 20 to 4, 20 to 0, 13 to 0, 13 to 2, 11 to 2, 11 to 3)
         )
         val paths = listOf(westPincer, eastPincer)
         val pathSet = paths.flatten().toSet()
@@ -149,7 +157,9 @@ object MapDefinitions {
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
-        val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
+        val obstacleSet = obstacles.map { it.first to it.second }.toSet()
+
+        val conveyors = buildMap {
             listOf(4 to 2, 5 to 2, 17 to 4, 18 to 4).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
@@ -158,10 +168,25 @@ object MapDefinitions {
             }
         }
 
+        val terrainTiles = mapOf(
+            (5 to 1) to TerrainTileKind.GOLD_VEIN,
+            (17 to 5) to TerrainTileKind.GOLD_VEIN,
+            (6 to 3) to TerrainTileKind.HIGH_GROUND,
+            (16 to 3) to TerrainTileKind.HIGH_GROUND
+        ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstacleSet }
+
+        val hiddenTerrainTiles = mapOf(
+            (10 to 1) to TerrainTileKind.VOLCANO_FORGE,
+            (12 to 5) to TerrainTileKind.VOLCANO_FORGE,
+            (6 to 4) to TerrainTileKind.MANA_NEXUS,
+            (16 to 2) to TerrainTileKind.MANA_NEXUS
+        ).filterKeys { it in obstacleSet }
+
         GameMapDef(
             id = "golden_desert",
             name = "黄金沙洲",
             subtitle = "东西双龙夹击 · 守卫中央绿洲之心",
+            mechanicTag = "🪙 黄金矿脉打金 · 绿洲两侧暗藏狂怒熔台",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -169,13 +194,15 @@ object MapDefinitions {
             decorTrees = trees,
             obstacles = obstacles,
             theme = MapTheme.DESERT,
-            conveyorTiles = conveyors
+            conveyorTiles = conveyors,
+            terrainTiles = terrainTiles,
+            hiddenTerrainTiles = hiddenTerrainTiles
         )
     }
 
     /**
      * Map 3: 「冰晶雪谷」 (23x7)
-     * 拓扑：三叉星芒汇流 · 北/西/南三方同时涌入星芒节点 (12, 3)，汇合后直穿右端折线
+     * 特色：三路星芒 · 极寒聚能交汇阵
      */
     val FROST_VALLEY: GameMapDef = run {
         val cols = 23
@@ -223,7 +250,9 @@ object MapDefinitions {
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
-        val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
+        val obstacleSet = obstacles.map { it.first to it.second }.toSet()
+
+        val conveyors = buildMap {
             listOf(9 to 0, 10 to 0, 9 to 6, 10 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
@@ -232,10 +261,25 @@ object MapDefinitions {
             }
         }
 
+        val terrainTiles = mapOf(
+            (13 to 2) to TerrainTileKind.MANA_NEXUS,
+            (13 to 4) to TerrainTileKind.MANA_NEXUS,
+            (14 to 4) to TerrainTileKind.HIGH_GROUND,
+            (18 to 3) to TerrainTileKind.HIGH_GROUND
+        ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstacleSet }
+
+        val hiddenTerrainTiles = mapOf(
+            (6 to 1) to TerrainTileKind.HIGH_GROUND,
+            (10 to 4) to TerrainTileKind.VOLCANO_FORGE,
+            (17 to 2) to TerrainTileKind.GOLD_VEIN,
+            (11 to 2) to TerrainTileKind.MANA_NEXUS
+        ).filterKeys { it in obstacleSet }
+
         GameMapDef(
             id = "frost_valley",
             name = "冰晶雪谷",
             subtitle = "北西南三路星芒 · 单核节点交汇",
+            mechanicTag = "🔮 交汇处双聚能法阵 · 高地重炮防线",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -243,21 +287,21 @@ object MapDefinitions {
             decorTrees = trees,
             obstacles = obstacles,
             theme = MapTheme.SNOW,
-            conveyorTiles = conveyors
+            conveyorTiles = conveyors,
+            terrainTiles = terrainTiles,
+            hiddenTerrainTiles = hiddenTerrainTiles
         )
     }
 
     /**
      * Map 4: 「樱花秘境」 (22x7)
-     * 拓扑：双环樱花大螺旋 · 外环绕城一整圈再盘旋潜入内环神社之心 (11, 3)
+     * 特色：71格双环大螺旋 · 孤狼狙击高台 & 逆流神社带
      */
     val SAKURA_SANCTUARY: GameMapDef = run {
         val cols = 22
         val rows = 7
         val spiralRoute = buildPath(
-            listOf(
-                1 to 0, 19 to 0, 19 to 6, 2 to 6, 2 to 2, 16 to 2, 16 to 4, 7 to 4, 7 to 3, 11 to 3
-            )
+            listOf(1 to 0, 19 to 0, 19 to 6, 2 to 6, 2 to 2, 16 to 2, 16 to 4, 7 to 4, 7 to 3, 11 to 3)
         )
         val paths = listOf(spiralRoute)
         val pathSet = paths.flatten().toSet()
@@ -293,7 +337,9 @@ object MapDefinitions {
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
-        val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
+        val obstacleSet = obstacles.map { it.first to it.second }.toSet()
+
+        val conveyors = buildMap {
             listOf(9 to 0, 10 to 0, 11 to 0, 10 to 6, 11 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
@@ -302,10 +348,25 @@ object MapDefinitions {
             }
         }
 
+        val terrainTiles = mapOf(
+            (3 to 1) to TerrainTileKind.HIGH_GROUND,
+            (3 to 5) to TerrainTileKind.MANA_NEXUS,
+            (10 to 3) to TerrainTileKind.VOLCANO_FORGE,
+            (6 to 3) to TerrainTileKind.HIGH_GROUND
+        ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstacleSet }
+
+        val hiddenTerrainTiles = mapOf(
+            (11 to 1) to TerrainTileKind.HIGH_GROUND,
+            (8 to 5) to TerrainTileKind.VOLCANO_FORGE,
+            (4 to 3) to TerrainTileKind.GOLD_VEIN,
+            (8 to 1) to TerrainTileKind.MANA_NEXUS
+        ).filterKeys { it in obstacleSet }
+
         GameMapDef(
             id = "sakura_sanctuary",
             name = "樱花秘境",
             subtitle = "双环落英螺旋 · 71格超长盘旋迷阵",
+            mechanicTag = "🌸 71格长螺旋 · 孤狼狙击高地与逆流减速阵",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -313,13 +374,15 @@ object MapDefinitions {
             decorTrees = trees,
             obstacles = obstacles,
             theme = MapTheme.SAKURA,
-            conveyorTiles = conveyors
+            conveyorTiles = conveyors,
+            terrainTiles = terrainTiles,
+            hiddenTerrainTiles = hiddenTerrainTiles
         )
     }
 
     /**
      * Map 5: 「熔岩堡垒」 (23x7)
-     * 拓扑：四面围城 · 四角火山闸门全开，折返后经东西双熔岩大桥围攻中央王座 (11, 3)
+     * 特色：四面围城 · 东西双桥狂怒熔台决战
      */
     val VOLCANO_FORTRESS: GameMapDef = run {
         val cols = 23
@@ -360,7 +423,9 @@ object MapDefinitions {
             .distinctBy { it.first to it.second }
             .filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
 
-        val conveyors = buildMap<Pair<Int, Int>, ConveyorKind> {
+        val obstacleSet = obstacles.map { it.first to it.second }.toSet()
+
+        val conveyors = buildMap {
             listOf(5 to 0, 6 to 0, 5 to 6, 6 to 6, 16 to 0, 17 to 0, 16 to 6, 17 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
@@ -369,10 +434,25 @@ object MapDefinitions {
             }
         }
 
+        val terrainTiles = mapOf(
+            (7 to 1) to TerrainTileKind.VOLCANO_FORGE,
+            (15 to 1) to TerrainTileKind.VOLCANO_FORGE,
+            (7 to 5) to TerrainTileKind.MANA_NEXUS,
+            (15 to 5) to TerrainTileKind.MANA_NEXUS
+        ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstacleSet }
+
+        val hiddenTerrainTiles = mapOf(
+            (6 to 1) to TerrainTileKind.HIGH_GROUND,
+            (16 to 1) to TerrainTileKind.HIGH_GROUND,
+            (2 to 3) to TerrainTileKind.GOLD_VEIN,
+            (20 to 3) to TerrainTileKind.GOLD_VEIN
+        ).filterKeys { it in obstacleSet }
+
         GameMapDef(
             id = "volcano_fortress",
             name = "熔岩堡垒",
             subtitle = "四角围攻王座 · 东西熔岩双桥决战",
+            mechanicTag = "🌋 四面围城 · 双狂怒熔台+逆流火桥",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -380,11 +460,12 @@ object MapDefinitions {
             decorTrees = trees,
             obstacles = obstacles,
             theme = MapTheme.VOLCANO,
-            conveyorTiles = conveyors
+            conveyorTiles = conveyors,
+            terrainTiles = terrainTiles,
+            hiddenTerrainTiles = hiddenTerrainTiles
         )
     }
 
-    /** Backwards-compatible aliases */
     val SAKURA_GARDEN: GameMapDef = SUNNY_ORCHARD
     val BAMBOO_SPIRAL: GameMapDef = SAKURA_SANCTUARY
 

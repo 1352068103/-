@@ -35,35 +35,58 @@ enum class MonsterAffix(
         fun unlockedForWave(wave: Int): List<MonsterAffix> =
             entries.filter { wave >= it.minWave }
 
-        fun maxCountForWave(wave: Int, isBoss: Boolean, isElite: Boolean): Int {
+        fun maxCountForWave(
+            wave: Int,
+            isBoss: Boolean,
+            isElite: Boolean,
+            difficulty: DifficultyMode = DifficultyMode.STANDARD
+        ): Int {
+            val effWave = when (difficulty) {
+                DifficultyMode.STANDARD -> wave
+                DifficultyMode.CHALLENGE -> wave + 3
+                DifficultyMode.INFERNO -> wave + 6
+            }
             val base = when {
-                wave < 3 -> 0
-                wave < 15 -> 1
-                wave < 35 -> 2
-                wave < 60 -> 3
+                effWave < 3 -> 0
+                effWave < 15 -> 1
+                effWave < 35 -> 2
+                effWave < 60 -> 3
                 else -> 4
             }
             return when {
                 isBoss -> (base + 1).coerceIn(1, 4)
-                isElite -> base.coerceAtLeast(if (wave >= 3) 1 else 0)
+                isElite -> base.coerceAtLeast(if (effWave >= 3) 1 else 0)
                 else -> base
             }
         }
 
-        fun rollForMonster(wave: Int, kind: MonsterKind): List<MonsterAffix> {
-            val pool = unlockedForWave(wave)
+        fun rollForMonster(
+            wave: Int,
+            kind: MonsterKind,
+            difficulty: DifficultyMode = DifficultyMode.STANDARD
+        ): List<MonsterAffix> {
+            val effWave = when (difficulty) {
+                DifficultyMode.STANDARD -> wave
+                DifficultyMode.CHALLENGE -> wave + 3
+                DifficultyMode.INFERNO -> wave + 6
+            }
+            val pool = unlockedForWave(effWave)
             if (pool.isEmpty()) return emptyList()
             val isBoss = kind == MonsterKind.BOSS
             val isElite = kind == MonsterKind.ELITE
-            val count = maxCountForWave(wave, isBoss, isElite)
+            val count = maxCountForWave(wave, isBoss, isElite, difficulty)
             if (count <= 0) return emptyList()
-            // Regular creeps have progressive chance; elites & bosses always carry affixes
+            val diffBonus = when (difficulty) {
+                DifficultyMode.STANDARD -> 0f
+                DifficultyMode.CHALLENGE -> 0.14f
+                DifficultyMode.INFERNO -> 0.25f
+            }
             val chance = when {
                 isBoss || isElite -> 1f
-                wave < 10 -> 0.28f
-                wave < 25 -> 0.48f
-                wave < 45 -> 0.68f
-                else -> 0.85f
+                effWave < 10 -> 0.28f + diffBonus
+                effWave < 25 -> 0.48f + diffBonus
+                effWave < 45 -> 0.68f + diffBonus
+                else -> 0.85f + diffBonus
             }
             if (kotlin.random.Random.nextFloat() > chance) return emptyList()
             return pool.shuffled().take(count)

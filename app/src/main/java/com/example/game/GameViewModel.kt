@@ -18,6 +18,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import com.example.game.survival.CraftRecipe
+import com.example.game.survival.HousePieceType
+import com.example.game.survival.RoguelikeBoon
+import com.example.game.survival.SurvivalEngine
+import com.example.game.survival.SurvivalItemType
+import com.example.game.survival.SurvivalSnapshot
 
 enum class HubTab(val label: String) {
     STORY("主线剧情"),
@@ -50,7 +56,8 @@ data class UiControlState(
     val sfxEnabled: Boolean = true,
     val showStoryIntro: Boolean = false,
     val autoCraftEnabled: Boolean = true,
-    val evolutionDialogTowerId: String? = null
+    val evolutionDialogTowerId: String? = null,
+    val selectedDifficulty: DifficultyMode = DifficultyMode.STANDARD
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -69,6 +76,141 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _equippedMap = MutableStateFlow<Map<String, Map<Int, String>>>(emptyMap())
     val equippedMap: StateFlow<Map<String, Map<Int, String>>> = _equippedMap.asStateFlow()
+
+    val survivalEngine: SurvivalEngine = SurvivalEngine(
+        onSfx = { sfx ->
+            when (sfx) {
+                "daybreak" -> audioEngine.play(GameSfx.GACHA_WISH)
+                "boon_pick" -> audioEngine.play(GameSfx.UPGRADE)
+                "charlie_hit" -> audioEngine.play(GameSfx.BOSS_WARN)
+                "hound_howl" -> audioEngine.play(GameSfx.BOSS_WARN)
+                "monster_bite" -> audioEngine.play(GameSfx.CORE_HIT)
+                "shadow_hit" -> audioEngine.play(GameSfx.CORE_HIT)
+                "harvest" -> audioEngine.play(GameSfx.BUILD)
+                "craft_success" -> audioEngine.play(GameSfx.UPGRADE)
+                "eat" -> audioEngine.play(GameSfx.COIN)
+                "equip" -> audioEngine.play(GameSfx.BUILD)
+                "pickup" -> audioEngine.play(GameSfx.COIN)
+                "campfire_feed" -> audioEngine.play(GameSfx.UPGRADE)
+                "game_over" -> audioEngine.play(GameSfx.CORE_HIT)
+                else -> audioEngine.play(GameSfx.UI_CLICK)
+            }
+        }
+    )
+
+    private val _survivalSnapshot = MutableStateFlow(survivalEngine.snapshot())
+    val survivalSnapshot: StateFlow<SurvivalSnapshot> = _survivalSnapshot.asStateFlow()
+
+    fun startSurvivalMode() {
+        survivalEngine.resetGame()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+        audioEngine.setTrack(BgmTrack.SNOW)
+        _ui.update { it.copy(screen = AppScreen.SURVIVAL) }
+    }
+
+    fun exitSurvivalMode() {
+        survivalEngine.setMoveInput(0f, 0f)
+        goToTitle()
+    }
+
+    fun stepSurvivalFrame(dt: Float) {
+        survivalEngine.update(dt)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun setSurvivalMoveInput(dirX: Float, dirY: Float) {
+        survivalEngine.setMoveInput(dirX, dirY)
+    }
+
+    fun survivalInteractOrHarvest() {
+        survivalEngine.interactOrHarvest()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalAttack() {
+        survivalEngine.attackEnemies()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalTapWorld(wx: Float, wy: Float) {
+        survivalEngine.tapWorld(wx, wy)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalCraft(recipe: CraftRecipe) {
+        survivalEngine.craft(recipe)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalUseItem(item: SurvivalItemType) {
+        survivalEngine.useItemFromInventory(item)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalChooseBoon(boon: RoguelikeBoon) {
+        survivalEngine.chooseBoon(boon)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun restartSurvivalMode() {
+        survivalEngine.resetGame()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun toggleSurvivalBuildMode() {
+        survivalEngine.toggleBuildMode()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun selectSurvivalHousePiece(piece: HousePieceType) {
+        survivalEngine.selectHousePiece(piece)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun tapSurvivalHouseTile(gx: Int, gy: Int) {
+        survivalEngine.interactHouseTile(gx, gy)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun buildQuickSurvivalCottage() {
+        survivalEngine.buildQuickCottage()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun checkSurvivalHousing() {
+        survivalEngine.checkHousing()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun teleportSurvivalHome() {
+        survivalEngine.teleportToHome()
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalEquipTowerWeapon(type: TowerType?) {
+        survivalEngine.equipTowerWeapon(type)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalDeployTower(type: TowerType) {
+        survivalEngine.deployClassicTower(type)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalEquipMitama(soul: MitamaSoul) {
+        survivalEngine.equipMitamaSoul(soul)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalUnequipMitama(soulId: String) {
+        survivalEngine.unequipMitamaSoul(soulId)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
+
+    fun survivalForgeMitama(set: MitamaSet) {
+        survivalEngine.forgeAndEquipMitama(set)
+        _survivalSnapshot.value = survivalEngine.snapshot()
+    }
 
     val engine: GameEngine = GameEngine(
         initialMap = MapDefinitions.SAKURA_GARDEN,
@@ -106,11 +248,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         },
         onBossDefeated = {
             viewModelScope.launch {
-                repository.updateProfile { it.copy(bossesDefeated = it.bossesDefeated + 1) }
+                repository.updateProfile { p ->
+                    p.copy(
+                        bossesDefeated = p.bossesDefeated + 1,
+                        runeDust = p.runeDust + 15
+                    )
+                }
                 grantFreePulls(
-                    count = 3,
+                    count = 1,
                     showPopup = false,
-                    toastPrefix = "👑 首领奖励！免费3抽"
+                    toastPrefix = "👑 首领击破！+15金晶 & 免费1抽"
                 )
             }
         },
@@ -133,10 +280,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         forcedRarity = MitamaRarity.MYTHIC
                     )
                     grantFreePulls(
-                        count = 10,
+                        count = 5,
                         bonusItem = radiantItem,
                         showPopup = true,
-                        popupTitle = "🎁 第${wave}波大奖！光明成装 + 免费十连",
+                        popupTitle = "🎁 第${wave}波大奖！光明成装 + 免费5抽",
                         toastPrefix = "🎁 第${wave}波大奖！"
                     )
                 }
@@ -159,11 +306,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         },
         onKillMilestone = { kills ->
             viewModelScope.launch {
-                grantFreePulls(
-                    count = 5,
-                    showPopup = false,
-                    toastPrefix = "🎉 ${kills}杀奖励！免费5抽"
-                )
+                repository.updateProfile { p ->
+                    p.copy(
+                        magatama = p.magatama + 50,
+                        runeDust = p.runeDust + 25
+                    )
+                }
+                showToast("🎉 ${kills}杀奖励！+50钻石 +25金晶")
             }
         },
         onTreasureBunnyDefeated = {
@@ -246,15 +395,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startNewGame(mapId: String? = null) {
+    fun selectDifficulty(difficulty: DifficultyMode) {
+        _ui.update { it.copy(selectedDifficulty = difficulty) }
+    }
+
+    fun startNewGame(mapId: String? = null, difficulty: DifficultyMode = _ui.value.selectedDifficulty) {
         val targetId = mapId ?: profileFlow.value.selectedMapId
         val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == targetId } ?: MapDefinitions.SAKURA_GARDEN
         _equippedMap.value = emptyMap()
-        engine.reset(mapDef)
+        engine.reset(mapDef, difficulty)
         audioEngine.setTrack(mapDef.theme.bgmTrack)
         _ui.update {
             it.copy(
                 screen = AppScreen.BATTLE,
+                selectedDifficulty = difficulty,
                 selectedTowerId = null,
                 shrineTargetTowerId = null,
                 selectedBuildType = null,
@@ -420,6 +574,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             // Carrot Fantasy tap-empty-tile-first workflow: highlight tile and prompt tower selection!
             _ui.update { it.copy(selectedTowerId = null, pendingBuildTile = gx to gy) }
+            engine.getTerrainAt(gx, gy)?.let { terrain ->
+                showToast("${terrain.label} · ${terrain.desc}")
+            }
         }
     }
 
@@ -493,7 +650,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val id = _ui.value.selectedTowerId ?: return
         if (engine.activatePlantFood(id)) {
             refreshSnapshot()
-            showToast("能量豆大招已激活！攻速×2.6 攻击×1.65 持续7秒")
+            showToast("能量豆超载已激活！攻速×2.0 攻击×1.35")
         } else {
             showToast("能量豆不足（击杀精英/首领或开宝箱掉落）")
         }
@@ -540,7 +697,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun chooseRelic(relic: RoguelikeRelic) {
         engine.chooseRelic(relic)
         refreshSnapshot()
-        showToast("获得祝福：${relic.name}")
+        showToast("获得祝福：${relic.emoji}${relic.name}")
+    }
+
+    fun rerollRelicChoices() {
+        val hadFree = engine.relicRerollsLeft > 0
+        if (engine.rerollRelicChoices()) {
+            refreshSnapshot()
+            showToast(if (hadFree) "已免费刷新祝福！" else "消耗 45 金币刷新祝福！")
+        } else {
+            showToast("刷新次数已用完且金币不足 45 金")
+        }
     }
 
     fun toggleRelicSheet(show: Boolean) {
@@ -1346,6 +1513,125 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Shop: Exchange Gold Dust for Completed / Radiant Equipment ----
 
+    fun exchangeSpecificComponent(component: MitamaSet) {
+        val cost = 40
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，兑换散件需 $cost 金晶")
+            return
+        }
+        val target = if (component.isComponent) component else MitamaSet.COMP_SWORD
+        val soul = MitamaGenerator.generate(
+            wave = 1,
+            forcedSet = target,
+            forcedRarity = MitamaRarity.COMMON
+        )
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            val fused = saveWithOptionalAutoCraft(listOf(soul))
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust - cost,
+                    totalSoulsObtained = p.totalSoulsObtained + (if (fused.isNotEmpty()) fused.size else 1),
+                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || fused.any { !it.set.isComponent }
+                )
+            }
+            if (fused.isNotEmpty()) {
+                val f = fused.first()
+                showToast("兑换并自动合成了：${f.set.emoji}${f.set.displayName}")
+            } else {
+                showToast("兑换成功！获得 ${soul.set.emoji}${soul.set.displayName}")
+            }
+            _ui.update { it.copy(selectedSoulId = soul.id) }
+        }
+    }
+
+    fun upgradeSoulToRadiant(soulId: String) {
+        val cost = 80
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，光明觉醒需 $cost 金晶")
+            return
+        }
+        val soul = soulsFlow.value.firstOrNull { it.id == soulId } ?: run {
+            showToast("未找到目标装备")
+            return
+        }
+        if (soul.set.isComponent) {
+            showToast("基础散件需先二合一成装，再进行光明觉醒！")
+            return
+        }
+        if (soul.isRadiant) {
+            showToast("该装备已是光明至臻神装！")
+            return
+        }
+        val enhanced = MitamaGenerator.enhance(soul)
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.saveSoul(enhanced)
+            repository.updateProfile { p ->
+                p.copy(
+                    runeDust = p.runeDust - cost,
+                    hasEpicOrMythicSoul = true
+                )
+            }
+            rebuildEquippedSoulsCache()
+            refreshSnapshot()
+            showToast("✨ 光明至臻锻造成功！${enhanced.set.emoji}${enhanced.set.displayName}")
+        }
+    }
+
+    fun buyTacticalPlantFood() {
+        val cost = 25
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，需 $cost 金晶")
+            return
+        }
+        if (engine.plantFood >= 5) {
+            showToast("能量豆已满(5/5)，无需购买")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(runeDust = it.runeDust - cost) }
+            engine.addPlantFood(1)
+            audioEngine.play(GameSfx.UPGRADE)
+            refreshSnapshot()
+            showToast("战备补充成功：能量豆 +1！")
+        }
+    }
+
+    fun buyTacticalLawnmower() {
+        val cost = 45
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，需 $cost 金晶")
+            return
+        }
+        if (engine.lawnmowersLeft >= 2) {
+            showToast("已有充足割草机(2/2)")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(runeDust = it.runeDust - cost) }
+            engine.addLawnmower()
+            audioEngine.play(GameSfx.BUILD)
+            refreshSnapshot()
+            showToast("备用割草机配置完成！")
+        }
+    }
+
+    fun buyTacticalStormCharge() {
+        val cost = 35
+        if (profileFlow.value.runeDust < cost) {
+            showToast("金晶不足，需 $cost 金晶")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(runeDust = it.runeDust - cost) }
+            engine.chargeCarrotStormFull()
+            audioEngine.play(GameSfx.SHOOT_BOOM)
+            refreshSnapshot()
+            showToast("⚡ 萝卜神雷已立即充能至 100%！")
+        }
+    }
+
     fun exchangeRandomGoldenRune() {
         val cost = 100
         if (profileFlow.value.runeDust < cost) {
@@ -1402,7 +1688,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exchangeSelectedSetGoldenRune(set: MitamaSet, slot: Int?) {
-        val cost = 150
+        val cost = 120
         if (profileFlow.value.runeDust < cost) {
             showToast("金晶不足，自选成装需要 $cost 金晶")
             return

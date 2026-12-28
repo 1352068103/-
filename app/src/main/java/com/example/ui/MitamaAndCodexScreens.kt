@@ -1166,7 +1166,8 @@ fun CodexDialog(onDismiss: () -> Unit) {
                                     Spacer(Modifier.width(10.dp))
                                     Column {
                                         Text(
-                                            "${t.displayName} [${t.category.label}] · ${t.cost}金",
+                                            "${t.displayName} [${t.category.label}] · ${t.cost}金" +
+                                                if (t.minRangeTiles > 0f) " · 盲区${t.minRangeTiles}格" else "",
                                             color = ChocoInk,
                                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                                         )
@@ -1298,7 +1299,7 @@ fun CodexDialog(onDismiss: () -> Unit) {
                                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                                             )
                                             Text(
-                                                "专属技能【${b.skillName}】CD ${b.skillCooldown}s · 绕场3圈",
+                                                "专属技能【${b.skillName}】CD ${b.skillCooldown}s · 2~3圈巡行 · 半血狂暴",
                                                 color = JellyOrangeDark,
                                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                                 modifier = Modifier.padding(top = 2.dp)
@@ -1384,9 +1385,11 @@ fun RelicsListDialog(relics: List<RoguelikeRelic>, onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(relics, key = { it.id.name }) { r ->
+                        val rColor = Color(r.rarity.colorHex)
                         CarrotCreamCard(
-                            containerColor = CreamCard,
+                            containerColor = if (r.isCursed) Color(0xFFFFF1F2) else CreamCard,
                             borderColor = Color(r.accentHex),
+                            borderWidth = if (r.isCursed) 2.2.dp else 1.6.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1395,21 +1398,42 @@ fun RelicsListDialog(relics: List<RoguelikeRelic>, onDismiss: () -> Unit) {
                                     .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    color = ImperialGoldBright,
-                                    shape = CircleShape,
-                                    border = BorderStroke(1.5.dp, ChocoOutline)
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(rColor.copy(alpha = 0.18f))
+                                        .border(1.5.dp, rColor, CircleShape),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        "×${r.stacks}",
-                                        color = ChocoInk,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                                    Text(r.emoji, fontSize = 20.sp)
                                 }
                                 Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text(r.name, color = ChocoInk, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(r.name, color = ChocoInk, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black))
+                                        Surface(color = rColor, shape = RoundedCornerShape(50)) {
+                                            Text(
+                                                r.rarity.label,
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        if (r.stacks > 1) {
+                                            Surface(color = ImperialGoldBright, shape = RoundedCornerShape(50)) {
+                                                Text(
+                                                    "×${r.stacks}",
+                                                    color = ChocoInk,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                     Text(r.desc, color = ChocoMuted, style = MaterialTheme.typography.bodySmall)
                                 }
                             }

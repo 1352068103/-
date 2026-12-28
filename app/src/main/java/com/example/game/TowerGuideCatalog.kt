@@ -14,88 +14,88 @@ data class TowerGuideInfo(
 object TowerGuideCatalog {
     fun forType(type: TowerType): TowerGuideInfo = when (type) {
         TowerType.KUNAI -> TowerGuideInfo(
-            roleTag = "廉价速射主力",
-            plainSummary = "全塔攻速最快+8%破甲，造价仅40金且升级极便宜，最快解锁Lv.5/Lv.10精准分支！",
-            placementTip = "开局必摆在出怪口或拐角直线处，40金轻松稳住前几波并高效触发装备特效。",
-            dmgStars = 3, rangeStars = 3, speedStars = 5, utilityLabel = "性价比", utilityStars = 5
+            roleTag = "连击穿透机枪",
+            plainSummary = "连续攻击同一目标每击+12%伤害（最多+120%），每第6发打出穿透3名敌人的电磁光束！",
+            placementTip = "摆在出怪长直道或高地，40金超低成本快速升Lv.4解锁连射狂潮，性价比无人能敌。",
+            dmgStars = 3, rangeStars = 3, speedStars = 5, utilityLabel = "专注", utilityStars = 5
         )
         TowerType.TALISMAN -> TowerGuideInfo(
-            roleTag = "追星斩杀",
-            plainSummary = "必中法术追踪星星，对高速怪与55%血以下目标额外造成35%伤害！",
-            placementTip = "摆在防线中后段拦截残血逃跑怪与闪电兔，精准分支补刀极强。",
-            dmgStars = 3, rangeStars = 4, speedStars = 5, utilityLabel = "斩杀", utilityStars = 4
+            roleTag = "弹射追星收割",
+            plainSummary = "追踪法术星弹额外弹射1名敌人；对高速怪与55%血以下必暴击且+40%伤害，击杀返还40%冷却！",
+            placementTip = "放在防线中后段收割残血与闪电兔，触发【闪电链/残血斩杀】时连续清场。",
+            dmgStars = 4, rangeStars = 4, speedStars = 5, utilityLabel = "收割", utilityStars = 5
         )
         TowerType.GALE_FAN -> TowerGuideInfo(
-            roleTag = "合体全能光环",
-            plainSummary = "光环辅助核心！给周围塔加攻击/攻速/破甲/射程，并能全周清矿掉阳光、每波生金！",
-            placementTip = "摆在核心输出塔群正中央！1座即可激活【光环阵】，2座直接拉满+55%光环倍率。",
-            dmgStars = 3, rangeStars = 4, speedStars = 3, utilityLabel = "全能环", utilityStars = 5
+            roleTag = "太阳光环核心",
+            plainSummary = "给周围友塔+14%攻/+14%速并每波产阳光；耀斑脉冲可削减【次数盾】并剥除敌人【残影闪避】！",
+            placementTip = "放在输出塔群中心，配合高攻速塔或破解闪避怪，注意射程与暴击已分给招财猫。",
+            dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "攻速环", utilityStars = 5
         )
         TowerType.LUCKY_CAT -> TowerGuideInfo(
-            roleTag = "已并入太阳花",
-            plainSummary = "原金元宝攻击环与每波生金能力已全部合并入「光环太阳花」。",
-            placementTip = "直接在辅助栏建造「光环太阳花」即可。",
-            dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "已合并", utilityStars = 4
+            roleTag = "暴击悬赏战鼓",
+            plainSummary = "给周围友塔+12%暴击/+35%暴伤/+8%射程！普攻标记敌人【悬赏】使其易伤+15%且击杀+30%金币！",
+            placementTip = "放在聚能法阵或主力暴击塔身旁，既能点金印钞又能让火箭/星星/超级炮暴伤爆炸。",
+            dmgStars = 3, rangeStars = 4, speedStars = 4, utilityLabel = "暴击环", utilityStars = 5
         )
         TowerType.FROST_ORB -> TowerGuideInfo(
-            roleTag = "低价广域减速",
-            plainSummary = "55金超值群体减速（1.55格）！升级便宜，是前期性价比最高的控场防线。",
-            placementTip = "放在出怪口或拐角处，配合汽油瓶能把整波怪留在一个爆破圈里狂炸。",
-            dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "控制", utilityStars = 5
+            roleTag = "泥沼击退防线",
+            plainSummary = "在路径上留下持续3.5秒的45%减速泥沼地带，并且每第4发炮弹将非首领怪往回击退0.7格！",
+            placementTip = "摆在急转弯或萝卜门前当门神，配合冰冻星与火海可把整波怪死死拖在原地。",
+            dmgStars = 2, rangeStars = 3, speedStars = 4, utilityLabel = "击退", utilityStars = 5
         )
         TowerType.POISON_LANTERN -> TowerGuideInfo(
-            roleTag = "范围叠毒爆破",
-            plainSummary = "1.4格范围叠毒！全塔共享剧毒层数，叠满5层立刻爆掉当前生命3%法伤(可暴击)！",
-            placementTip = "放2~3座毒针塔覆盖长弯道叠毒，配合控场易伤分支打Boss极爽。",
-            dmgStars = 3, rangeStars = 3, speedStars = 3, utilityLabel = "百分比", utilityStars = 5
+            roleTag = "瘟疫重伤传播",
+            plainSummary = "封锁目标75%回血效果！5层毒爆掉当前生命3.5%法伤，中毒怪死后还会将毒素传染给周围敌人！",
+            placementTip = "自愈怪与回血Boss的绝对天敌，抽到【瘟疫传染】肉鸽卡后可一传十清爆密集虫潮。",
+            dmgStars = 3, rangeStars = 3, speedStars = 3, utilityLabel = "重伤", utilityStars = 5
         )
         TowerType.ARMOR_BREAKER -> TowerGuideInfo(
-            roleTag = "碎甲眩晕",
-            plainSummary = "36%碎甲、14%破甲与28%几率眩晕一体！专克铁甲重装怪与狂暴冲锋怪。",
-            placementTip = "摆在急转弯或萝卜前核心防线，破甲+易伤诅咒后全塔输出暴涨。",
-            dmgStars = 4, rangeStars = 4, speedStars = 3, utilityLabel = "破甲控", utilityStars = 5
+            roleTag = "重甲克星长矛",
+            plainSummary = "50%碎甲+18%破甲+32%眩晕，并按目标护甲值直接追加真实伤害——敌人越硬扎得越疼！",
+            placementTip = "专克【铁甲龟】【重甲铁壁阵】与高护甲Boss，是纯物理阵容必配的核心破甲位。",
+            dmgStars = 4, rangeStars = 4, speedStars = 3, utilityLabel = "真伤破甲", utilityStars = 5
         )
         TowerType.BLIZZARD -> TowerGuideInfo(
-            roleTag = "全周冰冻脉冲",
-            plainSummary = "360°全周极寒光环脉冲！同时减速52%并冰冻2.4格内所有怪兽。",
-            placementTip = "放在多路交汇中心或环绕弯道中岛，一次冰住四周全图怪群！",
-            dmgStars = 3, rangeStars = 4, speedStars = 3, utilityLabel = "全周控", utilityStars = 5
+            roleTag = "碎冰阵眼核心",
+            plainSummary = "360°全周减速52%+32%冰冻！凡是被物理或爆炸击中的冰冻目标将额外触发+35%碎冰爆发！",
+            placementTip = "放在多路交汇中心，搭配多重箭/鱼刺塔/火箭炮打出高额【碎冰联动】爆发。",
+            dmgStars = 3, rangeStars = 3, speedStars = 3, utilityLabel = "碎冰", utilityStars = 5
         )
         TowerType.FLAME_CANNON -> TowerGuideInfo(
-            roleTag = "爆燃群攻核心",
-            plainSummary = "1.7格广域轰炸+真伤灼烧(3层)，叠满3层再引爆额外真伤！专属群攻分支越炸越猛。",
-            placementTip = "放在怪群密集拐角或双路交汇点，70金低门槛就能稳稳统治前中期群怪波！",
-            dmgStars = 4, rangeStars = 3, speedStars = 3, utilityLabel = "群攻", utilityStars = 5
+            roleTag = "火海灼烧核心",
+            plainSummary = "轰炸落地留下3.5秒持续烧伤的焦油火海并禁用目标闪避！叠满3层灼烧引爆高额真伤！",
+            placementTip = "放在顺风带或拐角必经之地，焦油火海能覆盖全队经过的怪，前中期清场极强。",
+            dmgStars = 4, rangeStars = 3, speedStars = 3, utilityLabel = "火海", utilityStars = 5
         )
         TowerType.LIGHTNING_PILLAR -> TowerGuideInfo(
-            roleTag = "六链群雷大师",
-            plainSummary = "一道闪电连续弹射6名怪兽且几乎不衰减！群攻分支下可再增至8~10连弹。",
-            placementTip = "放在多路并行区域或虫海出口，怪越多总伤害越高，单体塔无法替代！",
-            dmgStars = 4, rangeStars = 4, speedStars = 3, utilityLabel = "长链", utilityStars = 5
+            roleTag = "感电超导链雷",
+            plainSummary = "6链法术闪电为敌人施加4秒【感电】状态：全塔对其伤害+15%，且每受击2次溅射连锁电弧！",
+            placementTip = "和瓶子炮/多重箭等高频塔绝配！敌人越密集，感电触发的连锁电弧越多。",
+            dmgStars = 4, rangeStars = 4, speedStars = 4, utilityLabel = "感电", utilityStars = 5
         )
         TowerType.FOXFIRE -> TowerGuideInfo(
-            roleTag = "三箭多线",
-            plainSummary = "一次射出3发必中追踪箭，搭配末世/电刀等特效装备触发频繁！",
-            placementTip = "紧挨着「光环太阳花」摆放，吃满攻速与攻击光环稳定压血线。",
-            dmgStars = 4, rangeStars = 4, speedStars = 3, utilityLabel = "多发", utilityStars = 4
+            roleTag = "破盾四连弩",
+            plainSummary = "每次齐射4发必中箭（单怪时集中齐射+35%伤害），拆【次数盾】和【灵盾矩阵】速度全游戏第一！",
+            placementTip = "放在【聚能法阵】或太阳花旁吃满攻速，遇到次数盾怪海时它是救命主力。",
+            dmgStars = 4, rangeStars = 4, speedStars = 4, utilityLabel = "破盾", utilityStars = 5
         )
         TowerType.SOLAR_BEAM -> TowerGuideInfo(
-            roleTag = "单体熔王激光",
-            plainSummary = "纯单体激光持续锁定升温（最高+200%），专注融化高血首领与精英！",
-            placementTip = "放在长直道或核心输出位，配合精准分支把Boss按在原地融化。",
-            dmgStars = 5, rangeStars = 4, speedStars = 4, utilityLabel = "打王", utilityStars = 5
+            roleTag = "双抗熔毁激光",
+            plainSummary = "持续锁定升温至+240%伤害，同时每击熔毁目标护甲与法抗最高60%，团队打Boss的灵魂核心！",
+            placementTip = "放在长直道狙击高地或熔台，配合冰冻星定住Boss即可原地光速融化。",
+            dmgStars = 5, rangeStars = 4, speedStars = 4, utilityLabel = "熔双抗", utilityStars = 5
         )
         TowerType.METEOR_MORTAR -> TowerGuideInfo(
-            roleTag = "超远巨型重炮",
-            plainSummary = "2.25格巨型爆破半径 + 18%碎甲破甲 + 灼烧，一炮清屏半张地图！",
-            placementTip = "后期攒钱放在后排核心位跨路轰炸，点出【广域爆破】直接覆盖全图群怪。",
-            dmgStars = 5, rangeStars = 5, speedStars = 2, utilityLabel = "巨爆", utilityStars = 5
+            roleTag = "超距重炮(有盲区)",
+            plainSummary = "超远2.15格巨爆+碎冰联动，但1.65格内有近身盲区无法开火！需要前排控制或速射塔护航。",
+            placementTip = "切忌贴着出怪口乱摆！必须放在后排高地/孤狼点位跨路炮轰，外圈火力统治半张图。",
+            dmgStars = 5, rangeStars = 5, speedStars = 2, utilityLabel = "超距", utilityStars = 5
         )
         TowerType.SUSANOO -> TowerGuideInfo(
-            roleTag = "终极真伤雷暴",
-            plainSummary = "高造价终极重器！真伤4链雷暴无视护甲法抗，配群攻分支毁天灭地！",
-            placementTip = "后期经济成型后放在黄金核心位，四周摆满太阳花直冲百波。",
-            dmgStars = 5, rangeStars = 4, speedStars = 3, utilityLabel = "真伤", utilityStars = 5
+            roleTag = "蓄能轨道天雷",
+            plainSummary = "空窗期持续蓄能，最高打出3.0倍无视双抗真伤4链天雷！清漏网Boss和精英一发入魂！",
+            placementTip = "后期神装，放在【孤狼狙击】高地或战线后方充当终极斩杀炮台。",
+            dmgStars = 5, rangeStars = 4, speedStars = 3, utilityLabel = "蓄能真伤", utilityStars = 5
         )
     }
 }

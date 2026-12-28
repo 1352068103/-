@@ -102,6 +102,7 @@ import com.example.game.ActiveSynergy
 import com.example.game.BalanceFormulas
 import com.example.game.BossType
 import com.example.game.DamageType
+import com.example.game.DifficultyMode
 import com.example.game.GameEngine
 import com.example.game.GameSnapshot
 import com.example.game.GameStatus
@@ -110,13 +111,16 @@ import com.example.game.MitamaSet
 import com.example.game.MitamaSoul
 import com.example.game.Monster
 import com.example.game.ObstacleKind
+import com.example.game.RelicRarity
 import com.example.game.RoguelikeRelic
+import com.example.game.TerrainTileKind
 import com.example.game.TowerCategory
 import com.example.game.TowerEvolution
 import com.example.game.TowerInstance
 import com.example.game.TowerType
 import com.example.game.UiControlState
 import com.example.game.WaveEvent
+import com.example.game.WaveFormation
 import com.example.ui.theme.CarrotSkyTop
 import com.example.ui.theme.ChocoInk
 import com.example.ui.theme.ChocoMuted
@@ -163,6 +167,8 @@ import com.example.ui.theme.WashiCream
 fun TitleScreen(
     profile: PlayerProfileEntity,
     soulCount: Int,
+    selectedDifficulty: DifficultyMode = DifficultyMode.STANDARD,
+    onSelectDifficulty: (DifficultyMode) -> Unit = {},
     bgmEnabled: Boolean = true,
     sfxEnabled: Boolean = true,
     onToggleBgm: () -> Unit = {},
@@ -170,6 +176,7 @@ fun TitleScreen(
     onPlayClick: () -> Unit = {},
     onSelectMap: (String) -> Unit,
     onStartGame: (String) -> Unit,
+    onStartSurvival: () -> Unit = {},
     onOpenShrine: () -> Unit,
     onOpenHub: (HubTab) -> Unit,
     onOpenCodex: () -> Unit
@@ -399,6 +406,21 @@ fun TitleScreen(
                             }
                         }
                     }
+                    Surface(
+                        color = Color(0xE8FFFBF0),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.5.dp, Color(selectedMap.theme.accentHex)),
+                        modifier = Modifier.padding(top = 5.dp)
+                    ) {
+                        Text(
+                            selectedMap.mechanicTag,
+                            color = ChocoInk,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 // Right Column: Big Sunny Candy Jelly Buttons Matrix
@@ -409,43 +431,43 @@ fun TitleScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)
                 ) {
-                    // BIG Glossy Orange "开始作战!" Hero Button
+                    // NEW: Don't Starve Roguelike Wilderness Survival Mode Hero Button!
                     CarrotJellyButton(
-                        onClick = { onStartGame(selectedMap.id) },
-                        topColor = Color(0xFFFFAE3B),
-                        bottomColor = JellyOrangeDark,
+                        onClick = onStartSurvival,
+                        topColor = Color(0xFF2A9D8F),
+                        bottomColor = Color(0xFF1B4332),
                         cornerRadius = 24.dp,
                         borderWidth = 2.8.dp,
                         contentPadding = PaddingValues(horizontal = 18.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(82.dp)
-                            .testTag("start_game_button")
+                            .height(78.dp)
+                            .testTag("start_survival_button")
                     ) {
                         Column(modifier = Modifier.weight(1f, fill = false)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "开始作战!",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black, fontSize = 29.sp)
+                                    "🔥 饥荒·🏠 泰拉造房",
+                                    color = Color(0xFFFFD166),
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black, fontSize = 23.sp)
                                 )
                                 Surface(
-                                    color = Color(0xFFFFF5C2),
+                                    color = Color(0xFFFF4D6D),
                                     shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.5.dp, ChocoOutline)
+                                    border = BorderStroke(1.2.dp, Color.White)
                                 ) {
                                     Text(
-                                        "PLAY",
-                                        color = JellyOrangeDark,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        "造房/NPC",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 9.sp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
                             }
                             Text(
-                                "当前关卡：${selectedMap.name} · ${selectedMap.subtitle}",
-                                color = Color(0xFFFFF6DE),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                "昼夜饥荒生存 · 泰拉瑞亚盖房验房 · 向导护士军火商NPC入住守家",
+                                color = Color(0xFFD8F3DC),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -454,16 +476,87 @@ fun TitleScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(Color(0xFFFFD166))
                                 .border(2.dp, ChocoOutline, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                Icons.Rounded.PlayArrow,
-                                contentDescription = "开始作战",
-                                tint = JellyOrangeDark,
-                                modifier = Modifier.size(30.dp)
-                            )
+                            Text("🏕️", fontSize = 24.sp)
+                        }
+                    }
+
+                    // Difficulty Mode Selector (Standard / Challenge / Inferno)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DifficultyMode.entries.forEach { mode ->
+                            val isSel = selectedDifficulty == mode
+                            val mColor = Color(mode.accentHex)
+                            Surface(
+                                onClick = { onSelectDifficulty(mode) },
+                                color = if (isSel) mColor else Color(0xF0FFFDF5),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(if (isSel) 2.2.dp else 1.5.dp, if (isSel) ChocoOutline else mColor.copy(alpha = 0.65f)),
+                                shadowElevation = if (isSel) 3.dp else 1.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("difficulty_${mode.name}")
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text(
+                                        mode.label,
+                                        color = if (isSel) Color.White else ChocoInk,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        mode.desc.substringBefore(" ·"),
+                                        color = if (isSel) Color(0xFFFFF8E1) else ChocoMuted,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Classic TD Button
+                    CarrotJellyButton(
+                        onClick = { onStartGame(selectedMap.id) },
+                        topColor = Color(0xFFFFAE3B),
+                        bottomColor = JellyOrangeDark,
+                        cornerRadius = 18.dp,
+                        borderWidth = 2.2.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("start_game_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "经典关卡塔防",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
+                                )
+                                Text(
+                                    "· ${selectedMap.name} [${selectedDifficulty.label}]",
+                                    color = Color(0xFFFFF6DE),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                         }
                     }
 
@@ -584,6 +677,7 @@ fun BattleScreen(
     onToggleSfx: () -> Unit = {},
     onPlayClick: () -> Unit = {},
     onChooseRelic: (RoguelikeRelic) -> Unit,
+    onRerollRelic: () -> Unit = {},
     onToggleRelicSheet: (Boolean) -> Unit,
     onToggleCodexSheet: (Boolean) -> Unit,
     onOpenHub: (HubTab) -> Unit,
@@ -644,6 +738,19 @@ fun BattleScreen(
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                    Surface(
+                        color = Color(snapshot.difficulty.accentHex),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.4.dp, ChocoOutline)
+                    ) {
+                        Text(
+                            snapshot.difficulty.label.take(2),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                     HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
@@ -845,6 +952,23 @@ fun BattleScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    AnimatedVisibility(visible = snapshot.status == GameStatus.PREPARING && snapshot.nextWaveFormation != WaveFormation.BALANCED) {
+                        val wf = snapshot.nextWaveFormation
+                        Surface(
+                            color = Color(wf.colorHex).copy(alpha = 0.94f),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.4.dp, ChocoOutline),
+                            shadowElevation = 2.dp
+                        ) {
+                            Text(
+                                text = "${wf.emoji} 预告:${wf.displayName}",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
+                                maxLines = 1,
+                                modifier = Modifier.padding(vertical = 2.5.dp, horizontal = 8.dp)
+                            )
+                        }
+                    }
                     AnimatedVisibility(visible = snapshot.activeWaveEvent != WaveEvent.NONE) {
                         val ev = snapshot.activeWaveEvent
                         Surface(
@@ -979,12 +1103,15 @@ fun BattleScreen(
                 }
             }
 
-            // Roguelike 3-Choose-1 Relic Dialog (every 5 waves)
+            // Roguelike 3-Choose-1 Relic Dialog (Wave 1 opener + every 3 waves)
             if (snapshot.status == GameStatus.RELIC_PICK && snapshot.pendingRelicChoices.isNotEmpty()) {
                 RelicChoiceDialog(
-                    wave = snapshot.wave - 1,
+                    wave = snapshot.wave,
                     choices = snapshot.pendingRelicChoices,
-                    onPick = onChooseRelic
+                    rerollsLeft = snapshot.relicRerollsLeft,
+                    gold = snapshot.gold,
+                    onPick = onChooseRelic,
+                    onReroll = onRerollRelic
                 )
             }
 
@@ -1200,7 +1327,7 @@ fun BattleScreen(
                             ) {
                                 Text(
                                     if (isPreparingLaterWave) {
-                                        "下波 ${String.format("%.1f", snapshot.nextWaveTimer.coerceAtLeast(0f))}s"
+                                        "${snapshot.nextWaveFormation.emoji} 下波 ${String.format("%.1f", snapshot.nextWaveTimer.coerceAtLeast(0f))}s"
                                     } else {
                                         "余 ${snapshot.monsters.size + snapshot.remainingToSpawn} 怪"
                                     },
@@ -1209,7 +1336,7 @@ fun BattleScreen(
                                     maxLines = 1
                                 )
                                 Text(
-                                    "王W${snapshot.nextBossWave}(3抽) · 杀${snapshot.kills % 300}/300(5抽)",
+                                    "${snapshot.nextWaveFormation.displayName} · 王W${snapshot.nextBossWave}",
                                     color = JellyOrangeDark,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp),
                                     maxLines = 1
@@ -1392,7 +1519,7 @@ private fun BossHudBar(boss: Monster, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "${info.displayName} · 第${3 - boss.lapsRemaining}/3圈",
+                    "${info.displayName}${if (boss.enrageTriggered) " 🔥狂暴" else ""} · 第${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/${boss.maxLaps}圈",
                     color = Color(info.accentHex),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                     maxLines = 1
@@ -1563,13 +1690,29 @@ private fun TowerInspectorCard(
                     }
                 }
                 if (stats.stackedAuraSources > 0) {
+                    val auraLabel = if (stats.stackedAuraSources > 3) "环×3(限3)" else "环×${stats.stackedAuraSources}"
                     Surface(color = JellyBlue, shape = RoundedCornerShape(50)) {
-                        Text("环×${stats.stackedAuraSources}", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                        Text(auraLabel, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
                     }
                 }
                 if (tower.sealTimer > 0f) {
                     Surface(color = Color(0xFF90E0EF), shape = RoundedCornerShape(50)) {
                         Text("封${String.format("%.1f", tower.sealTimer)}s", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                    }
+                }
+                if (stats.terrainTile != null) {
+                    Surface(color = Color(stats.terrainTile.borderHex), shape = RoundedCornerShape(50)) {
+                        Text(
+                            stats.terrainTile.shortTag,
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+                if (stats.isLoneWolf) {
+                    Surface(color = Color(0xFF7C3AED), shape = RoundedCornerShape(50)) {
+                        Text("狼", color = Color.White, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
                     }
                 }
                 if (equippedSouls.isNotEmpty()) {
@@ -1589,8 +1732,15 @@ private fun TowerInspectorCard(
                         "暴${(stats.critRate * 100).toInt()}%"
                     }
                     append("攻${BalanceFormulas.formatCompact(stats.damage)} 速${String.format("%.2f", stats.attackRate)} $critStr 破${(stats.pierce * 100).toInt()}%")
+                    if (tower.type.minRangeTiles > 0f) {
+                        append(" · 盲区${tower.type.minRangeTiles}格")
+                    }
+                    if (stats.terrainTile != null) {
+                        append(" · ${stats.terrainTile.label}")
+                    }
                     if (tower.type.emitsAura) {
-                        append(" · 全能环+${(stats.emitAtkBonus * 100).toInt()}%攻/${(stats.emitSpdBonus * 100).toInt()}%速/${(stats.emitPierceBonus * 100).toInt()}%破/${(stats.emitRangeBonus * 100).toInt()}%程")
+                        if (stats.emitAtkBonus > 0f) append(" · 环+${(stats.emitAtkBonus * 100).toInt()}%攻/+${(stats.emitSpdBonus * 100).toInt()}%速")
+                        if (stats.emitCritRateBonus > 0f) append(" · 环+${(stats.emitCritRateBonus * 100).toInt()}%暴/+${(stats.emitCritDmgBonus * 100).toInt()}%暴伤")
                     }
                     if (equippedSouls.isNotEmpty()) {
                         append(" · 技:${equippedSouls.joinToString("/") { it.set.displayName }}")
@@ -1746,7 +1896,7 @@ private fun TowerEvolutionDialog(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                             )
                             Text(
-                                if (isSecondPick) "可叠加相同分支升至 Lv.2，或组合新流派！" else "到达 Lv.5 解锁专属流派，Lv.10 可二次觉醒！",
+                                if (isSecondPick) "可叠加相同分支升至 Lv.2，或组合新流派！" else "到达 Lv.4 解锁专属流派，Lv.8 可二次觉醒！",
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
@@ -1840,8 +1990,13 @@ private fun TowerEvolutionDialog(
 private fun RelicChoiceDialog(
     wave: Int,
     choices: List<RoguelikeRelic>,
-    onPick: (RoguelikeRelic) -> Unit
+    rerollsLeft: Int,
+    gold: Int,
+    onPick: (RoguelikeRelic) -> Unit,
+    onReroll: () -> Unit
 ) {
+    val isOpener = wave <= 1
+    val canReroll = rerollsLeft > 0 || gold >= 45
     Dialog(
         onDismissRequest = {},
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
@@ -1850,59 +2005,114 @@ private fun RelicChoiceDialog(
             color = CreamPanel,
             shape = RoundedCornerShape(26.dp),
             border = BorderStroke(3.dp, ChocoOutline),
-            modifier = Modifier.fillMaxWidth(0.88f)
+            modifier = Modifier.fillMaxWidth(0.90f).widthIn(max = 760.dp)
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier.padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
-                    color = JellyOrange,
+                    color = if (isOpener) JellyGreenDark else JellyOrange,
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(2.dp, ChocoOutline)
                 ) {
                     Text(
-                        "第 $wave 波 · 选一个强化祝福!",
+                        if (isOpener) "开局流派抉择 · 任选其一!" else "第 $wave 波通关卡 · 肉鸽赐福三选一!",
                         color = Color.White,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
                     )
                 }
-                Text("可无限叠加，越叠越爽!", color = ChocoMuted, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(top = 6.dp, bottom = 12.dp))
+                Text(
+                    if (isOpener) "决定本局构筑核心玩法 · 之后每3波再选一次赐福!" else "流派联动远强于单堆数值 · 红框禁忌契约高收益伴随高风险!",
+                    color = ChocoMuted,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     choices.forEach { relic ->
+                        val rColor = Color(relic.rarity.colorHex)
                         Surface(
                             onClick = { onPick(relic) },
-                            color = CreamCard,
+                            color = if (relic.isCursed) Color(0xFFFFF1F2) else CreamCard,
                             shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(2.2.dp, Color(relic.accentHex)),
+                            border = BorderStroke(if (relic.isCursed) 2.8.dp else 2.2.dp, Color(relic.accentHex)),
                             shadowElevation = 3.dp,
                             modifier = Modifier.weight(1f).testTag("relic_${relic.id.name}")
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Surface(
+                                    color = rColor,
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.2.dp, ChocoOutline)
+                                ) {
+                                    Text(
+                                        relic.rarity.label,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(48.dp)
                                         .clip(CircleShape)
-                                        .background(Color(relic.accentHex))
-                                        .border(2.dp, ChocoOutline, CircleShape),
+                                        .background(Color(relic.accentHex).copy(alpha = 0.22f))
+                                        .border(2.2.dp, Color(relic.accentHex), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    Text(relic.emoji, fontSize = 24.sp)
                                 }
-                                Spacer(Modifier.height(8.dp))
-                                Text(relic.name, color = ChocoInk, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black), textAlign = TextAlign.Center, maxLines = 1)
-                                Text(relic.desc, color = ChocoMuted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                                Text(
+                                    relic.name,
+                                    color = if (relic.isCursed) Color(0xFFB91C1C) else ChocoInk,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    relic.desc,
+                                    color = ChocoMuted,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 4
+                                )
                             }
                         }
                     }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                CarrotJellyButton(
+                    onClick = onReroll,
+                    enabled = canReroll,
+                    topColor = if (rerollsLeft > 0) JellyBlue else JellyYellow,
+                    bottomColor = if (rerollsLeft > 0) JellyBlueDark else JellyYellowDark,
+                    cornerRadius = 16.dp,
+                    borderWidth = 2.dp,
+                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    modifier = Modifier.height(48.dp).testTag("reroll_relic_button")
+                ) {
+                    Icon(
+                        Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        tint = if (rerollsLeft > 0) Color.White else ChocoInk,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (rerollsLeft > 0) "换一批祝福 (免费剩${rerollsLeft}次)" else "换一批祝福 (消耗 45 金币)",
+                        color = if (rerollsLeft > 0) Color.White else ChocoInk,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
+                    )
                 }
             }
         }
@@ -2169,6 +2379,9 @@ private fun TowerDetailPopupDialog(
                     if (eCDmg > 0f) add("光环：暴伤+${(eCDmg * 100).toInt()}%")
                     if (ePierce > 0f) add("光环：破甲+${(ePierce * 100).toInt()}%")
                     if (eRange > 0f) add("光环：射程+${(eRange * 100).toInt()}%")
+                    if (type.minRangeTiles > 0f) add("⚠️ 近身${type.minRangeTiles}格盲区")
+                    if (liveStats?.terrainTile != null) add("✨${liveStats.terrainTile.label}")
+                    if (liveStats?.isLoneWolf == true) add("🐺孤狼+65%攻")
                     if (type.splashRadiusTiles > 0f) add("范围溅射 ${String.format("%.1f", type.splashRadiusTiles)}格")
                     if (type.chainCount > 0) add("闪电弹射 ${type.chainCount}只")
                     if (type.multiTargets > 1) add("同时齐射 ${type.multiTargets}发")
@@ -2177,14 +2390,17 @@ private fun TowerDetailPopupDialog(
                     val effDmgType = if (type.isTrueDamage) DamageType.TRUE else type.damageType
                     add("伤害：${effDmgType.label}")
                     if (type.burnDpsRatio > 0f) add("真伤灼烧(叠3层)")
-                    if (type.poisonDpsRatio > 0f) add("共用剧毒·满5层立刻爆3%当前生命法伤")
+                    if (type.poisonDpsRatio > 0f) add("共用剧毒·满5层立刻爆3.5%当前生命法伤")
                     if (type.armorShredRatio > 0f) add("碎甲-${(type.armorShredRatio * 100).toInt()}%")
                     if (type.stunChance > 0f) add("眩晕${(type.stunChance * 100).toInt()}%")
                     if (type.goldPerHit > 0) add("命中+${type.goldPerHit}金 · 每波生金")
                     if (type.isHoming) add("必中追踪")
                     if (type.isLaser) add("激光升温")
                     if (type.isPulse) add("全周攻击")
-                    if (liveStats != null && liveStats.stackedAuraSources > 0) add("已吃${liveStats.stackedAuraSources}个光环")
+                    if (liveStats != null && liveStats.stackedAuraSources > 0) {
+                        val auraTag = if (liveStats.stackedAuraSources > 3) "已吃${liveStats.stackedAuraSources}个光环 (限效前3个)" else "已吃${liveStats.stackedAuraSources}个光环"
+                        add(auraTag)
+                    }
                     if (liveStats != null && liveStats.overcappedCrit > 0f && MitamaSet.CRIT_CONVERTER in liveStats.activeTwoSets) {
                         add("溢暴${(liveStats.overcappedCrit * 100).toInt()}%已转攻击")
                     }
