@@ -525,7 +525,13 @@ object MapDefinitions {
             decorTrees = trees,
             obstacles = obstacles,
             theme = MapTheme.VOLCANO,
-            terrainTiles = terrain
+            terrainTiles = terrain,
+            hiddenTerrainTiles = mapOf(
+                (4 to 2) to TerrainTileKind.GOLD_VEIN,
+                (9 to 2) to TerrainTileKind.HIGH_GROUND,
+                (14 to 4) to TerrainTileKind.MANA_NEXUS,
+                (19 to 4) to TerrainTileKind.VOLCANO_FORGE
+            )
         )
     }
 
