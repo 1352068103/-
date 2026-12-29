@@ -139,7 +139,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         rechargeVoucherBalance = p.rechargeVoucherBalance + voucherReward
                     )
                 }
-                if (voucherReward > 0) showToast("🔥 炼狱通关奖励：+\${voucherReward}充值券")
+                if (voucherReward > 0) showToast("🔥 炼狱通关奖励：+${voucherReward}充值券")
                 if (wave > 0 && wave % 20 == 0) {
                     val radiantItem = MitamaGenerator.generate(
                         wave = wave,
