@@ -32,16 +32,13 @@ class RelicReworkTest {
         assertEquals(29, newIds.size)
         val byId = RelicCatalog.ALL.associateBy { it.id }
         newIds.forEach { id ->
-            val relic = byId[id]
-            assertTrue("Missing catalog entry for $id", relic != null)
+            val relic = byId[id] ?: error("Missing catalog entry for $id")
             assertTrue(
                 "Relic $id has no implemented stat effect",
-                relic!!.let {
-                    it.atkPct != 0f || it.ratePct != 0f || it.rangePct != 0f ||
-                        it.critRatePct != 0f || it.critDamagePct != 0f ||
-                        it.piercePct != 0f || it.goldPct != 0f || it.auraPct != 0f ||
-                        it.splashPct != 0f || it.controlPct != 0f
-                }
+                relic.atkPct != 0f || relic.ratePct != 0f || relic.rangePct != 0f ||
+                    relic.critRatePct != 0f || relic.critDamagePct != 0f ||
+                    relic.piercePct != 0f || relic.goldPct != 0f || relic.auraPct != 0f ||
+                    relic.splashPct != 0f || relic.controlPct != 0f
             )
             assertTrue("Relic $id needs a useful description", relic.desc.length >= 12)
         }
