@@ -138,7 +138,7 @@ class ExampleUnitTest {
         assertEquals(0f, TowerType.LUCKY_CAT.auraRangeBonus, 0.0001f)
         assertTrue(TowerType.LUCKY_CAT.goldPerHit >= 2)
         assertTrue(TowerType.HEALER_BELL.category == com.example.game.TowerCategory.SUPPORT)
-        assertTrue(TowerType.GALE_FAN.auraAttackSpeedBonus > TowerType.GALE_FAN.auraAttackBonus)
+        assertTrue(TowerType.GALE_FAN.auraSpdBonus > TowerType.GALE_FAN.auraAtkBonus)
     }
 
     @Test
