@@ -1082,7 +1082,7 @@ fun BattleScreen(
                 )
             }
 
-            // Tower Evolution 3-Choose-1 Dialog (unlocked at Lv.5 & Lv.10!)
+            // Tower-specific evolution choice (unlocked at Lv.4 & Lv.8)
             val evoTower = ui.evolutionDialogTowerId?.let { tid -> snapshot.towers.firstOrNull { it.id == tid } }
             if (evoTower != null && evoTower.canEvolveNow()) {
                 TowerEvolutionDialog(
