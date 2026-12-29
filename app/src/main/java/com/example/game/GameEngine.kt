@@ -817,7 +817,7 @@ class GameEngine(
             val otherMitama = MitamaGenerator.computeBonus(equippedSoulsProvider(other.id))
             val otherWarDrum = other.evolutionStacks(TowerEvolution.WAR_DRUM)
             val otherMega = other.evolutionStacks(TowerEvolution.MEGA_AURA)
-            val otherOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + permAura + supSynAmp + otherMega * 0.50f
+            val otherOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + genericRelicAura + permAura + supSynAmp + otherMega * 0.50f
             val weight = auraWeights[index]
             val amp = (1f + otherMitama.auraAmp + otherOverdrive) * (if (other.overdriveTimer > 0f) 1.7f else 1f) * weight
             sumAtk += BalanceFormulas.auraStatAtLevel(other.type.auraAtkBonus, other.level) * amp
@@ -941,17 +941,19 @@ class GameEngine(
         val perms = permBuffLevelsProvider()
         val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
         val relicOverdriveReach = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.20f
+        val genericRelicRange = relics.sumOf { it.rangePct.toDouble() * it.stacks }.toFloat()
         val megaAura = aura.evolutionStacks(TowerEvolution.MEGA_AURA)
         val tailoredReach = aura.evolutions.filter { it.ownerType == aura.type }.sumOf { it.rangePct.toDouble() }.toFloat()
         val terrainReach = if (getTerrainAt(aura.gx, aura.gy) == TerrainTileKind.HIGH_GROUND) 0.25f else 0f
-        return aura.type.rangeTiles * (1f + permReach + relicOverdriveReach + terrainReach + megaAura * 0.35f + tailoredReach)
+        return aura.type.rangeTiles * (1f + permReach + relicOverdriveReach + genericRelicRange + terrainReach + megaAura * 0.35f + tailoredReach)
     }
 
     fun getBuildPreviewRange(type: TowerType): Float {
         val perms = permBuffLevelsProvider()
         val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
         val relicOverdriveReach = if (type.emitsAura) RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.20f else 0f
-        return type.rangeTiles * (1f + permReach + relicOverdriveReach)
+        val genericRelicRange = relics.sumOf { it.rangePct.toDouble() * it.stacks }.toFloat()
+        return type.rangeTiles * (1f + permReach + relicOverdriveReach + genericRelicRange)
     }
 
     fun getBuildPreviewMinRange(type: TowerType): Float = type.minRangeTiles
