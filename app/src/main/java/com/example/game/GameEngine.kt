@@ -323,6 +323,11 @@ class GameEngine(
                     }
                 }
             } else {
+                // Give every non-boss wave a readable tactical callout before the lane fills.
+                showBossBanner(
+                    "${formation.emoji} ${formation.displayName} · ${formation.hint}",
+                    2.8f
+                )
                 spawns.forEach { sp ->
                     spawnFloatingText(
                         sp.first + 0.5f,
