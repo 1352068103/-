@@ -176,15 +176,15 @@ fun HubScreen(
             // Sleek Single-Row Storybook Header: Back + Glossy Candy Tabs + Resource Pills
             Surface(
                 color = CreamPanel,
-                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-                border = BorderStroke(2.dp, ChocoOutline),
-                shadowElevation = 4.dp,
+                shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
+                border = BorderStroke(1.4.dp, CreamBorder),
+                shadowElevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -250,7 +250,7 @@ fun HubScreen(
                                     cornerRadius = 14.dp,
                                     contentPadding = PaddingValues(horizontal = 12.dp),
                                     modifier = Modifier
-                                        .height(48.dp)
+                                        .height(44.dp)
                                         .testTag("hub_tab_${tab.name}")
                                 ) {
                                     Text(
