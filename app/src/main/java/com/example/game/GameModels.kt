@@ -481,7 +481,7 @@ data class MitamaSoul(
 
     fun summaryLine(): String {
         return if (isRadiant) {
-            "✨光明强化(×1.5)：${set.fourPieceDesc}"
+            "✨光明强化：${set.fourPieceDesc}"
         } else {
             set.twoPieceDesc
         }
