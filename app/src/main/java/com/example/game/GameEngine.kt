@@ -648,6 +648,10 @@ class GameEngine(
                 addGold(260)
                 onEssenceEarned((280 * difficulty.rewardMult).roundToInt())
             }
+            RelicId.DEBT_TO_POWER -> {
+                maxCoreHp = (maxCoreHp * 0.80f).toInt().coerceAtLeast(5)
+                coreHp = coreHp.coerceAtMost(maxCoreHp)
+            }
             else -> Unit
         }
         pendingRelicChoices = emptyList()
