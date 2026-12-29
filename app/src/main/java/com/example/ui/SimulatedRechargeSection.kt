@@ -86,7 +86,6 @@ fun SimulatedRechargeTabContent(
     profile: PlayerProfileEntity,
     lastReceipt: SimulatedRechargeReceipt?,
     onPurchase: (SimulatedRechargePack, SimulatedPaymentMethod) -> Unit,
-    onClaimSandboxRichPack: () -> Unit,
     onDismissReceipt: () -> Unit
 ) {
     val vip = profile.simulatedVipLevel()
@@ -150,7 +149,7 @@ fun SimulatedRechargeTabContent(
                                 border = BorderStroke(1.2.dp, JellyGreenDark)
                             ) {
                                 Text(
-                                    text = "纯单机模拟充钱 · 实付¥0",
+                                    text = "炼狱通关赚券 · 不涉及真实支付",
                                     color = JellyGreenDark,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -159,9 +158,9 @@ fun SimulatedRechargeTabContent(
                         }
 
                         val nextText = if (nextVip != null) {
-                            "已模拟充值 ¥${profile.simulatedRechargeYuan} · 再充 ¥${nextVip.minYuan - profile.simulatedRechargeYuan} 升至 VIP ${nextVip.level} (${nextVip.title})"
+                            "累计消费 ${profile.simulatedRechargeYuan} 券 · 再消费 ${nextVip.minYuan - profile.simulatedRechargeYuan} 券升至 VIP ${nextVip.level} (${nextVip.title})"
                         } else {
-                            "已模拟充值 ¥${profile.simulatedRechargeYuan} · 已登顶全园首富!"
+                            "累计消费 ${profile.simulatedRechargeYuan} 券 · 已登顶全园首富!"
                         }
                         Text(
                             text = nextText,
@@ -184,23 +183,10 @@ fun SimulatedRechargeTabContent(
                                 .height(7.dp)
                                 .clip(RoundedCornerShape(50))
                         )
-                    }
-
-                    CarrotJellyButton(
-                        onClick = onClaimSandboxRichPack,
-                        topColor = JellyPurple,
-                        bottomColor = Color(0xFF6B21A8),
-                        cornerRadius = 14.dp,
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("recharge_sandbox_rich_button")
-                    ) {
                         Text(
-                            text = "👑 一键 +9999钻",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                            maxLines = 1
+                            text = "🎟️ 可用余额：\${profile.rechargeVoucherBalance}券 · 炼狱每通关一波 +\${SimulatedRechargeCatalog.WAVE_CLEAR_REWARD_TICKETS}券",
+                            color = JellyOrangeDark,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black)
                         )
                     }
                 }
@@ -435,7 +421,7 @@ private fun SimulatedPackCard(
                 Icon(Icons.Rounded.CreditCard, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "¥${pack.priceYuan} 模拟充值",
+                    text = "${pack.priceTickets} 充值券兑换",
                     color = Color.White,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
                     maxLines = 1
@@ -488,7 +474,7 @@ private fun SimulatedCheckoutDialog(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                             )
                             Text(
-                                text = "零真实扣款，仅供单机快乐充钱体验",
+                                text = "使用炼狱通关获得的充值券，不涉及真实支付",
                                 color = JellyGreenDark,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
@@ -500,7 +486,7 @@ private fun SimulatedCheckoutDialog(
                         border = BorderStroke(1.4.dp, JellyOrangeDark)
                     ) {
                         Text(
-                            text = "¥${pack.priceYuan} (模拟)",
+                            text = "${pack.priceTickets} 充值券",
                             color = JellyOrangeDark,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -597,7 +583,7 @@ private fun SimulatedCheckoutDialog(
                             Spacer(Modifier.width(8.dp))
                             Text("模拟到账中…", color = Color.White, fontWeight = FontWeight.Black)
                         } else {
-                            Text("确认模拟支付 ¥${pack.priceYuan} (实付¥0)", color = Color.White, fontWeight = FontWeight.Black, maxLines = 1)
+                            Text("确认支付 ${pack.priceTickets} 充值券", color = Color.White, fontWeight = FontWeight.Black, maxLines = 1)
                         }
                     }
                 }
@@ -649,13 +635,13 @@ private fun SimulatedReceiptDialog(
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
                 }
                 Text(
-                    text = "🎉 模拟支付成功！",
+                    text = "🎉 兑换成功！",
                     color = ChocoInk,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black)
                 )
                 Text(
                     text = "${receipt.paymentMethod.emoji} ${receipt.paymentMethod.title} · ${receipt.packTitle}" +
-                        if (receipt.priceYuan > 0) " (模拟¥${receipt.priceYuan} · 实付¥0)" else " (免费体验)",
+                        if (receipt.priceTickets > 0) " (消耗${receipt.priceTickets}充值券)" else " (免费体验)",
                     color = ChocoMuted,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                 )
