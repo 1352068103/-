@@ -1641,7 +1641,7 @@ class GameEngine(
                 val recipients = nearby + m
                 var shieldedCount = 0
                 recipients.forEach { ally ->
-                    val cap = ally.maxMagicShield + ally.maxHp * 0.12
+                    val cap = maxOf(ally.maxMagicShield, ally.maxHp * 0.12)
                     val added = (ally.maxHp * 0.06).coerceAtMost((cap - ally.magicShield).coerceAtLeast(0.0))
                     if (added > 0.0) {
                         ally.magicShield += added
