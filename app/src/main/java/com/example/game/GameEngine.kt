@@ -1932,8 +1932,9 @@ class GameEngine(
 
     private fun updateTowers(dt: Float, allowMonsters: Boolean) {
         val splashStacks = RelicCatalog.totalStacks(relics, RelicId.SPLASH_AMP)
-        val splashRadiusAmp = 1f + splashStacks * 0.24f
-        val splashDmgAmp = 1f + splashStacks * 0.22f
+        val genericSplash = relics.sumOf { it.splashPct.toDouble() * it.stacks }.toFloat()
+        val splashRadiusAmp = 1f + splashStacks * 0.24f + genericSplash
+        val splashDmgAmp = 1f + splashStacks * 0.22f + genericSplash
         val extraChain = RelicCatalog.totalStacks(relics, RelicId.CONDUCTIVE_CHAIN) * 2
 
         for (tower in towers) {
