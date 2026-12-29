@@ -208,7 +208,7 @@ enum class TowerType(
     ),
     METEOR_MORTAR(
         14, "火箭炮", "炮", TowerCategory.ATTACK, 205,
-        195.0, 0.24f, 4.2f, 0xFFB83227, 0xFFFFCA3A,
+        180.0, 0.26f, 4.2f, 0xFFB83227, 0xFFFFCA3A,
         "全距爆破：重型火箭落地造成大范围爆炸并附带燃烧、削甲；不再有近身盲区，漏怪也能补炮",
         splashRadiusTiles = 2.05f, burnDpsRatio = 0.24f, armorShredRatio = 0.12f, basePierce = 0.10f,
         damageType = DamageType.PHYSICAL, minRangeTiles = 0f
