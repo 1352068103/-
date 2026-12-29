@@ -1417,6 +1417,7 @@ class GameEngine(
 
         // Enemies can stop beside a tower and batter it down in the siege expedition.
         towers.toList().forEach { tower ->
+            tower.siegeHitCooldown = (tower.siegeHitCooldown - dt).coerceAtLeast(0f)
             val underAttack = monsters.any {
                 it.hp > 0.0 && hypot(it.x - (tower.gx + 0.5f), it.y - (tower.gy + 0.5f)) <= 1.18f
             }
@@ -1603,23 +1604,28 @@ class GameEngine(
                     if (distance <= 1.18f) {
                         m.siegeAttackCooldown -= dt
                         if (m.siegeAttackCooldown <= 0f) {
-                            val siegeDamage = ((m.kind.coreDamage) * 8.0 + wave * 1.25)
-                                .coerceAtLeast(10.0)
-                            siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
-                            siegeTarget.siegeRecoveryDelay = 4.5f
-                            m.siegeAttackCooldown = when (m.kind) {
-                                MonsterKind.SWARM, MonsterKind.FAST -> 0.95f
-                                MonsterKind.BOSS, MonsterKind.ELITE -> 1.45f
-                                else -> 1.2f
+                            // A tower can only receive one siege hit every 0.85s, even when surrounded.
+                            // This caps visible hit spam while allowing several attackers to share pressure.
+                            if (siegeTarget.siegeHitCooldown <= 0f) {
+                                val siegeDamage = ((m.kind.coreDamage) * 8.0 + wave * 1.25)
+                                    .coerceAtLeast(10.0)
+                                siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
+                                siegeTarget.siegeRecoveryDelay = 4.5f
+                                siegeTarget.siegeHitCooldown = 0.85f
+                                spawnFloatingText(
+                                    siegeTarget.gx + 0.5f,
+                                    siegeTarget.gy + 0.1f,
+                                    "-${siegeDamage.toInt()} 耐久",
+                                    0xFFFF595E,
+                                    true
+                                )
+                                rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
                             }
-                            spawnFloatingText(
-                                siegeTarget.gx + 0.5f,
-                                siegeTarget.gy + 0.1f,
-                                "-${siegeDamage.toInt()} 耐久",
-                                0xFFFF595E,
-                                true
-                            )
-                            rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
+                            m.siegeAttackCooldown = when (m.kind) {
+                                MonsterKind.SWARM, MonsterKind.FAST -> 1.8f
+                                MonsterKind.BOSS, MonsterKind.ELITE -> 3.0f
+                                else -> 2.4f
+                            }
                             if (siegeTarget.durability <= 0.0 && towers.remove(siegeTarget)) {
                                 spawnFloatingText(siegeTarget.gx + 0.5f, siegeTarget.gy - 0.1f, "防御塔被摧毁!", 0xFFFF3B30, true)
                                 showBossBanner("💥 ${siegeTarget.type.displayName} 被怪潮拆毁！", 2.0f)
