@@ -2197,6 +2197,9 @@ class GameEngine(
 
         val evoBlast = tower.evolutionStacks(TowerEvolution.BLAST_EXPAND)
         val clusterStacks = tower.evolutionStacks(TowerEvolution.CLUSTER_CORE)
+        val tailoredEvos = tower.evolutions.filter { it.ownerType == tower.type }
+        val tailoredChain = tailoredEvos.sumOf { it.chainBonus }
+        val tailoredControl = tailoredEvos.sumOf { it.controlPct.toDouble() }.toFloat()
 
         when {
             tower.type.isPulse -> {
@@ -2229,7 +2232,7 @@ class GameEngine(
             }
 
             tower.type.chainCount > 0 && targetMonster != null -> {
-                val jumps = tower.type.chainCount + extraChain + evoBlast * 2
+                val jumps = tower.type.chainCount + extraChain + evoBlast * 2 + tailoredChain
                 val points = mutableListOf(tx to ty)
                 val hitIds = mutableSetOf<Long>()
                 val chainedTargets = mutableListOf<Monster>()
@@ -2981,7 +2984,8 @@ class GameEngine(
 
         val resist = if (MonsterAffix.HASTE_RESIST in monster.affixes) 0.55f else 1.0f
         val unstoppable = MonsterAffix.UNSTOPPABLE in monster.affixes
-        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f
+        val tailoredControl = tower.evolutions.filter { it.ownerType == tower.type }.sumOf { it.controlPct.toDouble() }.toFloat()
+        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f + tailoredControl
 
         val vulnEvo = tower.evolutionStacks(TowerEvolution.VULN_CURSE)
         if (vulnEvo > 0) {
