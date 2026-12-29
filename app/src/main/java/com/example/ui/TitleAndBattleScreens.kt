@@ -1662,6 +1662,9 @@ private fun TowerInspectorCard(
                         if (stats.emitAtkBonus > 0f) append(" · 环+${(stats.emitAtkBonus * 100).toInt()}%攻/+${(stats.emitSpdBonus * 100).toInt()}%速")
                         if (stats.emitCritRateBonus > 0f) append(" · 环+${(stats.emitCritRateBonus * 100).toInt()}%暴/+${(stats.emitCritDmgBonus * 100).toInt()}%暴伤")
                     }
+                    if (engine.difficulty == DifficultyMode.SIEGE) {
+                        append(" · 耐久${(tower.durability / tower.maxDurability.coerceAtLeast(1.0) * 100).toInt().coerceIn(0, 100)}%")
+                    }
                     if (equippedSouls.isNotEmpty()) {
                         append(" · 技:${equippedSouls.joinToString("/") { it.set.displayName }}")
                     }
