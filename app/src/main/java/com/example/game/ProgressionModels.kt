@@ -121,10 +121,11 @@ enum class AchievementId(
 }
 
 enum class GachaItemKind(val label: String, val colorHex: Long) {
-    MITAMA("装备", 0xFF8A4DB8),
+    MITAMA("装备散件", 0xFF8A4DB8),
     PERM_BUFF("永久祝福", 0xFF26A65B),
     TOWER_SKIN("塔外观", 0xFFF5B727),
-    CARROT_OUTFIT("萝卜装扮", 0xFFFF76AD)
+    CARROT_OUTFIT("萝卜装扮", 0xFFFF76AD),
+    GOLDEN_RELIC("金色肉鸽天赋", 0xFFFFD700)
 }
 
 data class GachaPullResult(
@@ -136,39 +137,64 @@ data class GachaPullResult(
     val soul: MitamaSoul? = null,
     val buffId: PermBuffId? = null,
     val skinId: TowerSkinId? = null,
-    val carrotOutfitId: String? = null
+    val carrotOutfitId: String? = null,
+    val relic: RoguelikeRelic? = null
 )
 
 object GachaPool {
     const val SINGLE_COST = 60
     const val TEN_COST = 540
+    const val PITY_LIMIT = 40
+    const val GOLDEN_RELIC_RATE = 0.10f // 概率精确调至 0.1 (10%)！
 
     fun rollOne(
         waveRef: Int,
         pityCount: Int,
         ownedSkins: Set<TowerSkinId>,
-        permBuffLevels: Map<PermBuffId, Int>
+        permBuffLevels: Map<PermBuffId, Int>,
+        unlockedGoldenRelics: Set<RelicId> = emptySet()
     ): GachaPullResult {
-        val forceHigh = pityCount >= 9
+        val forceHigh = pityCount >= PITY_LIMIT - 1
         val r = Random.nextFloat()
 
         val pickKind = when {
-            forceHigh && r < 0.35f -> GachaItemKind.TOWER_SKIN
-            forceHigh && r < 0.72f -> GachaItemKind.PERM_BUFF
-            forceHigh -> GachaItemKind.MITAMA
-            r < 0.16f -> GachaItemKind.TOWER_SKIN
-            r < 0.48f -> GachaItemKind.PERM_BUFF
-            else -> GachaItemKind.MITAMA
+            // 保底机制：必出金色品质！70%出金色肉鸽天赋，30%出金色/神话外观！绝不产出已移出卡池的金装备！
+            forceHigh && r < 0.30f -> GachaItemKind.TOWER_SKIN
+            forceHigh -> GachaItemKind.GOLDEN_RELIC
+            // 基础概率：金色肉鸽天赋精确为 0.1 (10%)！
+            r < GOLDEN_RELIC_RATE -> GachaItemKind.GOLDEN_RELIC
+            r < 0.22f -> GachaItemKind.TOWER_SKIN // 12% 塔外观
+            r < 0.52f -> GachaItemKind.PERM_BUFF // 30% 永久祝福
+            else -> GachaItemKind.MITAMA // 48% 基础散件 (金装已移除，金装只能换！)
         }
 
         return when (pickKind) {
+            GachaItemKind.GOLDEN_RELIC -> {
+                val pool = RelicCatalog.ALL.filter { it.rarity == RelicRarity.EPIC || it.rarity == RelicRarity.CURSED }
+                val chosen = (pool.ifEmpty { RelicCatalog.ALL }).random()
+                val dup = chosen.id in unlockedGoldenRelics
+                GachaPullResult(
+                    kind = GachaItemKind.GOLDEN_RELIC,
+                    title = "金色天赋 · ${chosen.name}",
+                    subtitle = if (dup) "重复天赋×1 · 转化为 100钻石 + 40金晶" else "开局全局携带 · ${chosen.desc}",
+                    rarityColorHex = 0xFFFFD700,
+                    isDuplicateRefund = dup,
+                    relic = chosen
+                )
+            }
+
             GachaItemKind.TOWER_SKIN -> {
                 val pool = TowerSkinId.entries.filter { it != TowerSkinId.DEFAULT }
-                val chosen = if (forceHigh) {
-                    pool.filter { it.rarity == TowerSkinRarity.EPIC || it.rarity == TowerSkinRarity.MYTHIC }.random()
-                } else {
-                    pool.random()
+                val sr = Random.nextFloat()
+                val targetRarity = when {
+                    forceHigh && sr < 0.18f -> TowerSkinRarity.MYTHIC
+                    forceHigh -> TowerSkinRarity.EPIC
+                    sr < 0.008f -> TowerSkinRarity.MYTHIC
+                    sr < 0.035f -> TowerSkinRarity.EPIC
+                    else -> TowerSkinRarity.RARE
                 }
+                val byRarity = pool.filter { it.rarity == targetRarity }
+                val chosen = (byRarity.ifEmpty { pool }).random()
                 val dup = chosen in ownedSkins
                 GachaPullResult(
                     kind = GachaItemKind.TOWER_SKIN,
@@ -200,9 +226,11 @@ object GachaPool {
             }
 
             GachaItemKind.MITAMA -> {
+                // 📢 卡池已彻底移除金装备！金装备只能在商店兑换或工坊合成！
+                // 卡池只掉落基础合成散件 (绝不产生 Epic / Mythic 金色成装)
                 val soul = MitamaGenerator.generate(
                     wave = maxOf(waveRef, 12),
-                    guaranteedHigh = forceHigh || Random.nextFloat() < 0.45f
+                    forceComponent = true
                 )
                 val colorHex = when (soul.rarity) {
                     MitamaRarity.MYTHIC -> 0xFFC9352B
@@ -213,8 +241,8 @@ object GachaPool {
                 }
                 GachaPullResult(
                     kind = GachaItemKind.MITAMA,
-                    title = "${soul.rarity.label} · ${soul.set.displayName}",
-                    subtitle = "${soul.slotRoman()}号位 · 主属性 ${soul.formatStat(soul.mainType, soul.mainValue)}",
+                    title = "基础散件 · ${soul.set.displayName}",
+                    subtitle = "${soul.slotRoman()}号位散件 · 可在工坊二合一合成神装",
                     rarityColorHex = colorHex,
                     soul = soul
                 )

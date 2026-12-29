@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,19 +38,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,6 +80,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.PlayerProfileEntity
 import com.example.game.AchievementId
+import com.example.game.CosmeticSalvage
 import com.example.game.GachaItemKind
 import com.example.game.GachaPool
 import com.example.game.GachaPullResult
@@ -83,9 +89,13 @@ import com.example.game.MapDefinitions
 import com.example.game.MitamaSet
 import com.example.game.MitamaSoul
 import com.example.game.PermBuffId
+import com.example.game.SimulatedPaymentMethod
+import com.example.game.SimulatedRechargePack
 import com.example.game.StoryCatalog
+import com.example.game.StoryChapter
 import com.example.game.StoryRewardTier
 import com.example.game.TowerSkinId
+import com.example.game.TowerSkinRarity
 import com.example.game.UiControlState
 import com.example.ui.theme.ChocoInk
 import com.example.ui.theme.ChocoMuted
@@ -125,13 +135,18 @@ fun HubScreen(
     onClearGachaResults: () -> Unit,
     onSelectSkin: (TowerSkinId) -> Unit,
     onSelectCarrotOutfit: (String) -> Unit = {},
+    onEquipCarrotMix: (String, String, String, String) -> Unit = { _, _, _, _ -> },
     onSalvageDuplicateOutfit: (String) -> Unit = {},
+    onSalvageOwnedOutfit: (String) -> Unit = {},
     onSalvageAllDuplicateOutfits: () -> Unit = {},
+    onSalvageExcessOutfits: (TowerSkinRarity) -> Unit = {},
     onClaimAchievement: (AchievementId) -> Unit,
     onClaimStoryReward: (StoryRewardTier) -> Unit = {},
     onStartMap: (String) -> Unit = {},
     onSalvageDuplicateSkin: (TowerSkinId) -> Unit = {},
+    onSalvageOwnedSkin: (TowerSkinId) -> Unit = {},
     onSalvageAllDuplicateSkins: () -> Unit = {},
+    onSalvageExcessSkins: (TowerSkinRarity) -> Unit = {},
     onExchangeRandomGolden: () -> Unit = {},
     onExchangeMythic: () -> Unit = {},
     onExchangeSetGolden: (MitamaSet, Int?) -> Unit = { _, _ -> },
@@ -141,13 +156,17 @@ fun HubScreen(
     onBuyLawnmower: () -> Unit = {},
     onBuyStormCharge: () -> Unit = {},
     onExchangeDiamondsForDust: () -> Unit = {},
-    onExchangeDustForEssence: () -> Unit = {}
+    onExchangeDustForEssence: () -> Unit = {},
+    onSimulatedRecharge: (SimulatedRechargePack, SimulatedPaymentMethod) -> Unit = { _, _ -> },
+    onClaimSandboxRichPack: () -> Unit = {},
+    onDismissRechargeReceipt: () -> Unit = {}
 ) {
     BackHandler { onBack() }
 
     val unclaimedCount = profile.unclaimedAchievementCount()
     val unclaimedStory = profile.unclaimedStoryRewardCount()
-    val dupSkinCount = profile.totalDuplicateSkins() + profile.totalDuplicateCarrotOutfits()
+    val dupOutfitCount = profile.totalDuplicateCarrotOutfits()
+    val dupTowerSkinCount = profile.totalDuplicateSkins()
 
     CarrotScreenBackdrop {
         Column(
@@ -203,12 +222,15 @@ fun HubScreen(
                                 HubTab.STORY -> "📖 剧情"
                                 HubTab.GACHA -> "🎁 扭蛋"
                                 HubTab.SHOP -> "🏪 商店"
-                                HubTab.SKINS -> "👗 衣橱"
+                                HubTab.RECHARGE -> "💳 充钱"
+                                HubTab.WARDROBE -> "🥕 衣柜"
+                                HubTab.SKINS -> "🎨 塔皮"
                                 HubTab.ACHIEVEMENTS -> "🏆 成就"
                             }
                             val badge = when {
                                 tab == HubTab.STORY && unclaimedStory > 0 -> "·$unclaimedStory"
-                                tab == HubTab.SKINS && dupSkinCount > 0 -> "·$dupSkinCount"
+                                tab == HubTab.WARDROBE && dupOutfitCount > 0 -> "·$dupOutfitCount"
+                                tab == HubTab.SKINS && dupTowerSkinCount > 0 -> "·$dupTowerSkinCount"
                                 tab == HubTab.ACHIEVEMENTS && unclaimedCount > 0 -> "·$unclaimedCount"
                                 else -> ""
                             }
@@ -216,6 +238,8 @@ fun HubScreen(
                                 HubTab.STORY -> JellyGreen to JellyGreenDark
                                 HubTab.GACHA -> JellyPink to JellyPinkDark
                                 HubTab.SHOP -> JellyOrange to JellyOrangeDark
+                                HubTab.RECHARGE -> Color(0xFFF59E0B) to Color(0xFFB45309)
+                                HubTab.WARDROBE -> JellyPink to JellyPinkDark
                                 HubTab.SKINS -> JellyBlue to JellyBlueDark
                                 HubTab.ACHIEVEMENTS -> JellyPurple to JellyPurpleDark
                             }
@@ -270,10 +294,14 @@ fun HubScreen(
                     ) {
                         CarrotResourcePill(
                             icon = Icons.Rounded.Diamond,
-                            value = "${profile.magatama}",
-                            label = "钻石",
+                            value = "${profile.magatama} +",
+                            label = "钻石(点此模拟充钱)",
                             iconTint = JellyPink,
-                            compact = true
+                            compact = true,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable { onSelectTab(HubTab.RECHARGE) }
+                                .testTag("hub_recharge_pill")
                         )
                         CarrotResourcePill(
                             icon = Icons.Rounded.AutoAwesome,
@@ -345,7 +373,8 @@ fun HubScreen(
                                 if (showOutfitPool) {
                                     CarrotOutfitGachaContent(
                                         profile = profile,
-                                        onPullOutfitGacha = onPullOutfitGacha
+                                        onPullOutfitGacha = onPullOutfitGacha,
+                                        onOpenWardrobe = { onSelectTab(HubTab.WARDROBE) }
                                     )
                                 } else {
                                     GachaTabContent(profile = profile, onPullGacha = onPullGacha)
@@ -369,65 +398,31 @@ fun HubScreen(
                         onExchangeDiamondsForDust = onExchangeDiamondsForDust,
                         onExchangeDustForEssence = onExchangeDustForEssence
                     )
-                    HubTab.SKINS -> {
-                        var showWardrobe by remember { mutableStateOf(true) }
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    onClick = { showWardrobe = true },
-                                    color = if (showWardrobe) JellyPink else CreamCard,
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(if (showWardrobe) 2.dp else 1.4.dp, if (showWardrobe) ChocoOutline else CreamBorder),
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("skins_subtab_carrot")
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            "👗 萝卜衣橱 (${profile.unlockedCarrotOutfitIds().size - 1}/100)",
-                                            color = if (showWardrobe) Color.White else ChocoInk,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    onClick = { showWardrobe = false },
-                                    color = if (!showWardrobe) JellyBlue else CreamCard,
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(if (!showWardrobe) 2.dp else 1.4.dp, if (!showWardrobe) ChocoOutline else CreamBorder),
-                                    modifier = Modifier.weight(1f).height(48.dp).testTag("skins_subtab_tower")
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            "🎨 炮塔皮肤",
-                                            color = if (!showWardrobe) Color.White else ChocoInk,
-                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
-                                        )
-                                    }
-                                }
-                            }
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (showWardrobe) {
-                                    CarrotWardrobeContent(
-                                        profile = profile,
-                                        onSelectCarrotOutfit = onSelectCarrotOutfit,
-                                        onSalvageDuplicateOutfit = onSalvageDuplicateOutfit,
-                                        onSalvageAllDuplicateOutfits = onSalvageAllDuplicateOutfits
-                                    )
-                                } else {
-                                    SkinsTabContent(
-                                        profile = profile,
-                                        onSelectSkin = onSelectSkin,
-                                        onSalvageDuplicateSkin = onSalvageDuplicateSkin,
-                                        onSalvageAllDuplicateSkins = onSalvageAllDuplicateSkins
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    HubTab.RECHARGE -> SimulatedRechargeTabContent(
+                        profile = profile,
+                        lastReceipt = ui.lastRechargeReceipt,
+                        onPurchase = onSimulatedRecharge,
+                        onClaimSandboxRichPack = onClaimSandboxRichPack,
+                        onDismissReceipt = onDismissRechargeReceipt
+                    )
+                    HubTab.WARDROBE -> CarrotWardrobeContent(
+                        profile = profile,
+                        onSelectCarrotOutfit = onSelectCarrotOutfit,
+                        onEquipMix = onEquipCarrotMix,
+                        onSalvageDuplicateOutfit = onSalvageDuplicateOutfit,
+                        onSalvageOwnedOutfit = onSalvageOwnedOutfit,
+                        onSalvageAllDuplicateOutfits = onSalvageAllDuplicateOutfits,
+                        onSalvageExcessOutfits = onSalvageExcessOutfits,
+                        onOpenOutfitGacha = { onSelectTab(HubTab.GACHA) }
+                    )
+                    HubTab.SKINS -> SkinsTabContent(
+                        profile = profile,
+                        onSelectSkin = onSelectSkin,
+                        onSalvageDuplicateSkin = onSalvageDuplicateSkin,
+                        onSalvageOwnedSkin = onSalvageOwnedSkin,
+                        onSalvageAllDuplicateSkins = onSalvageAllDuplicateSkins,
+                        onSalvageExcessSkins = onSalvageExcessSkins
+                    )
                     HubTab.ACHIEVEMENTS -> AchievementsTabContent(profile = profile, onClaim = onClaimAchievement)
                 }
             }
@@ -444,12 +439,14 @@ private fun StoryTabContent(
     val claimed = profile.claimedStoryRewards()
     val allTiers = StoryCatalog.allTiers()
     val clearedChapters = StoryCatalog.CHAPTERS.count { profile.bestWaveForMap(it.mapId) >= 10 }
+    var previewChapter by remember { mutableStateOf<StoryChapter?>(null) }
 
-    LazyColumn(
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize()
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
         item {
             CarrotCreamCard(
                 containerColor = Color(0xFFFFF6DB),
@@ -593,20 +590,36 @@ private fun StoryTabContent(
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        CarrotJellyButton(
-                            onClick = { onStartMap(chapter.mapId) },
-                            topColor = JellyOrange,
-                            bottomColor = JellyOrangeDark,
-                            cornerRadius = 14.dp,
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .widthIn(min = 84.dp)
-                                .testTag("story_start_${chapter.mapId}")
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(2.dp))
-                            Text("出战", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CarrotJellyButton(
+                                onClick = { previewChapter = chapter },
+                                topColor = Color(0xFFFFFFFF),
+                                bottomColor = Color(0xFFE7DAC1),
+                                cornerRadius = 14.dp,
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("story_replay_${chapter.mapId}")
+                            ) {
+                                Icon(Icons.Rounded.Movie, contentDescription = null, tint = ChocoInk, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(2.dp))
+                                Text("动画", color = ChocoInk, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                            }
+                            CarrotJellyButton(
+                                onClick = { onStartMap(chapter.mapId) },
+                                topColor = JellyOrange,
+                                bottomColor = JellyOrangeDark,
+                                cornerRadius = 14.dp,
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .widthIn(min = 84.dp)
+                                    .testTag("story_start_${chapter.mapId}")
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(2.dp))
+                                Text("出战", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                            }
                         }
                     }
 
@@ -705,6 +718,26 @@ private fun StoryTabContent(
             }
         }
     }
+
+    previewChapter?.let { ch ->
+        val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == ch.mapId } ?: MapDefinitions.SUNNY_ORCHARD
+        Dialog(
+            onDismissRequest = { previewChapter = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            StoryCutsceneOverlay(
+                chapter = ch,
+                spawnCount = mapDef.spawnPoints.size,
+                isReplay = true,
+                onStartBattle = {
+                    previewChapter = null
+                    onStartMap(ch.mapId)
+                },
+                onDismiss = { previewChapter = null }
+            )
+        }
+    }
+}
 }
 
 @Composable
@@ -814,7 +847,7 @@ private fun GachaTabContent(profile: PlayerProfileEntity, onPullGacha: (Int) -> 
                                 border = BorderStroke(1.5.dp, ChocoOutline)
                             ) {
                                 Text(
-                                    "保底 ${profile.pityCounter}/10 · 必出成装",
+                                    "保底 ${profile.pityCounter}/${GachaPool.PITY_LIMIT} · 必出金品",
                                     color = JellyOrangeDark,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
@@ -822,25 +855,40 @@ private fun GachaTabContent(profile: PlayerProfileEntity, onPullGacha: (Int) -> 
                             }
                         }
 
-                        Column(modifier = Modifier.fillMaxWidth(0.68f).padding(top = 6.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth(0.72f).padding(top = 4.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "幸运糖果扭蛋",
+                                    color = ChocoInk,
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black, fontSize = 21.sp)
+                                )
+                                Surface(
+                                    color = Color(0xFFFFECEB),
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.2.dp, Color(0xFFE63946))
+                                ) {
+                                    Text(
+                                        "金装已移除·只在商店换",
+                                        color = Color(0xFFD90429),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                "幸运糖果扭蛋",
-                                color = ChocoInk,
-                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black, fontSize = 22.sp)
-                            )
-                            Text(
-                                "金铲铲散件/成装 · 永久祝福 · 限量炮塔皮肤",
+                                "新增金色肉鸽天赋(局外携带) · 基础合成散件 · 永久祝福 · 炮塔皮肤",
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 modifier = Modifier.padding(top = 2.dp)
                             )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(top = 6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(top = 5.dp)
                             ) {
-                                PoolPill("装备 52%", JellyPurple)
-                                PoolPill("祝福 32%", JellyGreenDark)
-                                PoolPill("外观 16%", JellyOrangeDark)
+                                PoolPill("金色肉鸽天赋 10%(0.1)", Color(0xFFD97706))
+                                PoolPill("散件装备 48%", JellyPurple)
+                                PoolPill("永久祝福 30%", JellyGreenDark)
+                                PoolPill("外观 12%", JellyOrangeDark)
                             }
                         }
                     }
@@ -848,7 +896,7 @@ private fun GachaTabContent(profile: PlayerProfileEntity, onPullGacha: (Int) -> 
                     // Pinned bottom pity bar + Gacha Pull Buttons (always visible!)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         LinearProgressIndicator(
-                            progress = { (profile.pityCounter / 10f).coerceIn(0f, 1f) },
+                            progress = { (profile.pityCounter / GachaPool.PITY_LIMIT.toFloat()).coerceIn(0f, 1f) },
                             color = JellyOrange,
                             trackColor = Color(0xFFFFFFFF),
                             modifier = Modifier
@@ -1436,6 +1484,23 @@ private fun ShopTabContent(
                     }
                 }
 
+                // Notice for gold equipment exchange exclusivity
+                if (!isComponentMode) {
+                    Surface(
+                        color = Color(0xFFFFF9E6),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, JellyOrange.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "👑 卡池已移除金装备！全部 16 种成装神装已全部入驻商店，金晶随心兑换！",
+                            color = JellyOrangeDark,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 9.sp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
                 // Grid of items: 8 components OR 16 completed items
                 val itemsList = if (isComponentMode) MitamaSet.COMPONENTS else MitamaSet.COMPLETED
                 LazyVerticalGrid(
@@ -1609,223 +1674,319 @@ private fun SkinsTabContent(
     profile: PlayerProfileEntity,
     onSelectSkin: (TowerSkinId) -> Unit,
     onSalvageDuplicateSkin: (TowerSkinId) -> Unit,
-    onSalvageAllDuplicateSkins: () -> Unit
+    onSalvageOwnedSkin: (TowerSkinId) -> Unit,
+    onSalvageAllDuplicateSkins: () -> Unit,
+    onSalvageExcessSkins: (TowerSkinRarity) -> Unit
 ) {
     val unlocked = profile.unlockedSkins()
     val active = profile.activeSkin()
     val dups = profile.skinDuplicates()
     val totalDup = dups.values.sum()
+    val salvageableSkins = remember(unlocked, dups) {
+        TowerSkinId.entries.filter { CosmeticSalvage.isTowerSkinSalvageable(profile, it) }
+    }
+
+    var filterMode by remember { mutableStateOf("ALL") } // "ALL", "OWNED", "SALVAGE"
+    var confirmSalvageSkin by remember { mutableStateOf<TowerSkinId?>(null) }
+    var showBatchSalvageDialog by remember { mutableStateOf(false) }
+
+    val displayedSkins = remember(filterMode, unlocked, dups) {
+        when (filterMode) {
+            "OWNED" -> TowerSkinId.entries.filter { it in unlocked }
+            "SALVAGE" -> TowerSkinId.entries.filter { CosmeticSalvage.isTowerSkinSalvageable(profile, it) }
+            else -> TowerSkinId.entries
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        if (totalDup > 0) {
-            val sumDust = dups.entries.sumOf { (s, c) -> s.rarity.salvageDust * c }
-            val sumDia = dups.entries.sumOf { (s, c) -> s.rarity.salvageDiamonds * c }
-            CarrotCreamCard(
-                containerColor = Color(0xFFFFF1C7),
-                borderColor = JellyOrangeDark,
-                borderWidth = 2.dp,
+        // Cosmetic Salvage Header Bar (always accessible for both duplicate & owned skin dismantling)
+        CarrotCreamCard(
+            containerColor = Color(0xFFFFF1C7),
+            borderColor = if (totalDup > 0) JellyOrangeDark else CreamBorder,
+            borderWidth = if (totalDup > 0) 2.dp else 1.4.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "拥有 $totalDup 件重复外观，全部分解可得 +$sumDust 金晶 +$sumDia 钻石",
+                        "🎨 炮塔外观工坊 · 已解锁 ${unlocked.size}/${TowerSkinId.entries.size}",
                         color = ChocoInk,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
-                        modifier = Modifier.weight(1f)
+                        maxLines = 1
                     )
+                    Text(
+                        if (totalDup > 0) {
+                            val sumDust = dups.entries.sumOf { (s, c) -> s.rarity.salvageDust * c }
+                            val sumDia = dups.entries.sumOf { (s, c) -> s.rarity.salvageDiamonds * c }
+                            "拥有 $totalDup 件重复外观，全部分解可得 +$sumDust 金晶 +$sumDia 钻石"
+                        } else {
+                            "不常用的非默认炮塔皮肤也可点击「拆分」换取金晶与钻石！"
+                        },
+                        color = ChocoMuted,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (totalDup > 0) {
                     CarrotJellyButton(
                         onClick = onSalvageAllDuplicateSkins,
                         topColor = JellyOrange,
                         bottomColor = JellyOrangeDark,
                         cornerRadius = 12.dp,
-                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("skins_salvage_all_dups_button")
                     ) {
-                        Text("一键分解", color = Color.White, fontWeight = FontWeight.Black)
+                        Text("一键拆重复", color = Color.White, fontWeight = FontWeight.Black, maxLines = 1)
                     }
+                }
+                CarrotJellyButton(
+                    onClick = { showBatchSalvageDialog = true },
+                    topColor = JellyRed,
+                    bottomColor = JellyRedDark,
+                    cornerRadius = 12.dp,
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("skins_batch_salvage_button")
+                ) {
+                    Icon(Icons.Rounded.ContentCut, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("批量拆分", color = Color.White, fontWeight = FontWeight.Black, maxLines = 1)
                 }
             }
         }
 
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 152.dp),
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
+        // Filter Pills
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(TowerSkinId.entries, key = { it.name }) { skin ->
-                val isOwned = skin in unlocked
-                val isEquipped = skin == active
-                val dupCount = dups[skin] ?: 0
-                CarrotCreamCard(
-                    onClick = { onSelectSkin(skin) },
-                    containerColor = if (isEquipped) Color(0xFFE3FCE7) else CreamCard,
-                    borderColor = when {
-                        isEquipped -> JellyGreenDark
-                        dupCount > 0 -> JellyOrangeDark
-                        else -> skin.rarity.color.copy(alpha = if (isOwned) 0.9f else 0.45f)
-                    },
-                    borderWidth = if (isEquipped || dupCount > 0) 2.2.dp else 1.5.dp,
-                    modifier = Modifier.testTag("skin_card_${skin.name}")
+            listOf(
+                Triple("ALL", "全部(${TowerSkinId.entries.size})", JellyBlue),
+                Triple("OWNED", "已拥有(${unlocked.size})", JellyGreen),
+                Triple("SALVAGE", "✂️ 可拆分(${salvageableSkins.size})", JellyRed)
+            ).forEach { (key, label, color) ->
+                val isSel = filterMode == key
+                Surface(
+                    onClick = { filterMode = key },
+                    color = if (isSel) color else CreamCard,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(if (isSel) 2.dp else 1.4.dp, if (isSel) ChocoOutline else color.copy(alpha = 0.65f)),
+                    modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Text(
+                        label,
+                        color = if (isSel) Color.White else ChocoInk,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        if (displayedSkins.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "暂无可拆分的炮塔外观，去扭蛋机抽取更多皮肤吧！",
+                    color = ChocoMuted,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 152.dp),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(displayedSkins, key = { it.name }) { skin ->
+                    val isOwned = skin in unlocked
+                    val isEquipped = skin == active
+                    val dupCount = dups[skin] ?: 0
+                    val canSalvage = CosmeticSalvage.isTowerSkinSalvageable(profile, skin)
+                    CarrotCreamCard(
+                        onClick = { onSelectSkin(skin) },
+                        containerColor = if (isEquipped) Color(0xFFE3FCE7) else CreamCard,
+                        borderColor = when {
+                            isEquipped -> JellyGreenDark
+                            dupCount > 0 -> JellyOrangeDark
+                            else -> skin.rarity.color.copy(alpha = if (isOwned) 0.9f else 0.45f)
+                        },
+                        borderWidth = if (isEquipped || dupCount > 0) 2.2.dp else 1.5.dp,
+                        modifier = Modifier.testTag("skin_card_${skin.name}")
                     ) {
-                        Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val cx = size.width / 2f
-                                val cy = size.height / 2f
-                                val s = size.minDimension * 0.68f
-                                if (skin.glowHex != 0L) {
-                                    drawCircle(
-                                        color = Color(skin.glowHex).copy(alpha = 0.35f),
-                                        radius = s * 0.68f,
-                                        center = Offset(cx, cy),
-                                        style = Stroke(width = 3.5f)
-                                    )
-                                }
-                                drawRoundRect(
-                                    color = Color(skin.baseHex),
-                                    topLeft = Offset(cx - s / 2f, cy - s / 2f),
-                                    size = Size(s, s),
-                                    cornerRadius = CornerRadius(if (skin.hasCrownRim) 18f else 12f, if (skin.hasCrownRim) 18f else 12f)
-                                )
-                                val plate = if (skin == TowerSkinId.DEFAULT) Color(0xFF3F5164) else Color(skin.plateHex)
-                                val acc = if (skin == TowerSkinId.DEFAULT) Color(0xFFE6C27A) else Color(skin.accentHex)
-                                if (skin.hasCrownRim) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(modifier = Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val cx = size.width / 2f
+                                    val cy = size.height / 2f
+                                    val s = size.minDimension * 0.68f
+                                    if (skin.glowHex != 0L) {
+                                        drawCircle(
+                                            color = Color(skin.glowHex).copy(alpha = 0.35f),
+                                            radius = s * 0.68f,
+                                            center = Offset(cx, cy),
+                                            style = Stroke(width = 3.5f)
+                                        )
+                                    }
                                     drawRoundRect(
-                                        color = acc,
+                                        color = Color(skin.baseHex),
                                         topLeft = Offset(cx - s / 2f, cy - s / 2f),
                                         size = Size(s, s),
-                                        cornerRadius = CornerRadius(18f, 18f),
-                                        style = Stroke(width = 2.5f)
+                                        cornerRadius = CornerRadius(if (skin.hasCrownRim) 18f else 12f, if (skin.hasCrownRim) 18f else 12f)
                                     )
-                                }
-                                drawRoundRect(
-                                    color = plate,
-                                    topLeft = Offset(cx - s * 0.36f, cy - s * 0.36f),
-                                    size = Size(s * 0.72f, s * 0.72f),
-                                    cornerRadius = CornerRadius(10f, 10f)
-                                )
-                                drawCircle(color = acc, radius = s * 0.19f, center = Offset(cx, cy))
-                                if (skin.hasOrbitSparks) {
-                                    for (i in 0 until 3) {
-                                        val ang = i * (2f * PI.toFloat() / 3f)
-                                        drawCircle(
+                                    val plate = if (skin == TowerSkinId.DEFAULT) Color(0xFF3F5164) else Color(skin.plateHex)
+                                    val acc = if (skin == TowerSkinId.DEFAULT) Color(0xFFE6C27A) else Color(skin.accentHex)
+                                    if (skin.hasCrownRim) {
+                                        drawRoundRect(
                                             color = acc,
-                                            radius = 4.5f,
-                                            center = Offset(cx + cos(ang) * s * 0.56f, cy + sin(ang) * s * 0.56f)
+                                            topLeft = Offset(cx - s / 2f, cy - s / 2f),
+                                            size = Size(s, s),
+                                            cornerRadius = CornerRadius(18f, 18f),
+                                            style = Stroke(width = 2.5f)
+                                        )
+                                    }
+                                    drawRoundRect(
+                                        color = plate,
+                                        topLeft = Offset(cx - s * 0.36f, cy - s * 0.36f),
+                                        size = Size(s * 0.72f, s * 0.72f),
+                                        cornerRadius = CornerRadius(10f, 10f)
+                                    )
+                                    drawCircle(color = acc, radius = s * 0.19f, center = Offset(cx, cy))
+                                    if (skin.hasOrbitSparks) {
+                                        for (i in 0 until 3) {
+                                            val ang = i * (2f * PI.toFloat() / 3f)
+                                            drawCircle(
+                                                color = acc,
+                                                radius = 4.5f,
+                                                center = Offset(cx + cos(ang) * s * 0.56f, cy + sin(ang) * s * 0.56f)
+                                            )
+                                        }
+                                    }
+                                }
+                                if (!isOwned) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xAA4A2A16)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.Lock, contentDescription = "未解锁", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
+                                } else if (dupCount > 0) {
+                                    Surface(
+                                        color = JellyRed,
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.2.dp, Color.White),
+                                        modifier = Modifier.align(Alignment.TopEnd)
+                                    ) {
+                                        Text(
+                                            "×$dupCount",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                         )
                                     }
                                 }
                             }
-                            if (!isOwned) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xAA4A2A16)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Rounded.Lock, contentDescription = "未解锁", tint = Color.White, modifier = Modifier.size(16.dp))
-                                }
-                            } else if (dupCount > 0) {
-                                Surface(
-                                    color = JellyRed,
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.2.dp, Color.White),
-                                    modifier = Modifier.align(Alignment.TopEnd)
-                                ) {
-                                    Text(
-                                        "×$dupCount",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black),
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
-                        }
 
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(color = skin.rarity.color, shape = RoundedCornerShape(4.dp)) {
-                                Text(
-                                    skin.rarity.label,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                skin.displayName,
-                                color = ChocoInk,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                                maxLines = 1
-                            )
-                        }
-                        Text(
-                            skin.desc,
-                            color = ChocoMuted,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 2,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                color = when {
-                                    isEquipped -> JellyGreen
-                                    isOwned -> JellyYellow
-                                    else -> Color(0xFFEDE0C8)
-                                },
-                                shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.dp, ChocoOutline.copy(alpha = 0.5f))
-                            ) {
-                                Text(
-                                    when {
-                                        isEquipped -> "使用中"
-                                        isOwned -> "装备"
-                                        else -> "扭蛋获取"
-                                    },
-                                    color = when {
-                                        isEquipped -> Color.White
-                                        isOwned -> ChocoInk
-                                        else -> ChocoMuted
-                                    },
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                )
-                            }
-                            if (dupCount > 0) {
-                                Surface(
-                                    onClick = { onSalvageDuplicateSkin(skin) },
-                                    color = JellyRed,
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.dp, ChocoOutline),
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = skin.rarity.color, shape = RoundedCornerShape(4.dp)) {
                                     Text(
-                                        "拆+${skin.rarity.salvageDust}金",
+                                        skin.rarity.label,
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                     )
+                                }
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    skin.displayName,
+                                    color = ChocoInk,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
+                                    maxLines = 1
+                                )
+                            }
+                            Text(
+                                skin.desc,
+                                color = ChocoMuted,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    color = when {
+                                        isEquipped -> JellyGreen
+                                        isOwned -> JellyYellow
+                                        else -> Color(0xFFEDE0C8)
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    border = BorderStroke(1.dp, ChocoOutline.copy(alpha = 0.5f))
+                                ) {
+                                    Text(
+                                        when {
+                                            isEquipped -> "使用中"
+                                            isOwned -> "装备"
+                                            else -> "扭蛋获取"
+                                        },
+                                        color = when {
+                                            isEquipped -> Color.White
+                                            isOwned -> ChocoInk
+                                            else -> ChocoMuted
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
+                                if (canSalvage) {
+                                    Surface(
+                                        onClick = {
+                                            if (dupCount > 0) {
+                                                onSalvageDuplicateSkin(skin)
+                                            } else {
+                                                confirmSalvageSkin = skin
+                                            }
+                                        },
+                                        color = if (dupCount > 0) JellyOrangeDark else JellyRed,
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.dp, ChocoOutline),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("skin_salvage_${skin.name}")
+                                    ) {
+                                        Text(
+                                            if (dupCount > 0) "拆重复+${skin.rarity.salvageDust}金" else "拆+${skin.rarity.salvageDust}金",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1833,6 +1994,120 @@ private fun SkinsTabContent(
                 }
             }
         }
+    }
+
+    confirmSalvageSkin?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmSalvageSkin = null },
+            containerColor = CreamPanel,
+            title = {
+                Text("确认拆分【${target.displayName}】？", color = ChocoInk, fontWeight = FontWeight.Black)
+            },
+            text = {
+                val activeNote = if (target == active) "\n当前正在使用该皮肤，拆分后将自动切回【阳光原木】。" else ""
+                Text(
+                    "该炮塔皮肤目前仅此 1 件，拆分后将返还：+${target.rarity.salvageDust} 金晶、+${target.rarity.salvageDiamonds} 钻石。$activeNote",
+                    color = ChocoInk
+                )
+            },
+            confirmButton = {
+                CarrotJellyButton(
+                    onClick = {
+                        confirmSalvageSkin = null
+                        onSalvageOwnedSkin(target)
+                    },
+                    topColor = JellyRed,
+                    bottomColor = JellyRedDark,
+                    cornerRadius = 12.dp,
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("确认拆分", color = Color.White, fontWeight = FontWeight.Black)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { confirmSalvageSkin = null },
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("保留外观", color = ChocoMuted, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
+    if (showBatchSalvageDialog) {
+        val finePreview = remember(profile) { CosmeticSalvage.salvageExcessSkins(profile, TowerSkinRarity.FINE) }
+        val rarePreview = remember(profile) { CosmeticSalvage.salvageExcessSkins(profile, TowerSkinRarity.RARE) }
+        AlertDialog(
+            onDismissRequest = { showBatchSalvageDialog = false },
+            containerColor = CreamPanel,
+            title = {
+                Text("✂️ 炮塔外观批量拆分", color = ChocoInk, fontWeight = FontWeight.Black)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "自动保留「阳光原木」与「正在使用的皮肤」，将闲置皮肤拆分为金晶与钻石：",
+                        color = ChocoMuted,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                    CarrotJellyButton(
+                        onClick = {
+                            showBatchSalvageDialog = false
+                            onSalvageExcessSkins(TowerSkinRarity.FINE)
+                        },
+                        enabled = finePreview != null,
+                        topColor = JellyOrange,
+                        bottomColor = JellyOrangeDark,
+                        cornerRadius = 14.dp,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text(
+                            if (finePreview != null) {
+                                "拆全部重复 + 闲置良品(${finePreview.salvagedCount}件)：+${finePreview.dustGained}金 +${finePreview.diamondsGained}钻"
+                            } else {
+                                "暂无重复或闲置良品皮肤"
+                            },
+                            color = if (finePreview != null) Color.White else ChocoMuted,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    CarrotJellyButton(
+                        onClick = {
+                            showBatchSalvageDialog = false
+                            onSalvageExcessSkins(TowerSkinRarity.RARE)
+                        },
+                        enabled = rarePreview != null,
+                        topColor = JellyRed,
+                        bottomColor = JellyRedDark,
+                        cornerRadius = 14.dp,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text(
+                            if (rarePreview != null) {
+                                "拆全部重复 + 闲置稀有及以下(${rarePreview.salvagedCount}件)：+${rarePreview.dustGained}金 +${rarePreview.diamondsGained}钻"
+                            } else {
+                                "暂无重复或闲置稀有及以下皮肤"
+                            },
+                            color = if (rarePreview != null) Color.White else ChocoMuted,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showBatchSalvageDialog = false },
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("关闭", color = ChocoInk, fontWeight = FontWeight.Black)
+                }
+            }
+        )
     }
 }
 
@@ -2022,7 +2297,7 @@ internal fun GachaResultsDialog(
                         border = BorderStroke(1.5.dp, ChocoOutline)
                     ) {
                         Text(
-                            "金卡=成装/光明/外观 · 紫卡=祝福",
+                            "金卡=金色肉鸽天赋/外观 · 蓝卡=散件",
                             color = ChocoMuted,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -2041,7 +2316,8 @@ internal fun GachaResultsDialog(
                 ) {
                     results.forEach { r ->
                         val outfit = r.carrotOutfitId?.let { com.example.game.CarrotOutfitCatalog.findById(it) }
-                        val isGold = r.kind == GachaItemKind.TOWER_SKIN ||
+                        val isGold = r.kind == GachaItemKind.GOLDEN_RELIC ||
+                            r.kind == GachaItemKind.TOWER_SKIN ||
                             (outfit != null && (outfit.rarity == com.example.game.TowerSkinRarity.EPIC || outfit.rarity == com.example.game.TowerSkinRarity.MYTHIC)) ||
                             (r.soul?.rarity?.stars ?: 0) >= 5
                         val isPurple = !isGold && (r.kind == GachaItemKind.PERM_BUFF || outfit?.rarity == com.example.game.TowerSkinRarity.RARE || (r.soul?.rarity?.stars ?: 0) == 4)
@@ -2056,7 +2332,8 @@ internal fun GachaResultsDialog(
                             else -> listOf(Color(0xFFE5F7FF), Color(0xFFB5EAFF))
                         }
                         val labelText = when (r.kind) {
-                            GachaItemKind.MITAMA -> r.soul?.tierLabel ?: "装备"
+                            GachaItemKind.GOLDEN_RELIC -> "金色天赋"
+                            GachaItemKind.MITAMA -> r.soul?.tierLabel ?: "装备散件"
                             else -> r.kind.label
                         }
                         Surface(
@@ -2092,7 +2369,9 @@ internal fun GachaResultsDialog(
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         val soulEmoji = r.soul?.set?.emoji
-                                        if (outfit != null) {
+                                        if (r.kind == GachaItemKind.GOLDEN_RELIC) {
+                                            Text(r.relic?.emoji ?: "✨", fontSize = if (results.size == 1) 44.sp else 26.sp)
+                                        } else if (outfit != null) {
                                             CarrotOutfitPreview(
                                                 outfit = outfit,
                                                 modifier = Modifier.size(if (results.size == 1) 82.dp else 54.dp),
@@ -2103,6 +2382,7 @@ internal fun GachaResultsDialog(
                                         } else {
                                             Icon(
                                                 when (r.kind) {
+                                                    GachaItemKind.GOLDEN_RELIC -> Icons.Rounded.EmojiEvents
                                                     GachaItemKind.TOWER_SKIN, GachaItemKind.CARROT_OUTFIT -> Icons.Rounded.Palette
                                                     GachaItemKind.PERM_BUFF -> Icons.Rounded.AutoAwesome
                                                     GachaItemKind.MITAMA -> Icons.Rounded.Diamond

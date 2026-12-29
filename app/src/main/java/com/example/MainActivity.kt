@@ -37,6 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +56,7 @@ import com.example.game.TowerEvolution
 import com.example.ui.BattleScreen
 import com.example.ui.CodexDialog
 import com.example.ui.GachaResultsDialog
+import com.example.ui.GameOpeningAnimation
 import com.example.ui.HubScreen
 import com.example.ui.MitamaShrineScreen
 import com.example.ui.RelicsListDialog
@@ -106,10 +110,10 @@ class MainActivity : ComponentActivity() {
 private fun MitamaTDApp(viewModel: GameViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
-    val survivalSnapshot by viewModel.survivalSnapshot.collectAsStateWithLifecycle()
     val profile by viewModel.profileFlow.collectAsStateWithLifecycle()
     val souls by viewModel.soulsFlow.collectAsStateWithLifecycle()
     val equippedMap by viewModel.equippedMap.collectAsStateWithLifecycle()
+    var showOpening by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(ui.screen, snapshot.status) {
         if (ui.screen == AppScreen.BATTLE &&
@@ -127,23 +131,6 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             lastStepNanos = frameNanos
                             val dt = (deltaNs / 1_000_000_000f).coerceIn(0f, 0.05f)
                             viewModel.stepFrame(dt)
-                        }
-                    }
-                }
-            }
-        } else if (ui.screen == AppScreen.SURVIVAL) {
-            var lastStepNanos = 0L
-            val minIntervalNs = 22_000_000L
-            while (true) {
-                withFrameNanos { frameNanos ->
-                    if (lastStepNanos == 0L) {
-                        lastStepNanos = frameNanos
-                    } else {
-                        val deltaNs = frameNanos - lastStepNanos
-                        if (deltaNs >= minIntervalNs) {
-                            lastStepNanos = frameNanos
-                            val dt = (deltaNs / 1_000_000_000f).coerceIn(0f, 0.05f)
-                            viewModel.stepSurvivalFrame(dt)
                         }
                     }
                 }
@@ -174,7 +161,6 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                         onPlayClick = viewModel::playClick,
                         onSelectMap = { viewModel.playClick(); viewModel.selectMap(it) },
                         onStartGame = { viewModel.playClick(); viewModel.startNewGame(it, ui.selectedDifficulty) },
-                        onStartSurvival = { viewModel.playClick(); viewModel.startSurvivalMode() },
                         onOpenShrine = { viewModel.playClick(); viewModel.openShrine(null) },
                         onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
                         onOpenCodex = { viewModel.playClick(); viewModel.toggleCodexSheet(true) }
@@ -269,13 +255,18 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                         onClearGachaResults = { viewModel.playClick(); viewModel.clearGachaResults() },
                         onSelectSkin = { viewModel.playClick(); viewModel.selectTowerSkin(it) },
                         onSelectCarrotOutfit = { viewModel.playClick(); viewModel.selectCarrotOutfit(it) },
+                        onEquipCarrotMix = { h, d, p, a -> viewModel.playClick(); viewModel.equipCarrotMix(h, d, p, a) },
                         onSalvageDuplicateOutfit = { viewModel.playClick(); viewModel.salvageDuplicateCarrotOutfit(it) },
+                        onSalvageOwnedOutfit = { viewModel.playClick(); viewModel.salvageOwnedCarrotOutfit(it) },
                         onSalvageAllDuplicateOutfits = { viewModel.playClick(); viewModel.salvageAllDuplicateCarrotOutfits() },
+                        onSalvageExcessOutfits = { viewModel.playClick(); viewModel.salvageExcessCarrotOutfits(it) },
                         onClaimAchievement = { viewModel.playClick(); viewModel.claimAchievement(it) },
                         onClaimStoryReward = { viewModel.playClick(); viewModel.claimStoryReward(it) },
                         onStartMap = { viewModel.playClick(); viewModel.startNewGame(it, ui.selectedDifficulty) },
                         onSalvageDuplicateSkin = { viewModel.playClick(); viewModel.salvageDuplicateSkin(it) },
+                        onSalvageOwnedSkin = { viewModel.playClick(); viewModel.salvageOwnedTowerSkin(it) },
                         onSalvageAllDuplicateSkins = { viewModel.playClick(); viewModel.salvageAllDuplicateSkins() },
+                        onSalvageExcessSkins = { viewModel.playClick(); viewModel.salvageExcessTowerSkins(it) },
                         onExchangeRandomGolden = { viewModel.playClick(); viewModel.exchangeRandomGoldenRune() },
                         onExchangeMythic = { viewModel.playClick(); viewModel.exchangeMythicRune() },
                         onExchangeSetGolden = { set, slot -> viewModel.playClick(); viewModel.exchangeSelectedSetGoldenRune(set, slot) },
@@ -285,33 +276,19 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                         onBuyLawnmower = { viewModel.playClick(); viewModel.buyTacticalLawnmower() },
                         onBuyStormCharge = { viewModel.playClick(); viewModel.buyTacticalStormCharge() },
                         onExchangeDiamondsForDust = { viewModel.playClick(); viewModel.exchangeDiamondsForDust() },
-                        onExchangeDustForEssence = { viewModel.playClick(); viewModel.exchangeDustForEssence() }
-                    )
-
-                    AppScreen.SURVIVAL -> com.example.ui.survival.SurvivalScreen(
-                        snapshot = survivalSnapshot,
-                        worldMap = viewModel.survivalEngine.worldMap,
-                        ownedSouls = souls,
-                        onMoveInput = viewModel::setSurvivalMoveInput,
-                        onHarvest = viewModel::survivalInteractOrHarvest,
-                        onAttack = viewModel::survivalAttack,
-                        onTapWorld = viewModel::survivalTapWorld,
-                        onCraft = viewModel::survivalCraft,
-                        onUseItem = viewModel::survivalUseItem,
-                        onChooseBoon = viewModel::survivalChooseBoon,
-                        onEquipTowerWeapon = viewModel::survivalEquipTowerWeapon,
-                        onDeployTower = viewModel::survivalDeployTower,
-                        onEquipMitama = viewModel::survivalEquipMitama,
-                        onUnequipMitama = viewModel::survivalUnequipMitama,
-                        onForgeMitama = viewModel::survivalForgeMitama,
-                        onToggleBuildMode = viewModel::toggleSurvivalBuildMode,
-                        onSelectHousePiece = viewModel::selectSurvivalHousePiece,
-                        onTapHouseTile = viewModel::tapSurvivalHouseTile,
-                        onBuildQuickCottage = viewModel::buildQuickSurvivalCottage,
-                        onCheckHousing = viewModel::checkSurvivalHousing,
-                        onTeleportHome = viewModel::teleportSurvivalHome,
-                        onRestart = viewModel::restartSurvivalMode,
-                        onExitToMenu = viewModel::exitSurvivalMode
+                        onExchangeDustForEssence = { viewModel.playClick(); viewModel.exchangeDustForEssence() },
+                        onSimulatedRecharge = { pack, method ->
+                            viewModel.playClick()
+                            viewModel.performSimulatedRecharge(pack, method)
+                        },
+                        onClaimSandboxRichPack = {
+                            viewModel.playClick()
+                            viewModel.claimSandboxRichPack()
+                        },
+                        onDismissRechargeReceipt = {
+                            viewModel.playClick()
+                            viewModel.dismissRechargeReceipt()
+                        }
                     )
                 }
             }
@@ -378,6 +355,12 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     viewModel.clearGachaResults()
                     if (isOutfit) viewModel.performCarrotOutfitPull(cnt) else viewModel.performGachaPull(cnt)
                 }
+            )
+        }
+
+        if (showOpening) {
+            GameOpeningAnimation(
+                onFinished = { showOpening = false }
             )
         }
     }

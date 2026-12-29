@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
+import com.example.game.CarrotAuraStyle
 import com.example.game.CarrotDressStyle
 import com.example.game.CarrotHatStyle
 import com.example.game.CarrotOutfit
@@ -47,25 +48,18 @@ internal fun DrawScope.drawDressedCarrot(
     val secondary = Color(outfit.secondaryHex)
     val accent = Color(outfit.accentHex)
 
-    // Epic / Mythic glowing sparkle aura behind the carrot
-    if (outfit.hasSparkle) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                listOf(accent.copy(alpha = 0.50f), primary.copy(alpha = 0.22f), Color.Transparent),
-                center = Offset(cx, cy + bob),
-                radius = s * 1.25f
-            ),
-            radius = s * 1.25f,
-            center = Offset(cx, cy + bob)
-        )
-        for (i in 0 until 4) {
-            val ang = tick * 0.04 + i * (Math.PI / 2.0)
-            val sx = cx + cos(ang).toFloat() * s * 0.92f
-            val sy = cy + bob + sin(ang).toFloat() * s * 0.62f
-            drawCircle(color = Color(0xFFFFF8B8), radius = s * 0.085f, center = Offset(sx, sy))
-            drawCircle(color = accent, radius = s * 0.045f, center = Offset(sx, sy))
-        }
-    }
+    // Dazzling Aura / Sparkle layer behind the carrot hero (Miracle Nikki style!)
+    drawCarrotAuraLayer(
+        cx = cx,
+        cy = cy + bob,
+        s = s,
+        primary = primary,
+        secondary = secondary,
+        accent = accent,
+        auraStyle = outfit.auraStyle,
+        hasSparkle = outfit.hasSparkle,
+        tick = tick
+    )
 
     if (showShadow) {
         drawOval(
@@ -442,5 +436,194 @@ fun CarrotOutfitPreview(
             showShadow = true,
             showPropBadge = showPropBadge
         )
+    }
+}
+
+private fun DrawScope.drawCarrotAuraLayer(
+    cx: Float,
+    cy: Float,
+    s: Float,
+    primary: Color,
+    secondary: Color,
+    accent: Color,
+    auraStyle: CarrotAuraStyle,
+    hasSparkle: Boolean,
+    tick: Long
+) {
+    if (auraStyle == CarrotAuraStyle.NONE && !hasSparkle) return
+
+    val baseAlpha = 0.45f
+    when (auraStyle) {
+        CarrotAuraStyle.NONE -> {
+            if (hasSparkle) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(accent.copy(alpha = 0.50f), primary.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = s * 1.25f
+                    ),
+                    radius = s * 1.25f,
+                    center = Offset(cx, cy)
+                )
+                for (i in 0 until 4) {
+                    val ang = tick * 0.04 + i * (Math.PI / 2.0)
+                    val sx = cx + cos(ang).toFloat() * s * 0.92f
+                    val sy = cy + sin(ang).toFloat() * s * 0.62f
+                    drawCircle(color = Color(0xFFFFF8B8), radius = s * 0.085f, center = Offset(sx, sy))
+                    drawCircle(color = accent, radius = s * 0.045f, center = Offset(sx, sy))
+                }
+            }
+        }
+        CarrotAuraStyle.SPARKLE -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFFFFD700).copy(alpha = baseAlpha), Color(0xFFFF8C00).copy(alpha = 0.2f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = s * 1.35f
+                ),
+                radius = s * 1.35f,
+                center = Offset(cx, cy)
+            )
+            for (i in 0 until 5) {
+                val ang = tick * 0.05 + i * (Math.PI * 2 / 5.0)
+                val sx = cx + cos(ang).toFloat() * s * 0.95f
+                val sy = cy + sin(ang).toFloat() * s * 0.65f
+                drawCircle(color = Color.White, radius = s * 0.08f, center = Offset(sx, sy))
+                drawCircle(color = Color(0xFFFFD83B), radius = s * 0.04f, center = Offset(sx, sy))
+            }
+        }
+        CarrotAuraStyle.SAKURA -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFFFFB7D5).copy(alpha = 0.55f), Color(0xFFFF75A0).copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = s * 1.30f
+                ),
+                radius = s * 1.30f,
+                center = Offset(cx, cy)
+            )
+            for (i in 0 until 6) {
+                val ang = tick * 0.035 + i * (Math.PI * 2 / 6.0)
+                val dist = s * (0.80f + (i % 2) * 0.25f)
+                val sx = cx + cos(ang).toFloat() * dist
+                val sy = cy + sin(ang).toFloat() * dist * 0.70f
+                drawOval(
+                    color = Color(0xFFFF85A1),
+                    topLeft = Offset(sx - s * 0.07f, sy - s * 0.04f),
+                    size = Size(s * 0.14f, s * 0.08f)
+                )
+                drawCircle(color = Color.White, radius = s * 0.03f, center = Offset(sx, sy))
+            }
+        }
+        CarrotAuraStyle.STARS -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF80D0FF).copy(alpha = 0.45f), Color(0xFF3880FF).copy(alpha = 0.15f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = s * 1.35f
+                ),
+                radius = s * 1.35f,
+                center = Offset(cx, cy)
+            )
+            for (i in 0 until 4) {
+                val ang = tick * 0.045 + i * (Math.PI / 2.0)
+                val sx = cx + cos(ang).toFloat() * s * 0.92f
+                val sy = cy + sin(ang).toFloat() * s * 0.70f
+                drawLine(Color(0xFFE0F7FF), Offset(sx - s * 0.09f, sy), Offset(sx + s * 0.09f, sy), strokeWidth = 2.5f)
+                drawLine(Color(0xFFE0F7FF), Offset(sx, sy - s * 0.09f), Offset(sx, sy + s * 0.09f), strokeWidth = 2.5f)
+                drawCircle(Color.White, radius = s * 0.04f, center = Offset(sx, sy))
+            }
+        }
+        CarrotAuraStyle.HOLY_HALO -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFFFFF9E6).copy(alpha = 0.65f), Color(0xFFFFD700).copy(alpha = 0.28f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = s * 1.45f
+                ),
+                radius = s * 1.45f,
+                center = Offset(cx, cy)
+            )
+            drawOval(
+                color = Color(0xFFFFE066),
+                topLeft = Offset(cx - s * 0.42f, cy - s * 0.85f),
+                size = Size(s * 0.84f, s * 0.22f),
+                style = Stroke(width = s * 0.07f)
+            )
+            drawOval(
+                color = Color.White,
+                topLeft = Offset(cx - s * 0.38f, cy - s * 0.83f),
+                size = Size(s * 0.76f, s * 0.18f),
+                style = Stroke(width = s * 0.035f)
+            )
+        }
+        CarrotAuraStyle.NEON_CYBER -> {
+            for (i in 1..2) {
+                val pulse = (sin(tick * 0.08 + i).toFloat() * 0.12f + 1f)
+                drawCircle(
+                    color = if (i == 1) Color(0xFF00F5D4).copy(alpha = 0.35f) else Color(0xFFF72585).copy(alpha = 0.28f),
+                    radius = s * 1.15f * pulse,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 3.5f)
+                )
+            }
+        }
+        CarrotAuraStyle.FLAME -> {
+            for (i in 0 until 6) {
+                val ph = (tick * 0.06f + i * 1.1f) % 6.28f
+                val fx = cx + sin(ph).toFloat() * s * 0.75f
+                val fy = cy + s * 0.30f - (ph / 6.28f) * s * 1.1f
+                val r = s * 0.09f * (1f - (ph / 6.28f) * 0.5f)
+                drawCircle(color = if (i % 2 == 0) Color(0xFFFF5400) else Color(0xFFFFD000), radius = r, center = Offset(fx, fy))
+            }
+        }
+        CarrotAuraStyle.BUBBLE -> {
+            for (i in 0 until 5) {
+                val ph = (tick * 0.04f + i * 1.3f) % 6.28f
+                val bx = cx + cos(ph * 1.2f).toFloat() * s * 0.88f
+                val by = cy + sin(ph * 0.9f).toFloat() * s * 0.72f
+                val br = s * 0.09f
+                drawCircle(color = Color(0x33BEE3F8), radius = br, center = Offset(bx, by))
+                drawCircle(color = Color(0xAAFFFFFF), radius = br, center = Offset(bx, by), style = Stroke(width = 1.8f))
+                drawCircle(color = Color.White, radius = br * 0.35f, center = Offset(bx - br * 0.35f, by - br * 0.35f))
+            }
+        }
+        CarrotAuraStyle.MAGIC -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFF9D4EDD).copy(alpha = 0.50f), Color(0xFF5A189A).copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = s * 1.38f
+                ),
+                radius = s * 1.38f,
+                center = Offset(cx, cy)
+            )
+            for (i in 0 until 6) {
+                val ang = tick * 0.03 + i * (Math.PI * 2 / 6.0)
+                val mx = cx + cos(ang).toFloat() * s * 0.92f
+                val my = cy + sin(ang).toFloat() * s * 0.68f
+                drawCircle(color = Color(0xFFE0AAFF), radius = s * 0.065f, center = Offset(mx, my))
+                drawCircle(color = Color.White, radius = s * 0.035f, center = Offset(mx, my))
+            }
+        }
+        CarrotAuraStyle.FROST -> {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    listOf(Color(0xFFE0FBFC).copy(alpha = 0.55f), Color(0xFF90E0EF).copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = s * 1.35f
+                ),
+                radius = s * 1.35f,
+                center = Offset(cx, cy)
+            )
+            for (i in 0 until 6) {
+                val ang = tick * 0.025 + i * (Math.PI * 2 / 6.0)
+                val ix = cx + cos(ang).toFloat() * s * 0.95f
+                val iy = cy + sin(ang).toFloat() * s * 0.72f
+                drawLine(Color.White, Offset(ix - s * 0.07f, iy), Offset(ix + s * 0.07f, iy), strokeWidth = 2f)
+                drawLine(Color.White, Offset(ix, iy - s * 0.07f), Offset(ix, iy + s * 0.07f), strokeWidth = 2f)
+                drawCircle(Color(0xFF72EFDD), radius = s * 0.03f, center = Offset(ix, iy))
+            }
+        }
     }
 }

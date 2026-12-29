@@ -87,6 +87,7 @@ class GameEngine(
     private var stormCharge: Float = 0f
 
     private val spawnQueue = ArrayDeque<MonsterKind>()
+    private val bossTypeQueue = ArrayDeque<BossType>()
     private var spawnTimer = 0f
     private var spawnRouteCursor = 0
     private var frameVersion = 0L
@@ -99,7 +100,11 @@ class GameEngine(
         reset(initialMap, DifficultyMode.STANDARD)
     }
 
-    fun reset(newMap: GameMapDef = map, newDifficulty: DifficultyMode = difficulty) {
+    fun reset(
+        newMap: GameMapDef = map,
+        newDifficulty: DifficultyMode = difficulty,
+        startingRelics: List<RoguelikeRelic> = emptyList()
+    ) {
         val perms = permBuffLevelsProvider()
         val bonusStartGold = (perms[PermBuffId.PERM_START_GOLD] ?: 0) * 20
         val bonusCoreHp = (perms[PermBuffId.PERM_CORE_HP] ?: 0) * 2
@@ -129,6 +134,7 @@ class GameEngine(
         nextWaveFormation = determineWaveFormation(1)
         relicRerollsLeft = 2
         spawnQueue.clear()
+        bossTypeQueue.clear()
         spawnTimer = 0f
         spawnRouteCursor = 0
 
@@ -143,6 +149,14 @@ class GameEngine(
         sunOrbs.clear()
         lawnmowers.clear()
         relics.clear()
+        startingRelics.forEach { sr ->
+            val idx = relics.indexOfFirst { it.id == sr.id }
+            if (idx >= 0) {
+                relics[idx] = relics[idx].copy(stacks = relics[idx].stacks + sr.stacks)
+            } else {
+                relics.add(sr.copy(stacks = maxOf(1, sr.stacks)))
+            }
+        }
 
         obstacles.clear()
         newMap.obstacles.forEach { (gx, gy, kind) ->
@@ -167,10 +181,11 @@ class GameEngine(
     private fun determineWaveFormation(w: Int): WaveFormation {
         if (w % 10 == 0) return WaveFormation.BOSS_ASSAULT
         if (w <= 1) return WaveFormation.BALANCED
+        val arcaneMinWave = maxOf(7, shieldMonsterMinWave(difficulty))
         return when (w % 6) {
             2 -> WaveFormation.RUSH_SWARM
             4 -> if (w >= 4) WaveFormation.IRON_PHALANX else WaveFormation.BALANCED
-            1 -> if (w >= 7) WaveFormation.ARCANE_SHIELD else WaveFormation.BALANCED
+            1 -> if (w >= arcaneMinWave) WaveFormation.ARCANE_SHIELD else WaveFormation.BALANCED
             5 -> if (w >= 5) WaveFormation.ELITE_VANGUARD else WaveFormation.BALANCED
             else -> WaveFormation.BALANCED
         }
@@ -186,16 +201,22 @@ class GameEngine(
         }
         waveGoldEarned = 0
         spawnQueue.clear()
+        bossTypeQueue.clear()
         val formation = nextWaveFormation
         val count = BalanceFormulas.monsterCountForWave(wave)
         val isBossWave = wave % 10 == 0
+        val shieldMinWave = shieldMonsterMinWave(difficulty)
+        val bossCountForWave = rollWaveBossCount(wave)
+        val bossTypes = pickBossTypesForWave(wave, bossCountForWave)
+        bossTypes.forEach { bossTypeQueue.addLast(it) }
 
+        val queuedList = ArrayList<MonsterKind>(count + bossCountForWave)
         for (i in 0 until count) {
             val kind = when {
                 isBossWave && i == count - 1 -> MonsterKind.BOSS
                 isBossWave && i == count - 2 -> MonsterKind.ELITE
                 isBossWave && i % 3 == 1 -> MonsterKind.ARMORED
-                isBossWave && wave >= 10 && i % 3 == 2 -> MonsterKind.SHIELDED
+                isBossWave && wave >= maxOf(10, shieldMinWave) && i % 3 == 2 -> MonsterKind.SHIELDED
                 formation == WaveFormation.RUSH_SWARM -> when {
                     wave >= 6 && i == count - 1 -> MonsterKind.ELITE
                     i % 2 == 0 -> MonsterKind.FAST
@@ -215,36 +236,60 @@ class GameEngine(
                 formation == WaveFormation.ELITE_VANGUARD -> when {
                     i % 4 == 3 -> MonsterKind.ELITE
                     i % 3 == 1 -> MonsterKind.ARMORED
-                    wave >= 6 && i % 3 == 2 -> MonsterKind.SHIELDED
+                    wave >= shieldMinWave && i % 3 == 2 -> MonsterKind.SHIELDED
                     else -> MonsterKind.FAST
                 }
                 else -> when {
                     wave >= 5 && i % 6 == 5 -> MonsterKind.ELITE
                     wave >= 3 && i % 5 == 4 -> MonsterKind.ARMORED
-                    wave >= 6 && i % 4 == 3 -> MonsterKind.SHIELDED
+                    wave >= shieldMinWave && i % 4 == 3 -> MonsterKind.SHIELDED
                     wave >= 2 && i % 3 == 2 -> MonsterKind.FAST
                     wave >= 2 && i % 4 == 1 -> MonsterKind.SWARM
                     else -> MonsterKind.NORMAL
                 }
             }
-            spawnQueue.addLast(kind)
+            queuedList.add(kind)
         }
+
+        // After wave 40, spread any additional/ambush bosses smoothly through the back half of the wave
+        val existingBosses = queuedList.count { it == MonsterKind.BOSS }
+        val extraBossesToInsert = (bossCountForWave - existingBosses).coerceAtLeast(0)
+        if (extraBossesToInsert > 0) {
+            val startIdx = (queuedList.size / 3).coerceAtLeast(1)
+            val span = (queuedList.size - startIdx).coerceAtLeast(1)
+            for (k in 0 until extraBossesToInsert) {
+                val targetPos = (startIdx + (span * (k + 1)) / (extraBossesToInsert + 1) + k)
+                    .coerceIn(0, queuedList.size)
+                queuedList.add(targetPos, MonsterKind.BOSS)
+            }
+        }
+        queuedList.forEach { spawnQueue.addLast(it) }
 
         spawnTimer = 0.1f
         status = GameStatus.RUNNING
         nextWaveTimer = 0f
         val spawns = map.spawnPoints
-        if (isBossWave) {
+        if (isBossWave || bossCountForWave > 0) {
             activeWaveEvent = WaveEvent.NONE
-            val boss = BossType.forBossWave(wave)
+            val leadBoss = bossTypes.firstOrNull() ?: BossType.forBossWave(wave)
             onSfx(GameSfx.BOSS_WARN)
-            showBossBanner("${boss.displayName} · ${boss.title} 降临!", 3.2f)
+            val bannerText = when {
+                bossCountForWave >= 2 && isBossWave ->
+                    "⚠️ 多重首领降临! ${leadBoss.displayName}领衔 · 共${bossCountForWave}位首领!"
+                bossCountForWave >= 2 ->
+                    "⚠️ 突发首领群袭! ${leadBoss.displayName}等${bossCountForWave}位首领降临!"
+                isBossWave ->
+                    "${leadBoss.displayName} · ${leadBoss.title} 降临!"
+                else ->
+                    "⚠️ 突袭首领! ${leadBoss.displayName} 闯入第${wave}波!"
+            }
+            showBossBanner(bannerText, if (bossCountForWave >= 2) 3.8f else 3.2f)
             val mainSpawn = spawns.first()
             spawnFloatingText(
                 mainSpawn.first + 0.5f,
                 mainSpawn.second + 0.1f,
-                "第${wave}波 · ${boss.displayName}!",
-                boss.accentHex,
+                if (bossCountForWave >= 2) "第${wave}波 · ${bossCountForWave}首领齐袭!" else "第${wave}波 · ${leadBoss.displayName}!",
+                leadBoss.accentHex,
                 isLarge = true
             )
         } else {
@@ -1009,7 +1054,10 @@ class GameEngine(
                 val kind = spawnQueue.removeFirst()
                 val routeIdx = spawnRouteCursor % map.paths.size
                 spawnRouteCursor++
-                spawnMonster(kind, pathIndex = routeIdx)
+                val bossOverride = if (kind == MonsterKind.BOSS && bossTypeQueue.isNotEmpty()) {
+                    bossTypeQueue.removeFirst()
+                } else null
+                spawnMonster(kind, pathIndex = routeIdx, bossTypeOverride = bossOverride)
                 val baseInterval = when {
                     kind == MonsterKind.SWARM -> 0.23f
                     wave % 10 == 0 -> 0.54f
@@ -1152,9 +1200,10 @@ class GameEngine(
         isSummoned: Boolean = false,
         hpScale: Double = 1.0,
         pathIndex: Int = 0,
-        isTreasure: Boolean = false
+        isTreasure: Boolean = false,
+        bossTypeOverride: BossType? = null
     ) {
-        val bossType = if (kind == MonsterKind.BOSS) BossType.forBossWave(wave) else null
+        val bossType = if (kind == MonsterKind.BOSS) (bossTypeOverride ?: BossType.forBossWave(wave)) else null
         val affixes = if (isSummoned || isTreasure) emptyList() else MonsterAffix.rollForMonster(wave, kind, difficulty)
 
         var hpMult = (bossType?.hpMult ?: kind.hpMult) * hpScale
@@ -1163,21 +1212,23 @@ class GameEngine(
         var speedMult = bossType?.speedMult ?: kind.speedMult
         var goldMult = kind.goldMult
 
+        val typedMinWave = typedShieldMinWave(difficulty)
+        val trueEliteMinWave = trueShieldEliteMinWave(difficulty)
         var physRatio = when {
             bossType != null -> 0.16
-            wave >= 6 && kind == MonsterKind.ARMORED -> 0.28
-            wave >= 6 && kind == MonsterKind.ELITE -> 0.20
+            wave >= typedMinWave && kind == MonsterKind.ARMORED -> 0.28
+            wave >= typedMinWave && kind == MonsterKind.ELITE -> 0.20
             else -> 0.0
         }
         var magicRatio = when {
             bossType != null -> 0.16
-            wave >= 6 && kind == MonsterKind.SHIELDED -> 0.32
-            wave >= 6 && kind == MonsterKind.ELITE -> 0.20
+            wave >= typedMinWave && kind == MonsterKind.SHIELDED -> 0.32
+            wave >= typedMinWave && kind == MonsterKind.ELITE -> 0.20
             else -> 0.0
         }
         var trueRatio = when {
             bossType != null -> 0.10
-            wave >= 8 && kind == MonsterKind.ELITE -> 0.14
+            wave >= trueEliteMinWave && kind == MonsterKind.ELITE -> 0.14
             else -> 0.0
         }
 
@@ -1217,7 +1268,7 @@ class GameEngine(
         val physShield = baseHp * physRatio
         val magicShield = baseHp * magicRatio
         val trueShield = baseHp * trueRatio
-        val hitShield = if (kind == MonsterKind.SHIELDED && (wave >= 6 || nextWaveFormation == WaveFormation.ARCANE_SHIELD)) {
+        val hitShield = if (kind == MonsterKind.SHIELDED && (wave >= shieldMonsterMinWave(difficulty) || nextWaveFormation == WaveFormation.ARCANE_SHIELD)) {
             (4 + wave / 6).coerceAtMost(14)
         } else 0
         val extraLaps = if (bossType != null) (if (map.path.size >= 55) 1 else 2) else 0
@@ -3365,6 +3416,7 @@ class GameEngine(
     fun snapshot(): GameSnapshot {
         val nextBossWave = ((wave - 1) / 10 + 1) * 10
         val activeBoss = monsters.firstOrNull { it.bossType != null }
+        val activeBossCount = monsters.count { it.bossType != null } + spawnQueue.count { it == MonsterKind.BOSS }
         return GameSnapshot(
             map = map,
             difficulty = difficulty,
@@ -3398,6 +3450,7 @@ class GameEngine(
             waveGoldEarned = waveGoldEarned,
             totalGoldEarned = totalGoldEarned,
             activeBoss = activeBoss,
+            activeBossCount = activeBossCount,
             bossSkillBanner = bossSkillBanner,
             bossSkillBannerTimer = bossSkillBannerTimer,
             unlockedAffixCount = MonsterAffix.unlockedForWave(wave).size,
@@ -3416,5 +3469,82 @@ class GameEngine(
             activeSynergies = computeActiveSynergies(),
             frameVersion = frameVersion
         )
+    }
+
+    companion object {
+        internal fun shieldMonsterMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
+            DifficultyMode.STANDARD -> 6
+            DifficultyMode.CHALLENGE -> 7
+            DifficultyMode.INFERNO -> 12
+        }
+
+        internal fun typedShieldMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
+            DifficultyMode.STANDARD -> 6
+            DifficultyMode.CHALLENGE -> 7
+            DifficultyMode.INFERNO -> 12
+        }
+
+        internal fun trueShieldEliteMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
+            DifficultyMode.STANDARD -> 8
+            DifficultyMode.CHALLENGE -> 9
+            DifficultyMode.INFERNO -> 14
+        }
+
+        internal fun rollWaveBossCount(wave: Int, random: Random = Random.Default): Int {
+            val isBossWave = wave % 10 == 0
+            if (wave <= 40) return if (isBossWave) 1 else 0
+
+            val wavesPast40 = wave - 40
+            var totalBosses = if (isBossWave) 1 else 0
+
+            if (isBossWave) {
+                val extraChance = (0.25f + wavesPast40 * 0.01f).coerceAtMost(0.95f)
+                val maxBosses = (2 + wavesPast40 / 20).coerceAtMost(6)
+                var slotChance = extraChance
+                while (totalBosses < maxBosses) {
+                    if (random.nextFloat() < slotChance) {
+                        totalBosses++
+                        slotChance *= 0.68f
+                    } else {
+                        break
+                    }
+                }
+            } else {
+                val firstAmbushChance = (0.08f + wavesPast40 * 0.008f).coerceAtMost(0.58f)
+                if (random.nextFloat() < firstAmbushChance) {
+                    totalBosses = 1
+                    val maxAmbushBosses = (1 + wavesPast40 / 18).coerceAtMost(5)
+                    var extraChance = (0.14f + wavesPast40 * 0.009f).coerceAtMost(0.82f)
+                    while (totalBosses < maxAmbushBosses) {
+                        if (random.nextFloat() < extraChance) {
+                            totalBosses++
+                            extraChance *= 0.65f
+                        } else {
+                            break
+                        }
+                    }
+                }
+            }
+            return totalBosses
+        }
+
+        internal fun pickBossTypesForWave(
+            wave: Int,
+            count: Int,
+            random: Random = Random.Default
+        ): List<BossType> {
+            if (count <= 0) return emptyList()
+            val lead = BossType.forBossWave(wave)
+            val result = ArrayList<BossType>(count)
+            result.add(lead)
+            if (count == 1) return result
+            val others = BossType.entries.filter { it != lead }.shuffled(random)
+            var idx = 0
+            while (result.size < count) {
+                result.add(others[idx % others.size])
+                idx++
+            }
+            return result
+        }
     }
 }

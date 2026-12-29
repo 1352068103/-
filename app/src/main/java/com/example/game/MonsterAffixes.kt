@@ -70,7 +70,14 @@ enum class MonsterAffix(
                 DifficultyMode.CHALLENGE -> wave + 3
                 DifficultyMode.INFERNO -> wave + 6
             }
-            val pool = unlockedForWave(effWave)
+            val shieldedMinWave = when (difficulty) {
+                DifficultyMode.STANDARD -> MonsterAffix.SHIELDED.minWave
+                DifficultyMode.CHALLENGE -> 10
+                DifficultyMode.INFERNO -> 13
+            }
+            val pool = unlockedForWave(effWave).filter {
+                it != MonsterAffix.SHIELDED || wave >= shieldedMinWave
+            }
             if (pool.isEmpty()) return emptyList()
             val isBoss = kind == MonsterKind.BOSS
             val isElite = kind == MonsterKind.ELITE

@@ -20,6 +20,7 @@ import com.example.game.MitamaSoul
 import com.example.game.MitamaStatType
 import com.example.game.MitamaSubStat
 import com.example.game.PermBuffId
+import com.example.game.RelicId
 import com.example.game.TowerSkinId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -67,8 +68,18 @@ data class PlayerProfileEntity(
     val activeCarrotOutfitId: String = "classic",
     val unlockedCarrotOutfitsSerialized: String = "classic",
     val carrotOutfitDuplicatesSerialized: String = "",
-    val outfitPityCounter: Int = 0
+    val outfitPityCounter: Int = 0,
+    val simulatedRechargeYuan: Int = 0,
+    val simulatedFirstPurchasedIdsSerialized: String = "",
+    val unlockedGoldenRelicsSerialized: String = ""
 ) {
+    fun unlockedGoldenRelicIds(): Set<RelicId> {
+        if (unlockedGoldenRelicsSerialized.isBlank()) return emptySet()
+        return unlockedGoldenRelicsSerialized.split(",")
+            .mapNotNull { runCatching { RelicId.valueOf(it) }.getOrNull() }
+            .toSet()
+    }
+
     fun unlockedSkins(): Set<TowerSkinId> =
         unlockedSkinsSerialized.split(",")
             .mapNotNull { runCatching { TowerSkinId.valueOf(it) }.getOrNull() }
@@ -160,6 +171,13 @@ data class PlayerProfileEntity(
     fun activeCarrotOutfit(): com.example.game.CarrotOutfit =
         com.example.game.CarrotOutfitCatalog.findById(activeCarrotOutfitId)
 
+    fun simulatedFirstPurchasedIds(): Set<String> =
+        if (simulatedFirstPurchasedIdsSerialized.isBlank()) emptySet()
+        else simulatedFirstPurchasedIdsSerialized.split(",").filter { it.isNotBlank() }.toSet()
+
+    fun simulatedVipLevel(): com.example.game.SimulatedVipLevel =
+        com.example.game.SimulatedRechargeCatalog.vipForYuan(simulatedRechargeYuan)
+
     fun carrotOutfitDuplicates(): Map<String, Int> {
         if (carrotOutfitDuplicatesSerialized.isBlank()) return emptyMap()
         return carrotOutfitDuplicatesSerialized.split(";").mapNotNull { entry ->
@@ -221,7 +239,7 @@ interface ProfileDao {
 
 @Database(
     entities = [MitamaEntity::class, PlayerProfileEntity::class],
-    version = 5,
+    version = 7,
     exportSchema = false
 )
 abstract class MitamaDatabase : RoomDatabase() {
@@ -255,6 +273,19 @@ abstract class MitamaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN simulatedRechargeYuan INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN simulatedFirstPurchasedIdsSerialized TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN unlockedGoldenRelicsSerialized TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): MitamaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -262,7 +293,7 @@ abstract class MitamaDatabase : RoomDatabase() {
                     MitamaDatabase::class.java,
                     "mitama_td.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
             }

@@ -1,40 +1,39 @@
 package com.example
 
+import com.example.data.PlayerProfileEntity
 import com.example.game.BalanceFormulas
 import com.example.game.DifficultyMode
 import com.example.game.GameEngine
 import com.example.game.GameStatus
 import com.example.game.MapDefinitions
-import com.example.game.MitamaSet
+import com.example.game.BossType
+import com.example.game.ApparelCategory
+import com.example.game.CarrotApparelCatalog
+import com.example.game.CarrotAuraStyle
+import com.example.game.CarrotOutfitCatalog
+import com.example.game.CarrotOutfitGachaPool
+import com.example.game.CosmeticSalvage
+import com.example.game.GachaItemKind
+import com.example.game.GachaPool
+import com.example.game.MitamaRarity
 import com.example.game.Monster
+import com.example.game.MonsterAffix
 import com.example.game.MonsterKind
 import com.example.game.RelicCatalog
 import com.example.game.RelicRarity
+import com.example.game.SimulatedRechargeCatalog
 import com.example.game.TerrainTileKind
 import com.example.game.TowerInstance
+import com.example.game.TowerSkinId
+import com.example.game.TowerSkinRarity
 import com.example.game.TowerType
-import com.example.game.survival.CreatureKind
-import com.example.game.survival.DayPhase
-import com.example.game.survival.HousePieceType
-import com.example.game.survival.HouseTile
-import com.example.game.survival.RoguelikeBoonCatalog
-import com.example.game.survival.SurvivalArsenalCatalog
-import com.example.game.survival.SurvivalBiome
-import com.example.game.survival.SurvivalCreature
-import com.example.game.survival.SurvivalEngine
-import com.example.game.survival.SurvivalItemType
-import com.example.game.survival.SurvivalRecipeCatalog
-import com.example.game.survival.SurvivalWorldGenerator
-import com.example.game.survival.TerrariaHousingSolver
-import com.example.game.survival.TerrariaNpcKind
-import com.example.game.survival.WorldObject
-import com.example.game.survival.WorldObjectKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class ExampleUnitTest {
 
@@ -101,9 +100,9 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `relic catalog has 21 relics and wave 1 excludes cursed pacts`() {
-        assertEquals(21, RelicCatalog.ALL.size)
-        assertEquals(3, RelicCatalog.ALL.count { it.rarity == RelicRarity.CURSED })
+    fun `relic catalog has 71 relics and wave 1 excludes cursed pacts`() {
+        assertEquals(71, RelicCatalog.ALL.size)
+        assertTrue(RelicCatalog.ALL.count { it.rarity == RelicRarity.CURSED } >= 3)
         val wave1Picks = RelicCatalog.pickThree(wave = 1, existingRelics = emptyList())
         assertEquals(3, wave1Picks.size)
         assertEquals(3, wave1Picks.map { it.id }.distinct().size)
@@ -230,270 +229,260 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `survival engine snapshot updates with movement vitals and crafting`() {
-        val engine = SurvivalEngine()
-        val s0 = engine.snapshot()
-        assertEquals(1, s0.daysSurvived)
-        assertTrue(s0.worldObjects.any { it.kind == WorldObjectKind.CAMPFIRE })
+    fun `inferno difficulty delays shield monsters and shielded affix until later waves`() {
+        assertEquals(6, GameEngine.shieldMonsterMinWave(DifficultyMode.STANDARD))
+        assertEquals(12, GameEngine.shieldMonsterMinWave(DifficultyMode.INFERNO))
+        assertEquals(12, GameEngine.typedShieldMinWave(DifficultyMode.INFERNO))
+        assertEquals(14, GameEngine.trueShieldEliteMinWave(DifficultyMode.INFERNO))
 
-        engine.setMoveInput(1f, 0f)
-        repeat(10) { engine.update(0.05f) }
-        val s1 = engine.snapshot()
-        assertTrue(s1.frameVersion > s0.frameVersion)
-        assertTrue(s1.playerX > s0.playerX)
-        assertTrue(s1.hunger < s0.hunger)
-
-        // Starter inventory has 2 Twigs & 2 Grass -> craft Torch
-        val torchRecipe = SurvivalRecipeCatalog.ALL_RECIPES.first { it.id == "craft_torch" }
-        assertTrue(engine.craft(torchRecipe))
-        val s2 = engine.snapshot()
-        assertEquals(SurvivalItemType.TORCH, s2.equippedLight)
-        assertTrue(s2.torchFuelSec > 0f)
-
-        // Cook starter carrot near starter campfire
-        val fire = s2.worldObjects.first { it.kind == WorldObjectKind.CAMPFIRE }
-        val distToFire = kotlin.math.hypot((fire.x - s2.playerX).toDouble(), (fire.y - s2.playerY).toDouble())
-        if (distToFire < 2.6) {
-            val cookCarrot = SurvivalRecipeCatalog.ALL_RECIPES.first { it.id == "cook_carrot" }
-            assertTrue(engine.craft(cookCarrot))
-            assertTrue(engine.snapshot().inventory.any { it.item == SurvivalItemType.ROASTED_CARROT })
-        }
-    }
-
-    @Test
-    fun `survival tooth traps ember burn bramble stun tesla chain and deerclops all trigger`() {
-        val engine = SurvivalEngine()
-        // Activate ember_soul, bramble_thorns, tesla_coil, iron_stomach
-        engine.chooseBoon(RoguelikeBoonCatalog.ALL_BOONS.first { it.id == "ember_soul" })
-        engine.chooseBoon(RoguelikeBoonCatalog.ALL_BOONS.first { it.id == "bramble_thorns" })
-        engine.chooseBoon(RoguelikeBoonCatalog.ALL_BOONS.first { it.id == "tesla_coil" })
-        engine.chooseBoon(RoguelikeBoonCatalog.ALL_BOONS.first { it.id == "iron_stomach" })
-        assertEquals(140f, engine.maxHunger, 0.01f)
-
-        // 1. Tooth trap triggers against nearby hound
-        engine.worldObjects.add(WorldObject(id = 9001L, kind = WorldObjectKind.TOOTH_TRAP, x = 10f, y = 10f))
-        val trappedHound = SurvivalCreature(id = 9002L, kind = CreatureKind.HOUND, x = 10.2f, y = 10.1f, hp = 200f)
-        engine.creatures.add(trappedHound)
-        engine.update(0.05f)
-        assertTrue(trappedHound.hp < 200f)
-        assertTrue(trappedHound.stunTimer > 0f)
-
-        // 2. Ember soul ignites melee target
-        val meleeHound = SurvivalCreature(
-            id = 9003L,
-            kind = CreatureKind.HOUND,
-            x = engine.playerX + 0.5f,
-            y = engine.playerY,
-            hp = 120f
-        )
-        engine.creatures.add(meleeHound)
-        engine.attackEnemies()
-        assertTrue(meleeHound.burnTimer > 0f)
-        // Melee hound bites back -> Bramble thorns reflects + stuns
-        meleeHound.x = engine.playerX + 0.3f
-        meleeHound.attackTimer = 0f
-        engine.update(0.05f)
-        assertTrue(meleeHound.stunTimer > 0f)
-
-        // 3. Tesla turret fires chain lightning
-        engine.worldObjects.add(WorldObject(id = 9004L, kind = WorldObjectKind.SURVIVAL_TURRET, x = 22f, y = 15f))
-        val h1 = SurvivalCreature(id = 9005L, kind = CreatureKind.HOUND, x = 23f, y = 15f, hp = 100f)
-        val h2 = SurvivalCreature(id = 9006L, kind = CreatureKind.HOUND, x = 24f, y = 15f, hp = 100f)
-        engine.creatures.add(h1)
-        engine.creatures.add(h2)
-        engine.update(0.05f)
-        assertTrue(h1.hp < 100f)
-        assertTrue(h2.hp < 100f)
-        assertTrue(engine.lightningBeams.isNotEmpty())
-
-        // 4. Remove synthetic test hounds & advance into Day 3 night -> Deerclops spawns
-        engine.creatures.removeAll { it.id in 9000L..9010L }
-        engine.houndWaveTimer = 999f
-        val starterFire = engine.worldObjects.firstOrNull { it.kind == WorldObjectKind.CAMPFIRE }
-        assertNotNull(starterFire)
-        repeat(2) {
-            var guard = 0
-            while (engine.pendingBoonChoices.isEmpty() && guard < 1000) {
-                starterFire?.fuelTimeSec = 120f
-                engine.houndWaveTimer = 999f
-                if (engine.hunger < 50f) {
-                    engine.useItemFromInventory(SurvivalItemType.RAW_CARROT)
-                }
-                engine.update(0.1f)
-                guard++
-            }
-            assertFalse("Player died before daybreak: ${engine.gameOverReason}", engine.isGameOver)
-            assertTrue("Did not reach daybreak within 100s", engine.pendingBoonChoices.isNotEmpty())
-            engine.chooseBoon(engine.pendingBoonChoices.first())
-        }
-        assertEquals(3, engine.daysSurvived)
-        var nightGuard = 0
-        while (engine.currentPhase != DayPhase.NIGHT && nightGuard < 700) {
-            starterFire?.fuelTimeSec = 120f
-            engine.houndWaveTimer = 999f
-            engine.update(0.1f)
-            nightGuard++
-        }
-        assertFalse("Player died before Day 3 night: ${engine.gameOverReason}", engine.isGameOver)
-        engine.update(0.1f)
-        assertTrue(engine.creatures.any { it.kind == CreatureKind.DEERCLOPS_BOSS })
-    }
-
-    @Test
-    fun `terraria quick cottage and housing validation spawns npcs and blocks hounds`() {
-        val engine = SurvivalEngine()
-        assertTrue(engine.buildQuickCottage())
-        val snap = engine.snapshot()
-        assertEquals(1, snap.validHouses.size)
-        assertTrue(snap.isIndoors)
-        assertEquals(1, snap.npcs.size)
-        assertEquals(TerrariaNpcKind.GUIDE, snap.npcs.first().kind)
-        assertTrue(engine.checkHousing().startsWith("✅"))
-
-        // Hound outside wall is blocked by perimeter walls & attacks wall instead of walking through
-        val house = snap.validHouses.first()
-        val sampleInterior = house.interiorTiles.first()
-        val outsideWallY = house.interiorTiles.minOf { it.second } - 1
-        val hound = SurvivalCreature(
-            id = 9100L,
-            kind = CreatureKind.HOUND,
-            x = sampleInterior.first + 0.5f,
-            y = outsideWallY - 0.1f
-        )
-        engine.creatures.add(hound)
-        val wallBefore = engine.houseWalls[sampleInterior.first to outsideWallY]?.hp ?: 0f
-        repeat(15) { engine.update(0.1f) }
-        val wallAfter = engine.houseWalls[sampleInterior.first to outsideWallY]?.hp ?: 0f
-        assertTrue("Hound should be blocked by wall or attacking it", hound.y < sampleInterior.second || wallAfter < wallBefore)
-
-        // Manual placement test: missing torch/furniture diagnostic works
-        engine.resetGame()
-        engine.toggleBuildMode(true)
-        val bx = engine.playerX.toInt() - 6
-        val by = engine.playerY.toInt() - 6
-        // Build 4x4 room manually on dry forest land
-        engine.selectHousePiece(HousePieceType.WOOD_WALL)
-        for (x in bx..(bx + 3)) {
-            for (y in by..(by + 3)) {
-                if (x == bx || x == bx + 3 || y == by || y == by + 3) {
-                    if (x == bx + 1 && y == by + 3) continue
-                    engine.interactHouseTile(x, y)
-                }
+        // Early INFERNO waves (1..12) must never roll MonsterAffix.SHIELDED
+        for (w in 1..12) {
+            repeat(80) {
+                val rolled = MonsterAffix.rollForMonster(w, MonsterKind.ELITE, DifficultyMode.INFERNO)
+                assertFalse("INFERNO wave $w should not roll SHIELDED affix", MonsterAffix.SHIELDED in rolled)
             }
         }
-        engine.selectHousePiece(HousePieceType.WOOD_DOOR)
-        engine.interactHouseTile(bx + 1, by + 3)
-        val incompleteCheck = engine.checkHousing()
-        assertTrue(incompleteCheck.startsWith("❌"))
+        // Standard still allows SHIELDED at wave 11+, INFERNO allows it at wave 13+
+        val stdGotShield = (1..200).any {
+            MonsterAffix.SHIELDED in MonsterAffix.rollForMonster(11, MonsterKind.ELITE, DifficultyMode.STANDARD)
+        }
+        val infGotShield = (1..200).any {
+            MonsterAffix.SHIELDED in MonsterAffix.rollForMonster(13, MonsterKind.ELITE, DifficultyMode.INFERNO)
+        }
+        assertTrue("Expected STANDARD wave 11 to be able to roll SHIELDED affix", stdGotShield)
+        assertTrue("Expected INFERNO wave 13 to be able to roll SHIELDED affix", infGotShield)
     }
 
     @Test
-    fun `survival 96x64 continent has all 9 real-world biomes 5 boss altars fog bridges and obsidian housing`() {
-        val map = SurvivalWorldGenerator.generate(96, 64, seed = 2026)
-        assertEquals(96, map.width)
-        assertEquals(64, map.height)
-        val uniqueBiomes = map.biomes.toSet()
-        for (expected in SurvivalBiome.entries) {
-            assertTrue("Missing biome $expected in continent", expected in uniqueBiomes)
-        }
-        assertEquals(5, map.landmarks.size)
-
-        // Fog of war increases exploredPercent as player explores
-        assertEquals(0, map.exploredPercent())
-        map.revealAround(48f, 32f, 10)
-        val pct1 = map.exploredPercent()
-        assertTrue("Expected explored > 0 after reveal", pct1 > 0)
-        map.revealAround(20f, 18f, 12)
-        assertTrue("Expected explored to grow", map.exploredPercent() > pct1)
-
-        // SurvivalEngine spawns all 5 bosses and their altars
-        val engine = SurvivalEngine()
-        val bossAltars = engine.worldObjects.filter { it.kind == WorldObjectKind.BOSS_ALTAR }
-        assertEquals(5, bossAltars.size)
-        val expectedBosses = setOf(
-            CreatureKind.TREEGUARD_BOSS,
-            CreatureKind.DEERCLOPS_BOSS,
-            CreatureKind.SAND_TITAN_BOSS,
-            CreatureKind.SWAMP_HYDRA_BOSS,
-            CreatureKind.MAGMA_LORD_BOSS
-        )
-        val spawnedBosses = engine.creatures.filter { it.kind.isBoss }.map { it.kind }.toSet()
-        assertEquals(expectedBosses, spawnedBosses)
-
-        // WOOD_FLOOR bridge unlocks movement over OCEAN
-        val oceanTile = (0 until map.width).flatMap { gx ->
-            (0 until map.height).map { gy -> gx to gy }
-        }.first { (gx, gy) -> map.biomeAt(gx, gy) == SurvivalBiome.OCEAN }
-        engine.houseWalls[oceanTile] = HouseTile(oceanTile.first, oceanTile.second, HousePieceType.WOOD_FLOOR)
-        assertTrue(engine.houseWalls[oceanTile]?.piece?.isBridge == true)
-
-        // OBSIDIAN_WALL counts as valid Terraria house perimeter barrier
-        val walls = mutableMapOf<Pair<Int, Int>, HouseTile>()
-        val backwalls = mutableSetOf<Pair<Int, Int>>()
-        for (x in 10..14) {
-            for (y in 10..13) {
-                if (x == 10 || x == 14 || y == 10 || y == 13) {
-                    val piece = if (x == 12 && y == 13) HousePieceType.WOOD_DOOR else HousePieceType.OBSIDIAN_WALL
-                    walls[x to y] = HouseTile(x, y, piece)
-                } else {
-                    backwalls.add(x to y)
-                }
+    fun `multi-boss chance activates after wave 40 and grows with wave count`() {
+        val rng = Random(20261228)
+        // Through wave 40: strictly 1 on boss waves and 0 on non-boss waves
+        for (w in 1..40) {
+            val expected = if (w % 10 == 0) 1 else 0
+            repeat(30) {
+                assertEquals("Unexpected boss count at wave $w", expected, GameEngine.rollWaveBossCount(w, rng))
             }
         }
-        walls[11 to 11] = HouseTile(11, 11, HousePieceType.WALL_TORCH)
-        walls[12 to 11] = HouseTile(12, 11, HousePieceType.FURNITURE_SET)
-        val result = TerrariaHousingSolver.recompute(96, 64, walls, backwalls, emptyList())
-        assertTrue("Expected obsidian house to be valid", result.houses.isNotEmpty())
+
+        // After wave 40: average boss count rises with wave number on both boss & regular waves
+        val trials = 1000
+        val avg50 = (1..trials).sumOf { GameEngine.rollWaveBossCount(50, rng) }.toDouble() / trials
+        val avg80 = (1..trials).sumOf { GameEngine.rollWaveBossCount(80, rng) }.toDouble() / trials
+        val avg120 = (1..trials).sumOf { GameEngine.rollWaveBossCount(120, rng) }.toDouble() / trials
+        assertTrue("Expected wave 50 avg > 1.0, got $avg50", avg50 > 1.0)
+        assertTrue("Expected wave 80 avg ($avg80) > wave 50 avg ($avg50)", avg80 > avg50)
+        assertTrue("Expected wave 120 avg ($avg120) > wave 80 avg ($avg80)", avg120 > avg80)
+
+        val regAvg45 = (1..trials).sumOf { GameEngine.rollWaveBossCount(45, rng) }.toDouble() / trials
+        val regAvg95 = (1..trials).sumOf { GameEngine.rollWaveBossCount(95, rng) }.toDouble() / trials
+        assertTrue("Expected regular wave 45 to sometimes ambush with bosses, got $regAvg45", regAvg45 > 0.0)
+        assertTrue("Expected regular wave 95 avg ($regAvg95) > wave 45 avg ($regAvg45)", regAvg95 > regAvg45)
+
+        // Picked boss types are distinct up to BossType.entries.size
+        val distinct4 = GameEngine.pickBossTypesForWave(80, 4, rng)
+        assertEquals(4, distinct4.size)
+        assertEquals(4, distinct4.toSet().size)
+        assertEquals(BossType.forBossWave(80), distinct4.first())
     }
 
     @Test
-    fun `survival mode supports all 14 main-mode weapons tower deployment and mitama equipment`() {
-        val engine = SurvivalEngine()
-        // Place a hostile hound at 5 tiles away (beyond melee reach, inside TD weapon range)
-        val hound = SurvivalCreature(
-            id = 99999L,
-            kind = CreatureKind.HOUND,
-            x = engine.playerX + 5.0f,
-            y = engine.playerY,
-            hp = 400f
-        )
-        engine.creatures.add(hound)
+    fun `simulated recharge catalog computes first-purchase double diamonds and vip tiers`() {
+        assertEquals(6, SimulatedRechargeCatalog.PACKS.size)
+        val firstPack = SimulatedRechargeCatalog.PACKS.first()
+        assertEquals(600, firstPack.effectiveDiamonds(isFirstPurchase = false))
+        assertEquals(1200, firstPack.effectiveDiamonds(isFirstPurchase = true))
 
-        // Equip main-mode Rocket Launcher (METEOR_MORTAR) and verify ranged projectile launches
-        engine.equipTowerWeapon(TowerType.METEOR_MORTAR)
-        val attackMsg = engine.attackEnemies()
-        assertTrue("Expected rocket launcher hit message, got: $attackMsg", attackMsg.contains("火箭炮"))
-        assertTrue("Expected rocket projectile spawned", engine.turretProjectiles.any { it.isRocket })
+        assertEquals(0, SimulatedRechargeCatalog.vipForYuan(0).level)
+        assertEquals(1, SimulatedRechargeCatalog.vipForYuan(6).level)
+        assertEquals(3, SimulatedRechargeCatalog.vipForYuan(128).level)
+        assertEquals(6, SimulatedRechargeCatalog.vipForYuan(1500).level)
+        assertNull(SimulatedRechargeCatalog.nextVipForYuan(1500))
+    }
 
-        // Switch to Lightning Pillar (LIGHTNING_PILLAR) after cooldown finishes and verify chain beam spawns
-        repeat(10) { engine.update(0.1f) }
-        engine.equipTowerWeapon(TowerType.LIGHTNING_PILLAR)
-        val beamMsg = engine.attackEnemies()
-        assertTrue("Expected lightning hit message, got: $beamMsg", beamMsg.contains("闪电球"))
-        assertTrue("Expected lightning beam spawned", engine.lightningBeams.isNotEmpty())
+    @Test
+    fun `gacha pool removes gold equipment and guarantees golden relics or high rarity skins on pity pull`() {
+        assertEquals(40, GachaPool.PITY_LIMIT)
+        assertEquals(40, CarrotOutfitGachaPool.PITY_LIMIT)
+        assertEquals(0.10f, GachaPool.GOLDEN_RELIC_RATE, 0.001f)
 
-        // Equip a real main-mode MitamaSoul (Sunfire Aura + Infinity Edge) and verify stats apply
-        val infinityEdge = SurvivalArsenalCatalog.createForgedSoul(MitamaSet.INFINITY_EDGE, 10L)
-        val sunfire = SurvivalArsenalCatalog.createForgedSoul(MitamaSet.SUNFIRE_AURA, 11L)
-        assertTrue(engine.equipMitamaSoul(infinityEdge))
-        assertTrue(engine.equipMitamaSoul(sunfire))
-        val snap = engine.snapshot()
-        assertEquals(2, snap.equippedMitama.size)
-        assertTrue("Expected ATK% bonus from equipped Mitama", snap.gearStats.atkPct > 0f)
-        assertTrue("Expected defense bonus from Sunfire Aura", snap.gearStats.defenseBonus > 0f)
-
-        // Deploy a classic KUNAI (瓶子炮) tower using starter logs & flint
-        assertTrue("Starter kit should allow deploying 瓶子炮", engine.deployClassicTower(TowerType.KUNAI))
-        assertEquals(1, engine.deployedTowers.size)
-        assertEquals(TowerType.KUNAI, engine.deployedTowers.first().type)
-
-        // Verify all 14 buildable TowerTypes have deploy costs, damage, and range configured
-        assertEquals(14, TowerType.BUILDABLE.size)
-        TowerType.BUILDABLE.forEach { t ->
-            assertTrue("Missing deploy cost for $t", SurvivalArsenalCatalog.deployCostFor(t).isNotEmpty())
-            assertTrue("Invalid damage for $t", SurvivalArsenalCatalog.handheldDamageFor(t) > 0f)
-            assertTrue("Invalid range for $t", SurvivalArsenalCatalog.handheldRangeFor(t) >= 4f)
+        // Main pool mitama rolls must strictly be components (no random epic/mythic gold gear)
+        repeat(100) {
+            val res = GachaPool.rollOne(20, pityCount = 0, ownedSkins = emptySet(), permBuffLevels = emptyMap())
+            if (res.kind == GachaItemKind.MITAMA && res.soul != null) {
+                assertTrue("Main pool equipment must be a component", res.soul.set.isComponent)
+            }
         }
+
+        // 40th pull pity must produce Golden Relic or Epic/Mythic Skin
+        repeat(30) {
+            val pityMain = GachaPool.rollOne(20, pityCount = 39, ownedSkins = emptySet(), permBuffLevels = emptyMap())
+            val mainHigh = (pityMain.kind == GachaItemKind.GOLDEN_RELIC) ||
+                (pityMain.skinId?.rarity == TowerSkinRarity.EPIC || pityMain.skinId?.rarity == TowerSkinRarity.MYTHIC)
+            assertTrue("Expected pity pull to guarantee golden relic or epic/mythic skin, got ${pityMain.kind}", mainHigh)
+
+            val pityOutfit = CarrotOutfitGachaPool.rollOne(pityCount = 39, ownedIds = emptySet())
+            val outfit = CarrotOutfitCatalog.findById(pityOutfit.carrotOutfitId!!)
+            assertTrue(
+                "Expected pity pull to guarantee EPIC/MYTHIC outfit",
+                outfit.rarity == TowerSkinRarity.EPIC || outfit.rarity == TowerSkinRarity.MYTHIC
+            )
+        }
+    }
+
+    @Test
+    fun `cosmetic salvage splits duplicates and owned cosmetics while protecting defaults`() {
+        val baseProfile = PlayerProfileEntity(
+            runeDust = 100,
+            magatama = 500,
+            activeCarrotOutfitId = "maid_1",
+            unlockedCarrotOutfitsSerialized = "classic,maid_1,swim_1",
+            carrotOutfitDuplicatesSerialized = "maid_1:2",
+            activeSkinName = TowerSkinId.CRIMSON_LOTUS.name,
+            unlockedSkinsSerialized = "${TowerSkinId.DEFAULT.name},${TowerSkinId.CRIMSON_LOTUS.name},${TowerSkinId.JADE_BAMBOO.name}",
+            skinDuplicatesSerialized = "${TowerSkinId.JADE_BAMBOO.name}:1"
+        )
+
+        // Default cosmetics cannot be dismantled
+        assertFalse(CosmeticSalvage.isCarrotOutfitSalvageable(baseProfile, CarrotOutfitCatalog.DEFAULT_ID))
+        assertNull(CosmeticSalvage.salvageCarrotOutfit(baseProfile, CarrotOutfitCatalog.DEFAULT_ID, allowLastCopy = true))
+        assertFalse(CosmeticSalvage.isTowerSkinSalvageable(baseProfile, TowerSkinId.DEFAULT))
+        assertNull(CosmeticSalvage.salvageTowerSkin(baseProfile, TowerSkinId.DEFAULT, allowLastCopy = true))
+
+        // Dismantling duplicate preserves ownership and reduces duplicate count
+        val dupOutcome = CosmeticSalvage.salvageCarrotOutfit(baseProfile, "maid_1", allowLastCopy = true)!!
+        assertEquals(1, dupOutcome.updatedProfile.carrotOutfitDuplicates()["maid_1"])
+        assertTrue("maid_1" in dupOutcome.updatedProfile.unlockedCarrotOutfitIds())
+        assertEquals("maid_1", dupOutcome.updatedProfile.activeCarrotOutfitId)
+        assertFalse(dupOutcome.wasEquippedReset)
+
+        // Dismantling last owned equipped outfit resets activeCarrotOutfitId back to "classic"
+        val oneCopyEquipped = baseProfile.copy(carrotOutfitDuplicatesSerialized = "")
+        val lastOutcome = CosmeticSalvage.salvageCarrotOutfit(oneCopyEquipped, "maid_1", allowLastCopy = true)!!
+        assertEquals(CarrotOutfitCatalog.DEFAULT_ID, lastOutcome.updatedProfile.activeCarrotOutfitId)
+        assertTrue(lastOutcome.wasEquippedReset)
+        assertFalse("maid_1" in lastOutcome.updatedProfile.unlockedCarrotOutfitIds())
+        val maidRarity = CarrotOutfitCatalog.findById("maid_1").rarity
+        assertEquals(100 + maidRarity.salvageDust, lastOutcome.updatedProfile.runeDust)
+        assertEquals(500 + maidRarity.salvageDiamonds, lastOutcome.updatedProfile.magatama)
+
+        // Dismantling last owned equipped tower skin resets activeSkinName back to DEFAULT
+        val noSkinDups = baseProfile.copy(skinDuplicatesSerialized = "")
+        val skinOutcome = CosmeticSalvage.salvageTowerSkin(noSkinDups, TowerSkinId.CRIMSON_LOTUS, allowLastCopy = true)!!
+        assertEquals(TowerSkinId.DEFAULT, skinOutcome.updatedProfile.activeSkin())
+        assertTrue(skinOutcome.wasEquippedReset)
+        assertFalse(TowerSkinId.CRIMSON_LOTUS in skinOutcome.updatedProfile.unlockedSkins())
+
+        // Batch excess salvage preserves active + default + higher rarity cosmetics
+        val batchOut = CosmeticSalvage.salvageExcessCarrotOutfits(baseProfile, TowerSkinRarity.RARE)
+        assertNotNull(batchOut)
+        assertEquals("maid_1", batchOut!!.updatedProfile.activeCarrotOutfitId)
+        assertTrue(batchOut.updatedProfile.carrotOutfitDuplicates().isEmpty())
+    }
+
+    @Test
+    fun `miracle nikki slotted mix and match dress up system assembles distinct pieces and decodes dynamically`() {
+        // Catalogs contain extensive pieces across all 4 Miracle Nikki slots + Sets
+        val hats = CarrotApparelCatalog.HATS
+        val dresses = CarrotApparelCatalog.DRESSES
+        val props = CarrotApparelCatalog.PROPS
+        val auras = CarrotApparelCatalog.AURAS
+        val sets = CarrotApparelCatalog.SETS
+
+        assertTrue("Expected >= 100 hats, got ${hats.size}", hats.size >= 100)
+        assertTrue("Expected >= 100 dresses, got ${dresses.size}", dresses.size >= 100)
+        assertTrue("Expected >= 100 props, got ${props.size}", props.size >= 100)
+        assertTrue("Expected 10 aura effects, got ${auras.size}", auras.size == 10)
+        assertTrue("Expected 101 sets, got ${sets.size}", sets.size == 101)
+
+        // Assembling a custom Miracle Nikki combination: e.g. Witch Hat + Maid Dress + Golden Carrot Prop + Sakura Aura
+        val customMixId = CarrotApparelCatalog.createMixId(
+            hatId = "hat_witch_1",
+            dressId = "dress_maid_1",
+            propId = "prop_golden_1",
+            auraId = "aura_sakura"
+        )
+        assertEquals("mix:h=hat_witch_1:d=dress_maid_1:p=prop_golden_1:a=aura_sakura", customMixId)
+
+        // Parse round-trip
+        val parsed = CarrotApparelCatalog.parseMixId(customMixId)
+        assertEquals("hat_witch_1", parsed.hatId)
+        assertEquals("dress_maid_1", parsed.dressId)
+        assertEquals("prop_golden_1", parsed.propId)
+        assertEquals("aura_sakura", parsed.auraId)
+
+        // Dynamic decoding via CarrotOutfitCatalog.findById
+        val assembledOutfit = CarrotOutfitCatalog.findById(customMixId)
+        assertEquals(customMixId, assembledOutfit.id)
+        assertEquals(CarrotAuraStyle.SAKURA, assembledOutfit.auraStyle)
+        assertTrue("Assembled outfit name should indicate custom mix", assembledOutfit.name.contains("混搭"))
+        assertTrue("Assembled outfit should have sparkles due to rare pieces", assembledOutfit.hasSparkle)
+
+        // Owning a set unlocks all its individual pieces
+        val ownedSets = setOf("maid_1")
+        assertTrue(CarrotApparelCatalog.isItemUnlocked(ownedSets, "hat_maid_1"))
+        assertTrue(CarrotApparelCatalog.isItemUnlocked(ownedSets, "dress_maid_1"))
+        assertTrue(CarrotApparelCatalog.isItemUnlocked(ownedSets, "prop_maid_1"))
+        assertTrue(CarrotApparelCatalog.isItemUnlocked(ownedSets, "aura_sparkle"))
+        assertFalse(CarrotApparelCatalog.isItemUnlocked(ownedSets, "hat_witch_1"))
+    }
+
+    @Test
+    fun `grand apparel mix gacha pool drops hats dresses props auras and sets with 40 pity guarantee`() {
+        val sampleRolls = 500
+        val rolledCategories = mutableSetOf<ApparelCategory>()
+
+        repeat(sampleRolls) {
+            val result = CarrotOutfitGachaPool.rollOne(pityCount = 0, ownedIds = emptySet())
+            val droppedId = result.carrotOutfitId!!
+            val apparelItem = CarrotApparelCatalog.findItem(droppedId)
+            assertNotNull("Rolled item $droppedId must exist in apparel catalog", apparelItem)
+            val cat: ApparelCategory = apparelItem!!.category
+            rolledCategories.add(cat)
+        }
+
+        // Over 500 rolls, all categories (HAT, DRESS, PROP, AURA, SET) should drop
+        assertTrue("HAT should drop in grand mix pool", ApparelCategory.HAT in rolledCategories)
+        assertTrue("DRESS should drop in grand mix pool", ApparelCategory.DRESS in rolledCategories)
+        assertTrue("PROP should drop in grand mix pool", ApparelCategory.PROP in rolledCategories)
+        assertTrue("AURA should drop in grand mix pool", ApparelCategory.AURA in rolledCategories)
+        assertTrue("SET should drop in grand mix pool", ApparelCategory.SET in rolledCategories)
+
+        // 40th pull pity guarantee drops an EPIC or MYTHIC piece
+        repeat(20) {
+            val pityRoll = CarrotOutfitGachaPool.rollOne(pityCount = 39, ownedIds = emptySet())
+            val item = CarrotApparelCatalog.findItem(pityRoll.carrotOutfitId!!)!!
+            assertTrue("Pity item must be EPIC or MYTHIC, got ${item.rarity}",
+                item.rarity == TowerSkinRarity.EPIC || item.rarity == TowerSkinRarity.MYTHIC
+            )
+        }
+    }
+
+    @Test
+    fun `dismantling slotted apparel piece in active mix resets only that slot to classic`() {
+        val mixId = CarrotApparelCatalog.createMixId(
+            hatId = "hat_witch_1",
+            dressId = "dress_maid_1",
+            propId = "prop_golden_1",
+            auraId = "aura_sakura"
+        )
+        val profile = PlayerProfileEntity(
+            runeDust = 0,
+            magatama = 0,
+            activeCarrotOutfitId = mixId,
+            unlockedCarrotOutfitsSerialized = "classic,hat_witch_1,dress_maid_1,prop_golden_1,aura_sakura",
+            carrotOutfitDuplicatesSerialized = ""
+        )
+
+        // Dismantling hat_witch_1 only resets the hat slot to classic_hat, keeping dress, prop, aura
+        val salvageOutcome = CosmeticSalvage.salvageCarrotOutfit(profile, "hat_witch_1", allowLastCopy = true)
+        assertNotNull(salvageOutcome)
+        val newMix = salvageOutcome!!.updatedProfile.activeCarrotOutfitId
+        val parsed = CarrotApparelCatalog.parseMixId(newMix)
+        assertEquals(CarrotApparelCatalog.DEFAULT_HAT_ID, parsed.hatId)
+        assertEquals("dress_maid_1", parsed.dressId)
+        assertEquals("prop_golden_1", parsed.propId)
+        assertEquals("aura_sakura", parsed.auraId)
+        assertTrue(salvageOutcome.wasEquippedReset)
     }
 }
 

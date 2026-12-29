@@ -18,18 +18,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.random.Random
-import com.example.game.survival.CraftRecipe
-import com.example.game.survival.HousePieceType
-import com.example.game.survival.RoguelikeBoon
-import com.example.game.survival.SurvivalEngine
-import com.example.game.survival.SurvivalItemType
-import com.example.game.survival.SurvivalSnapshot
 
 enum class HubTab(val label: String) {
     STORY("主线剧情"),
     GACHA("幸运扭蛋"),
     SHOP("兑换商店"),
-    SKINS("外观衣橱"),
+    RECHARGE("模拟充钱"),
+    WARDROBE("萝卜衣柜"),
+    SKINS("炮塔外观"),
     ACHIEVEMENTS("成就堂")
 }
 
@@ -57,7 +53,8 @@ data class UiControlState(
     val showStoryIntro: Boolean = false,
     val autoCraftEnabled: Boolean = true,
     val evolutionDialogTowerId: String? = null,
-    val selectedDifficulty: DifficultyMode = DifficultyMode.STANDARD
+    val selectedDifficulty: DifficultyMode = DifficultyMode.STANDARD,
+    val lastRechargeReceipt: SimulatedRechargeReceipt? = null
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -76,141 +73,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _equippedMap = MutableStateFlow<Map<String, Map<Int, String>>>(emptyMap())
     val equippedMap: StateFlow<Map<String, Map<Int, String>>> = _equippedMap.asStateFlow()
-
-    val survivalEngine: SurvivalEngine = SurvivalEngine(
-        onSfx = { sfx ->
-            when (sfx) {
-                "daybreak" -> audioEngine.play(GameSfx.GACHA_WISH)
-                "boon_pick" -> audioEngine.play(GameSfx.UPGRADE)
-                "charlie_hit" -> audioEngine.play(GameSfx.BOSS_WARN)
-                "hound_howl" -> audioEngine.play(GameSfx.BOSS_WARN)
-                "monster_bite" -> audioEngine.play(GameSfx.CORE_HIT)
-                "shadow_hit" -> audioEngine.play(GameSfx.CORE_HIT)
-                "harvest" -> audioEngine.play(GameSfx.BUILD)
-                "craft_success" -> audioEngine.play(GameSfx.UPGRADE)
-                "eat" -> audioEngine.play(GameSfx.COIN)
-                "equip" -> audioEngine.play(GameSfx.BUILD)
-                "pickup" -> audioEngine.play(GameSfx.COIN)
-                "campfire_feed" -> audioEngine.play(GameSfx.UPGRADE)
-                "game_over" -> audioEngine.play(GameSfx.CORE_HIT)
-                else -> audioEngine.play(GameSfx.UI_CLICK)
-            }
-        }
-    )
-
-    private val _survivalSnapshot = MutableStateFlow(survivalEngine.snapshot())
-    val survivalSnapshot: StateFlow<SurvivalSnapshot> = _survivalSnapshot.asStateFlow()
-
-    fun startSurvivalMode() {
-        survivalEngine.resetGame()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-        audioEngine.setTrack(BgmTrack.SNOW)
-        _ui.update { it.copy(screen = AppScreen.SURVIVAL) }
-    }
-
-    fun exitSurvivalMode() {
-        survivalEngine.setMoveInput(0f, 0f)
-        goToTitle()
-    }
-
-    fun stepSurvivalFrame(dt: Float) {
-        survivalEngine.update(dt)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun setSurvivalMoveInput(dirX: Float, dirY: Float) {
-        survivalEngine.setMoveInput(dirX, dirY)
-    }
-
-    fun survivalInteractOrHarvest() {
-        survivalEngine.interactOrHarvest()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalAttack() {
-        survivalEngine.attackEnemies()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalTapWorld(wx: Float, wy: Float) {
-        survivalEngine.tapWorld(wx, wy)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalCraft(recipe: CraftRecipe) {
-        survivalEngine.craft(recipe)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalUseItem(item: SurvivalItemType) {
-        survivalEngine.useItemFromInventory(item)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalChooseBoon(boon: RoguelikeBoon) {
-        survivalEngine.chooseBoon(boon)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun restartSurvivalMode() {
-        survivalEngine.resetGame()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun toggleSurvivalBuildMode() {
-        survivalEngine.toggleBuildMode()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun selectSurvivalHousePiece(piece: HousePieceType) {
-        survivalEngine.selectHousePiece(piece)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun tapSurvivalHouseTile(gx: Int, gy: Int) {
-        survivalEngine.interactHouseTile(gx, gy)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun buildQuickSurvivalCottage() {
-        survivalEngine.buildQuickCottage()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun checkSurvivalHousing() {
-        survivalEngine.checkHousing()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun teleportSurvivalHome() {
-        survivalEngine.teleportToHome()
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalEquipTowerWeapon(type: TowerType?) {
-        survivalEngine.equipTowerWeapon(type)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalDeployTower(type: TowerType) {
-        survivalEngine.deployClassicTower(type)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalEquipMitama(soul: MitamaSoul) {
-        survivalEngine.equipMitamaSoul(soul)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalUnequipMitama(soulId: String) {
-        survivalEngine.unequipMitamaSoul(soulId)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
-
-    fun survivalForgeMitama(set: MitamaSet) {
-        survivalEngine.forgeAndEquipMitama(set)
-        _survivalSnapshot.value = survivalEngine.snapshot()
-    }
 
     val engine: GameEngine = GameEngine(
         initialMap = MapDefinitions.SAKURA_GARDEN,
@@ -403,8 +265,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val targetId = mapId ?: profileFlow.value.selectedMapId
         val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == targetId } ?: MapDefinitions.SAKURA_GARDEN
         _equippedMap.value = emptyMap()
-        engine.reset(mapDef, difficulty)
+        val startingGoldenRelics = profileFlow.value.unlockedGoldenRelicIds().mapNotNull { relicId ->
+            RelicCatalog.ALL.firstOrNull { it.id == relicId }
+        }
+        engine.reset(mapDef, difficulty, startingRelics = startingGoldenRelics)
         audioEngine.setTrack(mapDef.theme.bgmTrack)
+        if (startingGoldenRelics.isNotEmpty()) {
+            val names = startingGoldenRelics.take(2).joinToString("、") { it.name }
+            showToast("✨ 已生效 ${startingGoldenRelics.size} 个金色肉鸽天赋：$names")
+        }
         _ui.update {
             it.copy(
                 screen = AppScreen.BATTLE,
@@ -734,6 +603,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val ownedSkins = profile.unlockedSkins().toMutableSet()
         val skinDups = profile.skinDuplicates().toMutableMap()
         val buffLevels = profile.permBuffLevels().toMutableMap()
+        val goldenRelics = profile.unlockedGoldenRelicIds().toMutableSet()
         var pity = profile.pityCounter
         var refundMagatama = 0
         var refundEssence = 0
@@ -741,9 +611,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val waveRef = maxOf(profile.bestWave, engine.wave)
 
         repeat(count) {
-            val res = GachaPool.rollOne(waveRef, pity, ownedSkins, buffLevels)
+            val res = GachaPool.rollOne(waveRef, pity, ownedSkins, buffLevels, goldenRelics)
             results.add(res)
-            if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
+            if (res.kind == GachaItemKind.GOLDEN_RELIC && res.relic != null) {
+                if (res.isDuplicateRefund) {
+                    refundMagatama += 100
+                    refundEssence += 40
+                } else {
+                    goldenRelics.add(res.relic.id)
+                    gotEpic = true
+                    pity = 0
+                }
+            } else if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
                 if (res.isDuplicateRefund) {
                     // Store duplicate cosmetic so player can inspect & decompose it for Gold Dust!
                     skinDups[res.skinId] = (skinDups[res.skinId] ?: 0) + 1
@@ -783,6 +662,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     unlockedSkinsSerialized = ownedSkins.joinToString(",") { it.name },
                     skinDuplicatesSerialized = serializeSkinDuplicates(skinDups),
                     permBuffsSerialized = serializePermBuffs(buffLevels),
+                    unlockedGoldenRelicsSerialized = goldenRelics.joinToString(",") { it.name },
                     hasEpicOrMythicSoul = gotEpic || fused.isNotEmpty(),
                     totalSoulsObtained = p.totalSoulsObtained + newSouls.size
                 )
@@ -814,6 +694,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val ownedSkins = profile.unlockedSkins().toMutableSet()
         val skinDups = profile.skinDuplicates().toMutableMap()
         val buffLevels = profile.permBuffLevels().toMutableMap()
+        val goldenRelics = profile.unlockedGoldenRelicIds().toMutableSet()
         var pity = profile.pityCounter
         var refundMagatama = 0
         var refundEssence = 0
@@ -835,9 +716,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         repeat(count) {
-            val res = GachaPool.rollOne(waveRef, pity, ownedSkins, buffLevels)
+            val res = GachaPool.rollOne(waveRef, pity, ownedSkins, buffLevels, goldenRelics)
             results.add(res)
-            if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
+            if (res.kind == GachaItemKind.GOLDEN_RELIC && res.relic != null) {
+                if (res.isDuplicateRefund) {
+                    refundMagatama += 100
+                    refundEssence += 40
+                } else {
+                    goldenRelics.add(res.relic.id)
+                    gotEpic = true
+                    pity = 0
+                }
+            } else if (res.kind == GachaItemKind.TOWER_SKIN && res.skinId != null) {
                 if (res.isDuplicateRefund) {
                     skinDups[res.skinId] = (skinDups[res.skinId] ?: 0) + 1
                 } else {
@@ -876,6 +766,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 unlockedSkinsSerialized = ownedSkins.joinToString(",") { it.name },
                 skinDuplicatesSerialized = serializeSkinDuplicates(skinDups),
                 permBuffsSerialized = serializePermBuffs(buffLevels),
+                unlockedGoldenRelicsSerialized = goldenRelics.joinToString(",") { it.name },
                 hasEpicOrMythicSoul = gotEpic || fused.isNotEmpty(),
                 totalSoulsObtained = p.totalSoulsObtained + newSouls.size
             )
@@ -941,7 +832,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _ui.update {
                 it.copy(
                     gachaResults = results,
-                    gachaResultsTitle = "👗 萝卜换装 · ${count}连（新获${newCount}件）",
+                    gachaResultsTitle = "👗 衣服大混池 · ${count}连（新获${newCount}件）",
                     gachaResultsShowPullAgain = true,
                     gachaResultsIsOutfitPool = true
                 )
@@ -949,12 +840,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun equipCarrotMix(hatId: String, dressId: String, propId: String, auraId: String) {
+        val mixId = CarrotApparelCatalog.createMixId(hatId, dressId, propId, auraId)
+        val outfit = CarrotOutfitCatalog.findById(mixId)
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.updateProfile { it.copy(activeCarrotOutfitId = mixId) }
+            showToast("已穿上暖暖混搭：${outfit.name}!")
+        }
+    }
+
     fun selectCarrotOutfit(outfitId: String) {
-        val outfit = CarrotOutfitCatalog.findById(outfitId)
-        if (outfitId != CarrotOutfitCatalog.DEFAULT_ID && outfitId !in profileFlow.value.unlockedCarrotOutfitIds()) {
-            showToast("请先去「萝卜换装池」抽取【${outfit.name}】")
+        if (outfitId.startsWith("mix:")) {
+            val outfit = CarrotOutfitCatalog.findById(outfitId)
+            audioEngine.play(GameSfx.GACHA_WISH)
+            viewModelScope.launch {
+                repository.updateProfile { it.copy(activeCarrotOutfitId = outfitId) }
+                showToast("已穿上暖暖混搭：${outfit.name}!")
+            }
             return
         }
+        val outfit = CarrotOutfitCatalog.findById(outfitId)
+        if (outfitId != CarrotOutfitCatalog.DEFAULT_ID && !CarrotApparelCatalog.isItemUnlocked(profileFlow.value.unlockedCarrotOutfitIds(), outfitId)) {
+            showToast("请先在「衣服大混池」抽取解锁【${outfit.name}】")
+            return
+        }
+        audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
             repository.updateProfile { it.copy(activeCarrotOutfitId = outfit.id) }
             showToast("已给大萝卜穿上 ${outfit.propEmoji}${outfit.name}!")
@@ -962,51 +873,66 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun salvageDuplicateCarrotOutfit(outfitId: String) {
-        val profile = profileFlow.value
-        val dups = profile.carrotOutfitDuplicates().toMutableMap()
-        val count = dups[outfitId] ?: 0
-        if (count <= 0) return
         val outfit = CarrotOutfitCatalog.findById(outfitId)
-        if (count == 1) dups.remove(outfitId) else dups[outfitId] = count - 1
-        val dustGain = outfit.rarity.salvageDust
-        val diamondGain = outfit.rarity.salvageDiamonds
+        val res = CosmeticSalvage.salvageCarrotOutfit(profileFlow.value, outfitId, allowLastCopy = false)
+            ?: return
+        audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
-            repository.updateProfile { p ->
-                p.copy(
-                    runeDust = p.runeDust + dustGain,
-                    magatama = p.magatama + diamondGain,
-                    carrotOutfitDuplicatesSerialized = serializeCarrotOutfitDuplicates(dups)
-                )
+            repository.updateProfile {
+                CosmeticSalvage.salvageCarrotOutfit(it, outfitId, allowLastCopy = false)?.updatedProfile ?: it
             }
-            showToast("分解重复【${outfit.name}】：+${dustGain}金晶 +${diamondGain}钻石")
+            showToast("拆分重复【${outfit.name}】：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
+        }
+    }
+
+    fun salvageOwnedCarrotOutfit(outfitId: String) {
+        if (outfitId == CarrotOutfitCatalog.DEFAULT_ID && (profileFlow.value.carrotOutfitDuplicates()[outfitId] ?: 0) <= 0) {
+            showToast("经典小萝卜是初始装扮，不可拆分")
+            return
+        }
+        val outfit = CarrotOutfitCatalog.findById(outfitId)
+        val res = CosmeticSalvage.salvageCarrotOutfit(profileFlow.value, outfitId, allowLastCopy = true)
+            ?: run {
+                showToast("暂无可拆分的【${outfit.name}】")
+                return
+            }
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.updateProfile {
+                CosmeticSalvage.salvageCarrotOutfit(it, outfitId, allowLastCopy = true)?.updatedProfile ?: it
+            }
+            val resetMsg = if (res.wasEquippedReset) "（已换回经典装扮）" else ""
+            showToast("拆分【${outfit.name}】$resetMsg：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
         }
     }
 
     fun salvageAllDuplicateCarrotOutfits() {
-        val profile = profileFlow.value
-        val dups = profile.carrotOutfitDuplicates()
-        if (dups.isEmpty()) {
-            showToast("暂无重复萝卜装扮可分解")
+        val res = CosmeticSalvage.salvageAllDuplicateCarrotOutfits(profileFlow.value)
+        if (res == null) {
+            showToast("暂无重复萝卜装扮可拆分")
             return
         }
-        var total = 0
-        var dustGain = 0
-        var diaGain = 0
-        dups.forEach { (id, cnt) ->
-            val outfit = CarrotOutfitCatalog.findById(id)
-            total += cnt
-            dustGain += outfit.rarity.salvageDust * cnt
-            diaGain += outfit.rarity.salvageDiamonds * cnt
-        }
+        audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
-            repository.updateProfile { p ->
-                p.copy(
-                    runeDust = p.runeDust + dustGain,
-                    magatama = p.magatama + diaGain,
-                    carrotOutfitDuplicatesSerialized = ""
-                )
+            repository.updateProfile {
+                CosmeticSalvage.salvageAllDuplicateCarrotOutfits(it)?.updatedProfile ?: it
             }
-            showToast("分解 $total 件重复装扮：+${dustGain}金晶 +${diaGain}钻石")
+            showToast("拆分 ${res.salvagedCount} 件重复装扮：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
+        }
+    }
+
+    fun salvageExcessCarrotOutfits(maxRarity: TowerSkinRarity) {
+        val res = CosmeticSalvage.salvageExcessCarrotOutfits(profileFlow.value, maxRarity)
+        if (res == null) {
+            showToast("暂无可批量拆分的闲置装扮")
+            return
+        }
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.updateProfile {
+                CosmeticSalvage.salvageExcessCarrotOutfits(it, maxRarity)?.updatedProfile ?: it
+            }
+            showToast("批量拆分 ${res.salvagedCount} 件外观：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
         }
     }
 
@@ -1462,52 +1388,67 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun salvageDuplicateSkin(skinId: TowerSkinId) {
-        val profile = profileFlow.value
-        val dups = profile.skinDuplicates().toMutableMap()
-        val count = dups[skinId] ?: 0
-        if (count <= 0) {
-            showToast("没有可分解的重复【${skinId.displayName}】")
+        val res = CosmeticSalvage.salvageTowerSkin(profileFlow.value, skinId, allowLastCopy = false)
+        if (res == null) {
+            showToast("没有可拆分的重复【${skinId.displayName}】")
             return
         }
-        if (count == 1) dups.remove(skinId) else dups[skinId] = count - 1
-        val dustGain = skinId.rarity.salvageDust
-        val diamondGain = skinId.rarity.salvageDiamonds
+        audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
-            repository.updateProfile { p ->
-                p.copy(
-                    runeDust = p.runeDust + dustGain,
-                    magatama = p.magatama + diamondGain,
-                    skinDuplicatesSerialized = serializeSkinDuplicates(dups)
-                )
+            repository.updateProfile {
+                CosmeticSalvage.salvageTowerSkin(it, skinId, allowLastCopy = false)?.updatedProfile ?: it
             }
-            showToast("分解重复【${skinId.displayName}】：+${dustGain}金晶 +${diamondGain}钻石")
+            showToast("拆分重复【${skinId.displayName}】：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
+        }
+    }
+
+    fun salvageOwnedTowerSkin(skinId: TowerSkinId) {
+        if (skinId == TowerSkinId.DEFAULT && (profileFlow.value.skinDuplicates()[skinId] ?: 0) <= 0) {
+            showToast("阳光原木是初始塔皮肤，不可拆分")
+            return
+        }
+        val res = CosmeticSalvage.salvageTowerSkin(profileFlow.value, skinId, allowLastCopy = true)
+        if (res == null) {
+            showToast("暂无可拆分的【${skinId.displayName}】")
+            return
+        }
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.updateProfile {
+                CosmeticSalvage.salvageTowerSkin(it, skinId, allowLastCopy = true)?.updatedProfile ?: it
+            }
+            val resetMsg = if (res.wasEquippedReset) "（已换回阳光原木）" else ""
+            showToast("拆分【${skinId.displayName}】$resetMsg：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
         }
     }
 
     fun salvageAllDuplicateSkins() {
-        val profile = profileFlow.value
-        val dups = profile.skinDuplicates()
-        if (dups.isEmpty()) {
-            showToast("暂无重复外观可分解")
+        val res = CosmeticSalvage.salvageAllDuplicateSkins(profileFlow.value)
+        if (res == null) {
+            showToast("暂无重复外观可拆分")
             return
         }
-        var totalCount = 0
-        var dustGain = 0
-        var diamondGain = 0
-        dups.forEach { (skin, cnt) ->
-            totalCount += cnt
-            dustGain += skin.rarity.salvageDust * cnt
-            diamondGain += skin.rarity.salvageDiamonds * cnt
-        }
+        audioEngine.play(GameSfx.GACHA_WISH)
         viewModelScope.launch {
-            repository.updateProfile { p ->
-                p.copy(
-                    runeDust = p.runeDust + dustGain,
-                    magatama = p.magatama + diamondGain,
-                    skinDuplicatesSerialized = ""
-                )
+            repository.updateProfile {
+                CosmeticSalvage.salvageAllDuplicateSkins(it)?.updatedProfile ?: it
             }
-            showToast("分解 $totalCount 件重复外观：+${dustGain}金晶 +${diamondGain}钻石")
+            showToast("拆分 ${res.salvagedCount} 件重复外观：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
+        }
+    }
+
+    fun salvageExcessTowerSkins(maxRarity: TowerSkinRarity) {
+        val res = CosmeticSalvage.salvageExcessSkins(profileFlow.value, maxRarity)
+        if (res == null) {
+            showToast("暂无可批量拆分的闲置塔外观")
+            return
+        }
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.updateProfile {
+                CosmeticSalvage.salvageExcessSkins(it, maxRarity)?.updatedProfile ?: it
+            }
+            showToast("批量拆分 ${res.salvagedCount} 件塔外观：+${res.dustGained}金晶 +${res.diamondsGained}钻石")
         }
     }
 
@@ -1687,11 +1628,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun exchangeSelectedSetGoldenRune(set: MitamaSet, slot: Int?) {
-        val cost = 120
-        if (profileFlow.value.runeDust < cost) {
-            showToast("金晶不足，自选成装需要 $cost 金晶")
-            return
+    fun exchangeSelectedSetGoldenRune(set: MitamaSet, slot: Int?, useDiamonds: Boolean = false) {
+        val costDust = 120
+        val costDia = 300
+        val profile = profileFlow.value
+        if (useDiamonds) {
+            if (profile.magatama < costDia) {
+                showToast("钻石不足，自选成装需要 $costDia 钻石")
+                return
+            }
+        } else {
+            if (profile.runeDust < costDust) {
+                showToast("金晶不足，自选成装需要 $costDust 金晶")
+                return
+            }
         }
         val target = if (set.isComponent) MitamaSet.INFINITY_EDGE else set
         val waveRef = maxOf(profileFlow.value.bestWave, engine.wave, 15)
@@ -1707,7 +1657,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             repository.saveSoul(soul)
             repository.updateProfile { p ->
                 p.copy(
-                    runeDust = p.runeDust - cost,
+                    runeDust = if (useDiamonds) p.runeDust else p.runeDust - costDust,
+                    magatama = if (useDiamonds) p.magatama - costDia else p.magatama,
                     totalSoulsObtained = p.totalSoulsObtained + 1,
                     hasEpicOrMythicSoul = true
                 )
@@ -1745,6 +1696,92 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             showToast("兑换成功：+${gain} 星尘")
         }
+    }
+
+    // ---- Simulated Recharge Center (100% free mock top-up) ----
+
+    fun performSimulatedRecharge(
+        pack: SimulatedRechargePack,
+        method: SimulatedPaymentMethod
+    ) {
+        val profile = profileFlow.value
+        val firstBought = profile.simulatedFirstPurchasedIds()
+        val isFirst = pack.id !in firstBought
+        val diamondsGained = pack.effectiveDiamonds(isFirst)
+        val bonusSoul = pack.bonusGearRarity?.let { rar ->
+            MitamaGenerator.generate(
+                wave = maxOf(profile.bestWave, engine.wave, 20),
+                forcedSet = MitamaSet.COMPLETED.random(),
+                forcedRarity = rar
+            )
+        }
+        val nextFirstIds = if (isFirst) firstBought + pack.id else firstBought
+        audioEngine.play(GameSfx.GACHA_WISH)
+
+        viewModelScope.launch {
+            if (bonusSoul != null) {
+                repository.saveSoul(bonusSoul)
+            }
+            repository.updateProfile { p ->
+                p.copy(
+                    magatama = p.magatama + diamondsGained,
+                    soulEssence = p.soulEssence + pack.essence,
+                    runeDust = p.runeDust + pack.runeDust,
+                    simulatedRechargeYuan = p.simulatedRechargeYuan + pack.priceYuan,
+                    simulatedFirstPurchasedIdsSerialized = nextFirstIds.joinToString(","),
+                    totalSoulsObtained = p.totalSoulsObtained + (if (bonusSoul != null) 1 else 0),
+                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || bonusSoul != null
+                )
+            }
+            val gearName = bonusSoul?.let { "${it.tierLabel}·${it.set.emoji}${it.set.displayName}" }
+            _ui.update {
+                it.copy(
+                    lastRechargeReceipt = SimulatedRechargeReceipt(
+                        packTitle = pack.title,
+                        priceYuan = pack.priceYuan,
+                        paymentMethod = method,
+                        diamondsGained = diamondsGained,
+                        wasFirstDouble = isFirst && pack.firstPurchaseDoubleDiamonds,
+                        essenceGained = pack.essence,
+                        runeDustGained = pack.runeDust,
+                        bonusGearName = gearName
+                    )
+                )
+            }
+            showToast("💳 模拟充钱成功！+${diamondsGained}钻石 +${pack.runeDust}金晶")
+        }
+    }
+
+    fun claimSandboxRichPack() {
+        audioEngine.play(GameSfx.GACHA_WISH)
+        viewModelScope.launch {
+            repository.updateProfile { p ->
+                p.copy(
+                    magatama = p.magatama + 9999,
+                    soulEssence = p.soulEssence + 3000,
+                    runeDust = p.runeDust + 999
+                )
+            }
+            _ui.update {
+                it.copy(
+                    lastRechargeReceipt = SimulatedRechargeReceipt(
+                        packTitle = "首富一键体验包",
+                        priceYuan = 0,
+                        paymentMethod = SimulatedPaymentMethod.STARDUST_BLACK,
+                        diamondsGained = 9999,
+                        wasFirstDouble = false,
+                        essenceGained = 3000,
+                        runeDustGained = 999,
+                        bonusGearName = null
+                    )
+                )
+            }
+            showToast("👑 已到账：+9,999 钻石 +999 金晶 +3,000 星尘！")
+        }
+    }
+
+    fun dismissRechargeReceipt() {
+        _ui.update { it.copy(lastRechargeReceipt = null) }
     }
 
     fun dismissToast() {

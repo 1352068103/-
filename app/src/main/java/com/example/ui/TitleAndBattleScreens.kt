@@ -176,7 +176,6 @@ fun TitleScreen(
     onPlayClick: () -> Unit = {},
     onSelectMap: (String) -> Unit,
     onStartGame: (String) -> Unit,
-    onStartSurvival: () -> Unit = {},
     onOpenShrine: () -> Unit,
     onOpenHub: (HubTab) -> Unit,
     onOpenCodex: () -> Unit
@@ -187,6 +186,10 @@ fun TitleScreen(
     val unclaimed = profile.unclaimedAchievementCount()
     val unclaimedStory = profile.unclaimedStoryRewardCount()
     val dupSkinCount = profile.totalDuplicateSkins()
+    val dupOutfitCount = profile.totalDuplicateCarrotOutfits()
+    val dupTotalCount = dupSkinCount + dupOutfitCount
+    val activeOutfit = profile.activeCarrotOutfit()
+    val ownedOutfitPoolCount = (profile.unlockedCarrotOutfitIds().size - 1).coerceAtLeast(0)
 
     Box(modifier = Modifier.fillMaxSize().background(CarrotSkyTop)) {
         // Full-bleed bright sunny Carrot Fantasy 4 lobby hero illustration
@@ -266,11 +269,45 @@ fun TitleScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CarrotResourcePill(Icons.Rounded.Diamond, "${profile.magatama}", "钻石", Color(0xFF00B4D8))
+                Spacer(Modifier.width(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CarrotResourcePill(
+                        Icons.Rounded.Diamond,
+                        "${profile.magatama} +",
+                        "钻石(点此模拟充钱)",
+                        Color(0xFF00B4D8),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable { onOpenHub(HubTab.RECHARGE) }
+                            .testTag("lobby_diamond_recharge_pill")
+                    )
                     CarrotResourcePill(Icons.Rounded.AutoAwesome, "${profile.soulEssence}", "星尘", Color(0xFF9B5DE5))
                     CarrotResourcePill(Icons.Rounded.Star, "${profile.runeDust}", "金晶", Color(0xFFFF9F1C))
                     CarrotResourcePill(Icons.Rounded.Shield, "$soulCount", "装备", JellyGreenDark)
+                    CarrotJellyButton(
+                        onClick = { onOpenHub(HubTab.RECHARGE) },
+                        topColor = JellyYellow,
+                        bottomColor = Color(0xFFF59E0B),
+                        cornerRadius = 50.dp,
+                        contentPadding = PaddingValues(horizontal = 11.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("lobby_open_recharge_button")
+                    ) {
+                        Text(
+                            "💳 充钱",
+                            color = ChocoInk,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                            maxLines = 1
+                        )
+                    }
                     Surface(
                         onClick = onToggleBgm,
                         color = CreamPanel,
@@ -320,33 +357,83 @@ fun TitleScreen(
                     modifier = Modifier.weight(0.95f).padding(bottom = 2.dp),
                     verticalArrangement = Arrangement.Bottom
                 ) {
-                    Surface(
-                        color = Color(0xE8FFFBF0),
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(2.2.dp, ChocoOutline),
-                        shadowElevation = 3.dp
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        Surface(
+                            color = Color(0xE8FFFBF0),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(2.2.dp, ChocoOutline),
+                            shadowElevation = 3.dp
                         ) {
-                            Column {
-                                Text("最佳波数", color = ChocoMuted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                                Text(
-                                    text = "W${profile.bestWave}",
-                                    color = JellyOrangeDark,
-                                    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, fontWeight = FontWeight.Black)
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Column {
+                                    Text("最佳波数", color = ChocoMuted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                    Text(
+                                        text = "W${profile.bestWave}",
+                                        color = JellyOrangeDark,
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, fontWeight = FontWeight.Black)
+                                    )
+                                }
+                                Box(modifier = Modifier.width(2.dp).height(30.dp).clip(RoundedCornerShape(50)).background(CreamBorder))
+                                Column {
+                                    Text("累计击破", color = ChocoMuted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                    Text(
+                                        text = BalanceFormulas.formatInt(profile.totalKills),
+                                        color = JellyGreenDark,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                    )
+                                }
                             }
-                            Box(modifier = Modifier.width(2.dp).height(34.dp).clip(RoundedCornerShape(50)).background(CreamBorder))
-                            Column {
-                                Text("累计击破", color = ChocoMuted, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                                Text(
-                                    text = BalanceFormulas.formatInt(profile.totalKills),
-                                    color = JellyGreenDark,
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, fontWeight = FontWeight.Black)
+                        }
+
+                        // Dedicated Standalone Carrot Wardrobe Entry with Live Dressed Preview
+                        Surface(
+                            onClick = { onOpenHub(HubTab.WARDROBE) },
+                            color = Color(0xF2FFF0F7),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(2.2.dp, JellyPinkDark),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(60.dp)
+                                .testTag("open_carrot_wardrobe_button")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                CarrotOutfitPreview(
+                                    outfit = activeOutfit,
+                                    modifier = Modifier.size(44.dp),
+                                    tick = 6L,
+                                    showPropBadge = false
                                 )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                    Text(
+                                        text = if (dupOutfitCount > 0) "🥕 萝卜衣柜 · 拆$dupOutfitCount" else "🥕 萝卜衣柜 ($ownedOutfitPoolCount/100)",
+                                        color = JellyPinkDark,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${activeOutfit.propEmoji} ${activeOutfit.name} · 换装/拆分",
+                                        color = ChocoInk,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -431,59 +518,6 @@ fun TitleScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)
                 ) {
-                    // NEW: Don't Starve Roguelike Wilderness Survival Mode Hero Button!
-                    CarrotJellyButton(
-                        onClick = onStartSurvival,
-                        topColor = Color(0xFF2A9D8F),
-                        bottomColor = Color(0xFF1B4332),
-                        cornerRadius = 24.dp,
-                        borderWidth = 2.8.dp,
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(78.dp)
-                            .testTag("start_survival_button")
-                    ) {
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "🔥 饥荒·🏠 泰拉造房",
-                                    color = Color(0xFFFFD166),
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black, fontSize = 23.sp)
-                                )
-                                Surface(
-                                    color = Color(0xFFFF4D6D),
-                                    shape = RoundedCornerShape(50),
-                                    border = BorderStroke(1.2.dp, Color.White)
-                                ) {
-                                    Text(
-                                        "造房/NPC",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 9.sp),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                "昼夜饥荒生存 · 泰拉瑞亚盖房验房 · 向导护士军火商NPC入住守家",
-                                color = Color(0xFFD8F3DC),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFFFD166))
-                                .border(2.dp, ChocoOutline, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text("🏕️", fontSize = 24.sp)
-                        }
-                    }
-
                     // Difficulty Mode Selector (Standard / Challenge / Inferno)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -601,13 +635,13 @@ fun TitleScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         CarrotLobbyCandyTile(
-                            title = if (dupSkinCount > 0) "商店·拆" else "商店",
-                            subtitle = if (dupSkinCount > 0) "${dupSkinCount}重复" else "换光明装",
+                            title = if (dupTotalCount > 0) "商店·拆" else "商店",
+                            subtitle = if (dupTotalCount > 0) "${dupTotalCount}重复" else "换光明装",
                             topColor = Color(0xFFFFBE4D),
                             bottomColor = Color(0xFFE07600),
                             icon = Icons.Rounded.Storefront,
                             onClick = { onOpenHub(HubTab.SHOP) },
-                            badgeDot = dupSkinCount > 0 || profile.runeDust >= 100,
+                            badgeDot = dupTotalCount > 0 || profile.runeDust >= 100,
                             compact = true,
                             modifier = Modifier.weight(1f).height(58.dp).testTag("open_shop_button")
                         )
@@ -622,8 +656,8 @@ fun TitleScreen(
                             modifier = Modifier.weight(1f).height(58.dp).testTag("open_codex_button")
                         )
                         CarrotLobbyCandyTile(
-                            title = if (dupSkinCount > 0) "外观·$dupSkinCount" else "外观",
-                            subtitle = if (dupSkinCount > 0) "可分解" else "12皮肤",
+                            title = if (dupSkinCount > 0) "塔皮·$dupSkinCount" else "塔外观",
+                            subtitle = if (dupSkinCount > 0) "可拆分" else "12皮肤/拆",
                             topColor = Color(0xFF6FE385),
                             bottomColor = JellyGreenDark,
                             icon = Icons.Rounded.Palette,
@@ -809,7 +843,13 @@ fun BattleScreen(
                         testTag = "battle_gacha_pill"
                     )
                     SmallActionPill(
-                        label = "外观",
+                        label = "衣柜",
+                        color = JellyPinkDark,
+                        onClick = { onOpenHub(HubTab.WARDROBE) },
+                        testTag = "battle_wardrobe_pill"
+                    )
+                    SmallActionPill(
+                        label = "塔皮",
                         color = JellyGreen,
                         onClick = { onOpenHub(HubTab.SKINS) },
                         testTag = "battle_skins_pill"
@@ -925,7 +965,7 @@ fun BattleScreen(
             ) {
                 AnimatedVisibility(visible = snapshot.activeBoss != null) {
                     snapshot.activeBoss?.let { bossMonster ->
-                        BossHudBar(bossMonster)
+                        BossHudBar(bossMonster, totalBossCount = snapshot.activeBossCount)
                     }
                 }
                 AnimatedVisibility(
@@ -1010,97 +1050,24 @@ fun BattleScreen(
                 }
             }
 
-            // Dismissible Non-blocking Story Intro Card on fresh battle start
+            // Full-screen animated comic-storybook cutscene on fresh battle start
             androidx.compose.animation.AnimatedVisibility(
                 visible = ui.showStoryIntro && snapshot.status == GameStatus.PREPARING,
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.fillMaxSize()
             ) {
                 val chapter = StoryCatalog.forMap(snapshot.map.id)
-                val accent = Color(chapter.accentHex)
-                val tier10 = chapter.rewardTiers.firstOrNull()
-                Surface(
-                    color = Color(0xEE13241E),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.6.dp, accent),
-                    modifier = Modifier.widthIn(max = 560.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(5.dp)
-                                .height(54.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(accent)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    chapter.title,
-                                    color = accent,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black)
-                                )
-                                Surface(color = accent.copy(alpha = 0.22f), shape = RoundedCornerShape(4.dp)) {
-                                    Text(
-                                        "${snapshot.map.spawnPoints.size}口出怪",
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                chapter.introLine,
-                                color = Color(0xFFF3EBDD),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                            if (tier10 != null) {
-                                Text(
-                                    "目标：撑过${tier10.targetWave}波领 ${tier10.rewardDiamonds}钻石+${tier10.rewardEssence}星尘${tier10.rewardChipRarity?.let { "+${it.label}芯片" }.orEmpty()}",
-                                    color = ImperialGoldBright,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                            }
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(
-                                onClick = {
-                                    onDismissStoryIntro()
-                                    onStartNextWave()
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = Jade, contentColor = Color.White),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(48.dp).testTag("story_intro_start_button")
-                            ) {
-                                Text("直接出怪", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                            }
-                            OutlinedButton(
-                                onClick = onDismissStoryIntro,
-                                border = BorderStroke(1.dp, Color(0x88FFFFFF)),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(48.dp).testTag("story_intro_dismiss_button")
-                            ) {
-                                Text("知道了", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
+                StoryCutsceneOverlay(
+                    chapter = chapter,
+                    spawnCount = snapshot.map.spawnPoints.size,
+                    isReplay = false,
+                    onStartBattle = {
+                        onDismissStoryIntro()
+                        onStartNextWave()
+                    },
+                    onDismiss = onDismissStoryIntro
+                )
             }
 
             // Roguelike 3-Choose-1 Relic Dialog (Wave 1 opener + every 3 waves)
@@ -1502,7 +1469,11 @@ private fun SmallActionPill(label: String, color: Color, onClick: () -> Unit, te
 }
 
 @Composable
-private fun BossHudBar(boss: Monster, modifier: Modifier = Modifier) {
+private fun BossHudBar(
+    boss: Monster,
+    totalBossCount: Int = 1,
+    modifier: Modifier = Modifier
+) {
     val info = boss.bossType ?: return
     val hpFrac = (boss.hp / boss.maxHp).toFloat().coerceIn(0f, 1f)
     val cdFrac = (1f - boss.skillCooldown / boss.skillMaxCooldown.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -1518,8 +1489,9 @@ private fun BossHudBar(boss: Monster, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val multiTag = if (totalBossCount > 1) " · 共${totalBossCount}首领" else ""
                 Text(
-                    "${info.displayName}${if (boss.enrageTriggered) " 🔥狂暴" else ""} · 第${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/${boss.maxLaps}圈",
+                    "${info.displayName}${if (boss.enrageTriggered) " 🔥狂暴" else ""} · 第${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/${boss.maxLaps}圈$multiTag",
                     color = Color(info.accentHex),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                     maxLines = 1
