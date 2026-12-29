@@ -715,7 +715,20 @@ enum class TowerEvolution(
     val displayName: String,
     val emoji: String,
     val shortDesc: String,
-    val accentHex: Long
+    val accentHex: Long,
+    /** Tower-specific branches; legacy values stay available for old saved runs. */
+    val ownerType: TowerType? = null,
+    val damagePct: Float = 0f,
+    val ratePct: Float = 0f,
+    val rangePct: Float = 0f,
+    val critRatePct: Float = 0f,
+    val critDamagePct: Float = 0f,
+    val piercePct: Float = 0f,
+    val splashPct: Float = 0f,
+    val chainBonus: Int = 0,
+    val goldPct: Float = 0f,
+    val controlPct: Float = 0f,
+    val auraPct: Float = 0f
 ) {
     // PRECISION evolutions (瓶子炮/星星塔/多重箭/手电筒)
     DOUBLE_SHOT(TowerEvoGroup.PRECISION, "连射狂潮", "🎯", "每次攻击额外发射 1 发副弹（伤害65%）", 0xFFFF7A00),
@@ -735,10 +748,41 @@ enum class TowerEvolution(
     // SUPPORT evolutions (光环太阳花 / 招财战鼓猫)
     MEGA_AURA(TowerEvoGroup.SUPPORT, "光环扩音", "📣", "光环范围+35%，光环增益效果+50%", 0xFFFF9F1C),
     GOLD_RAIN(TowerEvoGroup.SUPPORT, "摇钱金光", "💰", "每波结束掉大阳光球，辅助生金+40%且攻击+30%", 0xFFFACC15),
-    WAR_DRUM(TowerEvoGroup.SUPPORT, "狂热节拍", "🥁", "光环攻速再+25%，定期触发周围塔迷你狂暴", 0xFFEC4899);
+    WAR_DRUM(TowerEvoGroup.SUPPORT, "狂热节拍", "🥁", "光环攻速再+25%，定期触发周围塔迷你狂暴", 0xFFEC4899),
+
+    // Tower-specific branches replace the old group-wide menu. Old enum values remain for save compatibility.
+    KUNAI_FOCUS_DRILL(TowerEvoGroup.PRECISION, "定点钻心", "🎯", "专注层数伤害额外提高，适合长时间锁定精英", 0xFF16A34A, TowerType.KUNAI, damagePct=0.18f, critRatePct=0.08f),
+    KUNAI_RAIL_BURST(TowerEvoGroup.PRECISION, "电磁贯穿", "⚡", "射程与穿透提升，强化直线贯穿", 0xFF0EA5E9, TowerType.KUNAI, rangePct=0.16f, piercePct=0.22f, chainBonus=1),
+    TALISMAN_STARFALL(TowerEvoGroup.PRECISION, "流星追猎", "🌠", "追踪星弹弹射更多目标，专门处理分散怪群", 0xFF8B5CF6, TowerType.TALISMAN, chainBonus=2, rangePct=0.08f),
+    TALISMAN_LAST_WISH(TowerEvoGroup.PRECISION, "终愿裁星", "💗", "强化暴击与单体收割，快速拔除残血精英", 0xFFEC4899, TowerType.TALISMAN, damagePct=0.16f, critRatePct=0.18f, critDamagePct=0.24f),
+    FLAME_CINDER_FIELD(TowerEvoGroup.AOE_STORM, "余烬领域", "🔥", "扩大火区并延长持续压制，适合守路口", 0xFFF97316, TowerType.FLAME_CANNON, splashPct=0.30f, controlPct=0.20f),
+    FLAME_FLASH_IGNITION(TowerEvoGroup.AOE_STORM, "瞬燃引爆", "💥", "牺牲覆盖换取更高爆发，强化燃烧输出", 0xFFDC2626, TowerType.FLAME_CANNON, damagePct=0.28f, critDamagePct=0.18f),
+    FROST_MUD_KING(TowerEvoGroup.CONTROL, "深渊泥王", "🟤", "泥沼减速与控制时间大幅提高，专精拖延", 0xFF8B5E3C, TowerType.FROST_ORB, controlPct=0.42f, splashPct=0.14f),
+    FROST_BACKWASH(TowerEvoGroup.CONTROL, "逆流寒潮", "❄️", "强化击退防线与冰冻目标的伤害", 0xFF38BDF8, TowerType.FROST_ORB, damagePct=0.18f, controlPct=0.16f),
+    POISON_PLAGUE_WELL(TowerEvoGroup.CONTROL, "瘟疫母巢", "☣️", "毒素覆盖更广、持续更久，适合密集虫潮", 0xFF65A30D, TowerType.POISON_LANTERN, controlPct=0.32f, splashPct=0.20f),
+    POISON_EXECUTION_NEEDLE(TowerEvoGroup.CONTROL, "腐心毒针", "🧪", "强化毒伤与穿透，针对高血量精英", 0xFF84CC16, TowerType.POISON_LANTERN, damagePct=0.24f, piercePct=0.16f),
+    ARMOR_PINPOINT(TowerEvoGroup.CONTROL, "穿甲手术", "🐟", "大幅提升破甲与单点击杀能力", 0xFF456D85, TowerType.ARMOR_BREAKER, damagePct=0.20f, piercePct=0.28f),
+    ARMOR_TRIPWIRE(TowerEvoGroup.CONTROL, "鱼刺绊索", "🪤", "提高控制覆盖与攻速，成为精英拦截塔", 0xFFFFD166, TowerType.ARMOR_BREAKER, ratePct=0.14f, controlPct=0.34f),
+    GALE_SOLAR_GRID(TowerEvoGroup.SUPPORT, "日耀电网", "☀️", "强化光环并扩大团队增益覆盖", 0xFFFF9F1C, TowerType.GALE_FAN, auraPct=0.32f, rangePct=0.14f),
+    GALE_GOLDEN_HARVEST(TowerEvoGroup.SUPPORT, "丰收日轮", "🌻", "提高经济收益并补充少量输出", 0xFFFACC15, TowerType.GALE_FAN, goldPct=0.48f, damagePct=0.10f),
+    LUCKY_CAT_BOUNTY_HUNT(TowerEvoGroup.SUPPORT, "悬赏猎团", "🐱", "强化悬赏目标易伤与团队暴击辅助", 0xFFE09F3E, TowerType.LUCKY_CAT, damagePct=0.16f, critRatePct=0.10f, auraPct=0.12f),
+    LUCKY_CAT_GOLD_PARADE(TowerEvoGroup.SUPPORT, "招财巡游", "🪙", "偏向经济滚雪球，提升金币收益", 0xFFFFF3D6, TowerType.LUCKY_CAT, goldPct=0.55f, auraPct=0.10f),
+    LIGHTNING_CHAIN_STORM(TowerEvoGroup.AOE_STORM, "万链雷暴", "🌩️", "闪电链覆盖更多敌人，群怪越密越强", 0xFF5B4B9E, TowerType.LIGHTNING_PILLAR, chainBonus=3, rangePct=0.08f),
+    LIGHTNING_OVERLOAD(TowerEvoGroup.AOE_STORM, "超载电核", "🔋", "强化单次雷击威力，偏向精英点杀", 0xFFFFE066, TowerType.LIGHTNING_PILLAR, damagePct=0.26f, critDamagePct=0.18f),
+    FOXFIRE_HAIL(TowerEvoGroup.PRECISION, "万箭齐鸣", "🏹", "提高齐射频率与多目标覆盖，专门清怪海", 0xFF2A9D8F, TowerType.FOXFIRE, ratePct=0.22f, chainBonus=1),
+    FOXFIRE_HUNTER_MARK(TowerEvoGroup.PRECISION, "猎首箭契", "🎯", "强化集中火力与暴击，快速拔除关键目标", 0xFF14B8A6, TowerType.FOXFIRE, damagePct=0.22f, critRatePct=0.14f),
+    BLIZZARD_WHITEOUT(TowerEvoGroup.CONTROL, "极昼白霜", "🌨️", "扩大冰暴控制圈并延长冻结，偏向全线控场", 0xFF7DD3FC, TowerType.BLIZZARD, splashPct=0.24f, controlPct=0.38f),
+    BLIZZARD_SHATTER_PRISM(TowerEvoGroup.CONTROL, "碎晶棱镜", "💎", "牺牲控制覆盖换取更高伤害与穿透", 0xFF0EA5E9, TowerType.BLIZZARD, damagePct=0.24f, piercePct=0.18f),
+    SOLAR_BEAM_SUNLANCE(TowerEvoGroup.PRECISION, "日冕长枪", "🔆", "射程与破甲提升，专精长直道狙击", 0xFFD99B26, TowerType.SOLAR_BEAM, rangePct=0.20f, piercePct=0.22f),
+    SOLAR_BEAM_PRISM_CORE(TowerEvoGroup.PRECISION, "棱镜熔炉", "🔶", "持续锁定后伤害成长更快，专精融化单体", 0xFFFFF3B0, TowerType.SOLAR_BEAM, damagePct=0.30f, critDamagePct=0.18f),
+    MORTAR_SIEGE_RADIUS(TowerEvoGroup.AOE_STORM, "攻城震荡", "💣", "爆炸范围显著扩大，适合多路线交汇点", 0xFFB83227, TowerType.METEOR_MORTAR, splashPct=0.38f, damagePct=0.08f),
+    MORTAR_METEOR_RAIN(TowerEvoGroup.AOE_STORM, "流星连坠", "☄️", "牺牲单发威力换取更密集的火力覆盖", 0xFFFFCA3A, TowerType.METEOR_MORTAR, ratePct=0.24f, rangePct=0.08f),
+    SUSANOO_STORM_ENGINE(TowerEvoGroup.AOE_STORM, "雷暴引擎", "⚡", "更快积蓄轨道能量，增加雷击频率", 0xFF64DFDF, TowerType.SUSANOO, ratePct=0.28f, rangePct=0.08f),
+    SUSANOO_DIVINE_VERDICT(TowerEvoGroup.AOE_STORM, "神罚裁决", "👑", "牺牲蓄能速度换取更高真伤与首领压制", 0xFF2B2D42, TowerType.SUSANOO, damagePct=0.32f, piercePct=0.18f);
 
     companion object {
-        fun forTower(type: TowerType): List<TowerEvolution> = entries.filter { it.group == type.evoGroup }
+        fun forTower(type: TowerType): List<TowerEvolution> =
+            entries.filter { it.ownerType == type }.ifEmpty { entries.filter { it.ownerType == null && it.group == type.evoGroup } }
     }
 }
 
