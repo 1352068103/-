@@ -1082,7 +1082,7 @@ fun BattleScreen(
                 )
             }
 
-            // Tower Evolution 3-Choose-1 Dialog (unlocked at Lv.5 & Lv.10!)
+            // Tower-specific evolution choice (unlocked at Lv.4 & Lv.8)
             val evoTower = ui.evolutionDialogTowerId?.let { tid -> snapshot.towers.firstOrNull { it.id == tid } }
             if (evoTower != null && evoTower.canEvolveNow()) {
                 TowerEvolutionDialog(
@@ -1863,12 +1863,12 @@ private fun TowerEvolutionDialog(
                         TowerArtBadge(type = tower.type, size = 38.dp)
                         Column {
                             Text(
-                                if (isSecondPick) "★★ ${tower.type.displayName} 二次觉醒（三选一）" else "★ ${tower.type.displayName} 进阶进化（三选一）",
+                                if (isSecondPick) "★★ ${tower.type.displayName} 二次觉醒（专精强化）" else "★ ${tower.type.displayName} 专属进化（双路线）",
                                 color = ChocoInk,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                             )
                             Text(
-                                if (isSecondPick) "可叠加相同分支升至 Lv.2，或组合新流派！" else "到达 Lv.4 解锁专属流派，Lv.8 可二次觉醒！",
+                                if (isSecondPick) "可强化已选路线，也可组合另一条路线！" else "两条专属路线，选择适合当前战局的打法！",
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
