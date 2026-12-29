@@ -1863,12 +1863,12 @@ private fun TowerEvolutionDialog(
                         TowerArtBadge(type = tower.type, size = 38.dp)
                         Column {
                             Text(
-                                if (isSecondPick) "★★ ${tower.type.displayName} 二次觉醒（三选一）" else "★ ${tower.type.displayName} 进阶进化（三选一）",
+                                if (isSecondPick) "★★ ${tower.type.displayName} 二次觉醒（专精强化）" else "★ ${tower.type.displayName} 专属进化（双路线）",
                                 color = ChocoInk,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                             )
                             Text(
-                                if (isSecondPick) "可叠加相同分支升至 Lv.2，或组合新流派！" else "到达 Lv.4 解锁专属流派，Lv.8 可二次觉醒！",
+                                if (isSecondPick) "可强化已选路线，也可组合另一条路线！" else "两条专属路线，选择适合当前战局的打法！",
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
