@@ -327,7 +327,7 @@ fun CarrotOutfitGachaContent(
                     val gotCount = catItems.count { CarrotApparelCatalog.isItemUnlocked(ownedIds, it.id) }
                     val total = catItems.size
                     item(key = cat.name) {
-                        CarrotFantasyWardrobePalette.Paper(
+                        CarrotCreamCard(
                             containerColor = FantasyWardrobePalette.Paper,
                             borderColor = when (cat) {
                                 ApparelCategory.HAT -> FantasyWardrobePalette.RoseDeep
@@ -478,7 +478,7 @@ fun CarrotWardrobeContent(
         // ==========================================
         // LEFT: Miracle Nikki Style Live Dressing Stage
         // ==========================================
-        CarrotFantasyWardrobePalette.Paper(
+        CarrotCreamCard(
             containerColor = FantasyWardrobePalette.Paper,
             borderColor = FantasyWardrobePalette.Border,
             borderWidth = 1.2.dp,
@@ -731,7 +731,7 @@ fun CarrotWardrobeContent(
             }
 
             // Top Workshop & Dismantle Status Bar
-            CarrotFantasyWardrobePalette.Paper(
+            CarrotCreamCard(
                 containerColor = Color(0xFFFFF4D9),
                 borderColor = if (totalDup > 0) JellyOrangeDark else CreamBorder,
                 borderWidth = if (totalDup > 0) 2.dp else 1.3.dp,
@@ -841,7 +841,7 @@ fun CarrotWardrobeContent(
                         val canSalvage = CosmeticSalvage.isCarrotOutfitSalvageable(profile, item.id)
                         val previewOutfitForItem = remember(item) { CarrotApparelCatalog.previewOutfitForItem(item) }
 
-                        CarrotFantasyWardrobePalette.Paper(
+                        CarrotCreamCard(
                             onClick = {
                                 // Swap ONLY this slot in the dressing room!
                                 when (item.category) {
