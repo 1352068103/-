@@ -1947,7 +1947,7 @@ class GameEngine(
 
             val blueInfo = equipSkillInfo(towerSouls, MitamaSet.BLUE_BUFF)
             if (blueInfo.first > 0f && tower.attackCount % 2 == 0) {
-                tower.cooldown *= if (blueInfo.second) 0.20f else 0.35f
+                tower.cooldown *= if (blueInfo.second) 0.42f else 0.50f
                 if (targetMonster != null) {
                     val starCount = if (blueInfo.second) 3 else 2
                     val starDmg = stats.damage * 0.60 * blueInfo.first
@@ -2631,8 +2631,8 @@ class GameEngine(
 
         val botrkInfo = equipSkillInfo(towerSouls, MitamaSet.GIANT_SLAYER)
         if (botrkInfo.first > 0f && monster.hp > 0.0) {
-            val pct = 0.055 * botrkInfo.first
-            val rawBotrk = (monster.hp * pct).coerceAtMost(stats.damage * (if (monster.bossType != null) 4.8 else 6.8) * botrkInfo.first)
+            val pct = 0.040 * botrkInfo.first
+            val rawBotrk = (monster.hp * pct).coerceAtMost(stats.damage * (if (monster.bossType != null) 3.2 else 4.0) * botrkInfo.first)
             if (rawBotrk > 1.0) {
                 applySecondaryDamage(monster, rawBotrk, DamageType.PHYSICAL, pierce, tower)
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 0.72f, 0xFFE53935, 0.18f, 0.18f))
@@ -2719,14 +2719,14 @@ class GameEngine(
             }
 
             val ludenInfo = equipSkillInfo(towerSouls, MitamaSet.RABADON)
-            val ludenFreq = if (ludenInfo.second) 1 else 2
+            val ludenFreq = 2
             if (ludenInfo.first > 0f && atkNum % ludenFreq == 0) {
                 val blastDmg = stats.damage * 1.45 * ludenInfo.first
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 1.85f, 0xFF7C3AED, 0.34f, 0.34f))
                 monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 1.85f }.forEach { other ->
                     applySecondaryDamage(other, blastDmg, DamageType.MAGIC, pierce, tower)
                 }
-                val missileCount = if (ludenInfo.second) 6 else 4
+                val missileCount = if (ludenInfo.second) 5 else 4
                 val missileDmg = stats.damage * 0.45 * ludenInfo.first
                 monsters.filter { it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= 3.3f }
                     .sortedBy { it.id == monster.id }
@@ -2810,7 +2810,7 @@ class GameEngine(
 
             val thievesInfo = equipSkillInfo(towerSouls, MitamaSet.THIEVES_GLOVES)
             if (thievesInfo.first > 0f) {
-                val rolls = if (thievesInfo.second) 2 else 1
+                val rolls = 1
                 repeat(rolls) {
                     when (Random.nextInt(4)) {
                         0 -> if (monster.hp > 0.0) {
