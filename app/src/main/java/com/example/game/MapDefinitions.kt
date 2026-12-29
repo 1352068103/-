@@ -28,10 +28,10 @@ object MapDefinitions {
         val cols = 22
         val rows = 7
         val northRoute = buildPath(
-            listOf(0 to 1, 4 to 1, 4 to 5, 10 to 5, 10 to 1, 16 to 1, 16 to 3, 21 to 3)
+            listOf(0 to 1, 5 to 1, 5 to 0, 11 to 0, 11 to 2, 17 to 2, 17 to 3, 21 to 3)
         )
         val southRoute = buildPath(
-            listOf(0 to 5, 7 to 5, 7 to 1, 13 to 1, 13 to 5, 18 to 5, 18 to 3, 21 to 3)
+            listOf(0 to 5, 4 to 5, 4 to 6, 10 to 6, 10 to 4, 16 to 4, 16 to 3, 17 to 3, 21 to 3)
         )
         val paths = listOf(northRoute, southRoute)
         val pathSet = paths.flatten().toSet()
@@ -73,7 +73,7 @@ object MapDefinitions {
             listOf(1 to 1, 2 to 1, 1 to 5, 2 to 5).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(19 to 3, 20 to 3, 11 to 1, 12 to 1).forEach {
+            listOf(14 to 2, 15 to 2, 13 to 4, 14 to 4).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -95,8 +95,8 @@ object MapDefinitions {
         GameMapDef(
             id = "sakura_garden",
             name = "阳光果园",
-            subtitle = "双路交叉螺旋 · 3座孤岛穿插交锋",
-            mechanicTag = "🏔️ 双路交叉 · 拆紫晶解锁聚能法阵",
+            subtitle = "双路错层编织 · 右侧汇流守萝卜",
+            mechanicTag = "🏔️ 双路错层夹击 · 中段留出建塔火力区",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -118,10 +118,10 @@ object MapDefinitions {
         val cols = 23
         val rows = 7
         val westPincer = buildPath(
-            listOf(0 to 0, 8 to 0, 8 to 2, 2 to 2, 2 to 6, 9 to 6, 9 to 4, 11 to 4, 11 to 3)
+            listOf(0 to 1, 5 to 1, 5 to 3, 9 to 3, 9 to 1, 13 to 1, 13 to 3, 11 to 3)
         )
         val eastPincer = buildPath(
-            listOf(22 to 6, 14 to 6, 14 to 4, 20 to 4, 20 to 0, 13 to 0, 13 to 2, 11 to 2, 11 to 3)
+            listOf(22 to 5, 17 to 5, 17 to 3, 14 to 3, 14 to 5, 10 to 5, 10 to 3, 11 to 3)
         )
         val paths = listOf(westPincer, eastPincer)
         val pathSet = paths.flatten().toSet()
@@ -160,10 +160,10 @@ object MapDefinitions {
         val obstacleSet = obstacles.map { it.first to it.second }.toSet()
 
         val conveyors = buildMap {
-            listOf(4 to 2, 5 to 2, 17 to 4, 18 to 4).forEach {
+            listOf(2 to 1, 3 to 1, 19 to 5, 18 to 5).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(5 to 6, 6 to 6, 16 to 0, 17 to 0).forEach {
+            listOf(7 to 3, 8 to 3, 15 to 3, 16 to 3).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -185,8 +185,8 @@ object MapDefinitions {
         GameMapDef(
             id = "golden_desert",
             name = "黄金沙洲",
-            subtitle = "东西双龙夹击 · 守卫中央绿洲之心",
-            mechanicTag = "🪙 黄金矿脉打金 · 绿洲两侧暗藏狂怒熔台",
+            subtitle = "双翼回环夹击 · 中央矿脉争夺战",
+            mechanicTag = "🪙 双侧错位绕行 · 金矿高地控制中段",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -207,15 +207,15 @@ object MapDefinitions {
     val FROST_VALLEY: GameMapDef = run {
         val cols = 23
         val rows = 7
-        val finalGauntlet = listOf(12 to 3, 15 to 3, 15 to 1, 19 to 1, 19 to 5, 21 to 5, 21 to 3)
+        val finalGauntlet = listOf(19 to 3, 21 to 3)
         val northRoute = buildPath(
-            listOf(3 to 0, 3 to 2, 8 to 2, 8 to 0, 12 to 0, 12 to 3) + finalGauntlet.drop(1)
+            listOf(3 to 0, 3 to 1, 8 to 1, 8 to 0, 14 to 0, 14 to 2, 19 to 2, 19 to 3, 21 to 3)
         )
         val westRoute = buildPath(
-            listOf(0 to 3, 5 to 3, 5 to 4, 9 to 4, 9 to 3, 12 to 3) + finalGauntlet.drop(1)
+            listOf(0 to 3, 5 to 3, 5 to 5, 11 to 5, 11 to 3, 16 to 3, 16 to 4, 21 to 4, 21 to 3)
         )
         val southRoute = buildPath(
-            listOf(3 to 6, 3 to 5, 7 to 5, 7 to 6, 12 to 6, 12 to 3) + finalGauntlet.drop(1)
+            listOf(2 to 6, 2 to 4, 4 to 4, 4 to 6, 12 to 6, 12 to 5, 17 to 5, 17 to 3, 21 to 3)
         )
         val paths = listOf(northRoute, westRoute, southRoute)
         val pathSet = paths.flatten().toSet()
@@ -253,10 +253,10 @@ object MapDefinitions {
         val obstacleSet = obstacles.map { it.first to it.second }.toSet()
 
         val conveyors = buildMap {
-            listOf(9 to 0, 10 to 0, 9 to 6, 10 to 6).forEach {
+            listOf(5 to 1, 6 to 1, 6 to 6, 7 to 6).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(16 to 1, 17 to 1, 19 to 3, 19 to 4).forEach {
+            listOf(15 to 3, 16 to 3, 18 to 3, 19 to 3).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -278,8 +278,8 @@ object MapDefinitions {
         GameMapDef(
             id = "frost_valley",
             name = "冰晶雪谷",
-            subtitle = "北西南三路星芒 · 单核节点交汇",
-            mechanicTag = "🔮 交汇处双聚能法阵 · 高地重炮防线",
+            subtitle = "三路分层推进 · 末段汇入冰晶关口",
+            mechanicTag = "🔮 三路各自成线 · 共享末段形成终极火力区",
             cols = cols,
             rows = rows,
             paths = paths,
@@ -301,7 +301,7 @@ object MapDefinitions {
         val cols = 22
         val rows = 7
         val spiralRoute = buildPath(
-            listOf(1 to 0, 19 to 0, 19 to 6, 2 to 6, 2 to 2, 16 to 2, 16 to 4, 7 to 4, 7 to 3, 11 to 3)
+            listOf(0 to 3, 4 to 3, 4 to 0, 10 to 0, 10 to 2, 6 to 2, 6 to 5, 12 to 5, 12 to 3, 17 to 3, 17 to 6, 21 to 6)
         )
         val paths = listOf(spiralRoute)
         val pathSet = paths.flatten().toSet()
@@ -340,10 +340,10 @@ object MapDefinitions {
         val obstacleSet = obstacles.map { it.first to it.second }.toSet()
 
         val conveyors = buildMap {
-            listOf(9 to 0, 10 to 0, 11 to 0, 10 to 6, 11 to 6).forEach {
+            listOf(7 to 0, 8 to 0, 9 to 0, 8 to 5, 9 to 5, 10 to 5).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(10 to 2, 11 to 2, 12 to 2, 9 to 4, 10 to 4).forEach {
+            listOf(8 to 2, 7 to 2, 14 to 3, 15 to 3).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -365,7 +365,7 @@ object MapDefinitions {
         GameMapDef(
             id = "sakura_sanctuary",
             name = "樱花秘境",
-            subtitle = "双环落英螺旋 · 71格超长盘旋迷阵",
+            subtitle = "单线折返长廊 · 上下双层火力走廊",
             mechanicTag = "🌸 71格长螺旋 · 孤狼狙击高地与逆流减速阵",
             cols = cols,
             rows = rows,
@@ -387,10 +387,10 @@ object MapDefinitions {
     val VOLCANO_FORTRESS: GameMapDef = run {
         val cols = 23
         val rows = 7
-        val nwSiege = buildPath(listOf(0 to 0, 10 to 0, 10 to 2, 4 to 2, 4 to 3, 11 to 3))
-        val swSiege = buildPath(listOf(0 to 6, 10 to 6, 10 to 4, 4 to 4, 4 to 3, 11 to 3))
-        val neSiege = buildPath(listOf(22 to 0, 12 to 0, 12 to 2, 18 to 2, 18 to 3, 11 to 3))
-        val seSiege = buildPath(listOf(22 to 6, 12 to 6, 12 to 4, 18 to 4, 18 to 3, 11 to 3))
+        val nwSiege = buildPath(listOf(0 to 0, 5 to 0, 5 to 2, 9 to 2, 9 to 3, 11 to 3))
+        val swSiege = buildPath(listOf(0 to 6, 5 to 6, 5 to 4, 9 to 4, 9 to 3, 11 to 3))
+        val neSiege = buildPath(listOf(22 to 0, 17 to 0, 17 to 2, 13 to 2, 13 to 3, 11 to 3))
+        val seSiege = buildPath(listOf(22 to 6, 17 to 6, 17 to 4, 13 to 4, 13 to 3, 11 to 3))
         val paths = listOf(nwSiege, swSiege, neSiege, seSiege)
         val pathSet = paths.flatten().toSet()
 
@@ -426,10 +426,10 @@ object MapDefinitions {
         val obstacleSet = obstacles.map { it.first to it.second }.toSet()
 
         val conveyors = buildMap {
-            listOf(5 to 0, 6 to 0, 5 to 6, 6 to 6, 16 to 0, 17 to 0, 16 to 6, 17 to 6).forEach {
+            listOf(2 to 0, 3 to 0, 19 to 6, 18 to 6, 2 to 6, 3 to 6, 19 to 0, 18 to 0).forEach {
                 if (it in pathSet) put(it, ConveyorKind.BOOST)
             }
-            listOf(7 to 3, 8 to 3, 9 to 3, 13 to 3, 14 to 3, 15 to 3).forEach {
+            listOf(7 to 2, 8 to 2, 14 to 2, 15 to 2, 7 to 4, 8 to 4, 14 to 4, 15 to 4).forEach {
                 if (it in pathSet) put(it, ConveyorKind.REVERSE)
             }
         }
@@ -451,8 +451,8 @@ object MapDefinitions {
         GameMapDef(
             id = "volcano_fortress",
             name = "熔岩堡垒",
-            subtitle = "四角围攻王座 · 东西熔岩双桥决战",
-            mechanicTag = "🌋 四面围城 · 双狂怒熔台+逆流火桥",
+            subtitle = "四角分进合击 · 中央熔核决战",
+            mechanicTag = "🌋 四路分层推进 · 中央熔核汇流",
             cols = cols,
             rows = rows,
             paths = paths,
