@@ -168,11 +168,14 @@ object MapDefinitions {
             }
         }
 
+        // Keep these four strategic tiles in the open pockets beside both routes.
+        // The previous coordinates landed on route tiles and were filtered out,
+        // leaving this map without any visible terrain bonuses.
         val terrainTiles = mapOf(
-            (5 to 1) to TerrainTileKind.GOLD_VEIN,
-            (17 to 5) to TerrainTileKind.GOLD_VEIN,
-            (6 to 3) to TerrainTileKind.HIGH_GROUND,
-            (16 to 3) to TerrainTileKind.HIGH_GROUND
+            (6 to 2) to TerrainTileKind.GOLD_VEIN,
+            (7 to 2) to TerrainTileKind.HIGH_GROUND,
+            (15 to 2) to TerrainTileKind.HIGH_GROUND,
+            (16 to 2) to TerrainTileKind.GOLD_VEIN
         ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstacleSet }
 
         val hiddenTerrainTiles = mapOf(
