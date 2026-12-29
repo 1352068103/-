@@ -48,6 +48,22 @@ class RelicReworkTest {
     }
 
     @Test
+    fun `legacy dormant relics now carry working profiles and stale curses are reclassified`() {
+        val profiled = RelicCatalog.ALL.count { relic ->
+            relic.atkPct != 0f || relic.ratePct != 0f || relic.rangePct != 0f ||
+                relic.critRatePct != 0f || relic.critDamagePct != 0f || relic.piercePct != 0f ||
+                relic.goldPct != 0f || relic.auraPct != 0f || relic.splashPct != 0f || relic.controlPct != 0f
+        }
+        assertEquals(79, profiled)
+        val byId = RelicCatalog.ALL.associateBy { it.id }
+        assertEquals(RelicRarity.EPIC, byId.getValue(RelicId.CURSED_GREED).rarity)
+        assertEquals(RelicRarity.EPIC, byId.getValue(RelicId.NIGHTMARE_PACT).rarity)
+        assertEquals(RelicRarity.EPIC, byId.getValue(RelicId.BLOOD_PACT).rarity)
+        assertEquals(RelicRarity.CURSED, byId.getValue(RelicId.DEBT_TO_POWER).rarity)
+        assertTrue(byId.getValue(RelicId.DEBT_TO_POWER).desc.contains("生命上限 -20%"))
+    }
+
+    @Test
     fun `draft offers three different relics and never repeats a cursed relic`() {
         repeat(30) {
             val early = RelicCatalog.pickThree(wave = 1)
