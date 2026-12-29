@@ -1660,7 +1660,14 @@ class GameEngine(
             }
             else -> Unit
         }
-        onSfx(GameSfx.BOSS_WARN)
+        onSfx(
+            when (m.kind) {
+                MonsterKind.FAST -> GameSfx.SHOOT_POP
+                MonsterKind.ARMORED, MonsterKind.SHIELDED -> GameSfx.SHIELD_HIT
+                MonsterKind.ELITE -> GameSfx.BOSS_WARN
+                else -> GameSfx.MONSTER_HIT
+            }
+        )
     }
 
     private fun triggerBossSkill(m: Monster, boss: BossType) {
