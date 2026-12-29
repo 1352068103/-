@@ -297,7 +297,7 @@ object RelicCatalog {
         val legacyDormant = relic.id !in setOf(RelicId.SHATTER_ICE_NOVA, RelicId.CONDUCTIVE_CHAIN, RelicId.PLAGUE_SPREAD, RelicId.LONE_WOLF, RelicId.ELITE_SQUAD, RelicId.EXECUTIONER, RelicId.SHIELD_BREAKER, RelicId.KNOCKBACK_GALE, RelicId.ECHO_CAST, RelicId.ARCANE_OVERLOAD, RelicId.CHEAP_UPGRADE, RelicId.WAVE_INTEREST, RelicId.BOSS_SLAYER, RelicId.SPLASH_AMP, RelicId.AURA_OVERDRIVE, RelicId.FAST_LEVELING, RelicId.RADISH_AEGIS, RelicId.CHRONO_RIFT, RelicId.CURSED_GLASS_CANNON, RelicId.CURSED_BLOOD_BOUNTY, RelicId.CURSED_IRON_TRIAL)
         val nextDesc = when {
             relic.id == RelicId.DEBT_TO_POWER -> "禁忌：全塔伤害 +35%，萝卜生命上限 -20%。"
-            legacyDormant -> "重制效果：" + parts.joinToString("、")
+            legacyDormant -> "重制效果（永久属性）：" + parts.joinToString("、")
             else -> relic.desc
         }
         return relic.copy(
