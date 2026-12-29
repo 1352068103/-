@@ -755,12 +755,22 @@ class GameEngine(
         val evoMegaAura = tower.evolutionStacks(TowerEvolution.MEGA_AURA)
         val evoGoldRain = tower.evolutionStacks(TowerEvolution.GOLD_RAIN)
         val evoWarDrum = tower.evolutionStacks(TowerEvolution.WAR_DRUM)
+        val tailoredEvos = tower.evolutions.filter { it.ownerType == tower.type }
+        val tailoredDamage = tailoredEvos.sumOf { it.damagePct.toDouble() }.toFloat()
+        val tailoredRate = tailoredEvos.sumOf { it.ratePct.toDouble() }.toFloat()
+        val tailoredRange = tailoredEvos.sumOf { it.rangePct.toDouble() }.toFloat()
+        val tailoredCritRate = tailoredEvos.sumOf { it.critRatePct.toDouble() }.toFloat()
+        val tailoredCritDamage = tailoredEvos.sumOf { it.critDamagePct.toDouble() }.toFloat()
+        val tailoredPierce = tailoredEvos.sumOf { it.piercePct.toDouble() }.toFloat()
+        val tailoredSplash = tailoredEvos.sumOf { it.splashPct.toDouble() }.toFloat()
+        val tailoredGold = tailoredEvos.sumOf { it.goldPct.toDouble() }.toFloat()
+        val tailoredAura = tailoredEvos.sumOf { it.auraPct.toDouble() }.toFloat()
 
         val eventSpdBonus = if (activeWaveEvent == WaveEvent.HASTE_STORM) 0.35f else 0f
         val eventCritBonus = if (activeWaveEvent == WaveEvent.CRIT_PARTY) 0.25f else 0f
         val eventCritDmgBonus = if (activeWaveEvent == WaveEvent.CRIT_PARTY) 0.35f else 0f
 
-        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + permAura + supSynAmp + evoMegaAura * 0.50f
+        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + permAura + supSynAmp + evoMegaAura * 0.50f + tailoredAura
         val overdriveAmp = if (tower.overdriveTimer > 0f) 1.7f else 1f
         val selfAuraAmp = (1f + mitama.auraAmp + relicAuraOverdrive) * overdriveAmp
 
@@ -835,35 +845,35 @@ class GameEngine(
             else -> 0f
         }
 
-        val rawCritRate = 0.05f + relicCrit + sumCritRate + mitama.critRate + comboCritBonus + mixCritBonus + eventCritBonus + evoCritCannon * 0.24f
+        val rawCritRate = 0.05f + relicCrit + sumCritRate + mitama.critRate + comboCritBonus + mixCritBonus + eventCritBonus + evoCritCannon * 0.24f + tailoredCritRate
         val totalCritRate = rawCritRate.coerceIn(0f, 1f)
         val excessCrit = (rawCritRate - 1f).coerceAtLeast(0f)
         val convInfo = equipSkillInfo(souls, MitamaSet.CRIT_CONVERTER)
         val critConvBonus = if (convInfo.first > 0f) excessCrit * (3.0f * convInfo.first) else 0f
-        val totalCritDmg = 1.6f + relicCritDmg + sumCritDmg + mitama.critDmg + eventCritDmgBonus + evoCritCannon * 0.70f
+        val totalCritDmg = 1.6f + relicCritDmg + sumCritDmg + mitama.critDmg + eventCritDmgBonus + evoCritCannon * 0.70f + tailoredCritDamage
 
         val baseDmg = BalanceFormulas.towerDamageAtLevel(type.baseDamage, tower.level)
         val supportGoldRainAtk = if (type.category == TowerCategory.SUPPORT) evoGoldRain * 0.30f else 0f
-        val totalDmg = baseDmg * (1f + relicAtk + sumAtk + comboAtkBonus + atkSynBonus + evoShatter * 0.48f + evoBlast * 0.38f + critConvBonus + supportGoldRainAtk).coerceAtLeast(0.3f) * overdriveDmgMult
+        val totalDmg = baseDmg * (1f + relicAtk + sumAtk + comboAtkBonus + atkSynBonus + evoShatter * 0.48f + evoBlast * 0.38f + tailoredDamage + critConvBonus + supportGoldRainAtk).coerceAtLeast(0.3f) * overdriveDmgMult
 
         val baseRate = BalanceFormulas.towerRateAtLevel(type.attackRate, tower.level)
         val debuffMult = if (tower.slowAuraTimer > 0f) (1f - tower.slowAuraFactor).coerceAtLeast(0.35f) else 1f
         val maxAllowedRate = maxOf(type.attackRate * 3.1f, 4.5f)
-        val totalRate = (baseRate * (1f + relicSpd + sumSpd + comboSpdBonus + eventSpdBonus + evoPulse * 0.40f + evoRapid * 0.38f).coerceAtLeast(0.4f) * debuffMult * overdriveRateMult)
+        val totalRate = (baseRate * (1f + relicSpd + sumSpd + comboSpdBonus + eventSpdBonus + evoPulse * 0.40f + evoRapid * 0.38f + tailoredRate).coerceAtLeast(0.4f) * debuffMult * overdriveRateMult)
             .coerceAtMost(maxAllowedRate)
 
         val rawRange = if (type.emitsAura) {
             getAuraRangeTiles(tower)
         } else {
-            type.rangeTiles * (1f + relicReach + sumRange + mitama.rangePct + evoShatter * 0.22f + evoRapid * 0.18f)
+            type.rangeTiles * (1f + relicReach + sumRange + mitama.rangePct + evoShatter * 0.22f + evoRapid * 0.18f + tailoredRange)
         }
         val maxAllowedRange = if (type.emitsAura) 5.5f else maxOf(type.rangeTiles * 1.90f, type.rangeTiles + 3.0f)
         val totalRange = rawRange.coerceAtMost(maxAllowedRange)
 
-        val totalPierce = (type.basePierce + relicPierce + sumPierce + mitama.pierce + evoRapid * 0.12f + overdrivePierceBonus)
+        val totalPierce = (type.basePierce + relicPierce + sumPierce + mitama.pierce + evoRapid * 0.12f + tailoredPierce + overdrivePierceBonus)
             .coerceIn(0f, 0.75f)
 
-        val goldBonus = permGold + comboGoldBonus + mixGoldBonus + mitama.goldBonus + cursedBountyStacks * 0.55f + evoGoldRain * 0.40f + (terrainGoldPerHit * 0f)
+        val goldBonus = permGold + comboGoldBonus + mixGoldBonus + mitama.goldBonus + cursedBountyStacks * 0.55f + evoGoldRain * 0.40f + tailoredGold + (terrainGoldPerHit * 0f)
 
         return ComputedTowerStats(
             damage = totalDmg,
@@ -2190,7 +2200,8 @@ class GameEngine(
 
         when {
             tower.type.isPulse -> {
-                val r = if (tower.type.emitsAura) stats.rangeTiles else stats.rangeTiles * splashRadiusAmp * (1f + evoBlast * 0.38f)
+                val tailoredSplash = tower.evolutions.filter { it.ownerType == tower.type }.sumOf { it.splashPct.toDouble() }.toFloat()
+                val r = if (tower.type.emitsAura) stats.rangeTiles else stats.rangeTiles * splashRadiusAmp * (1f + evoBlast * 0.38f + tailoredSplash)
                 rings.add(RingEffect(nextId(), tx, ty, r, tower.type.accentHex, 0.34f, 0.34f))
                 val targets = monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= r }
                 val clusterMult = if (clusterStacks > 0) 1.0 + (targets.size - 1).coerceIn(0, 6) * 0.14 * clusterStacks else 1.0
@@ -2372,7 +2383,8 @@ class GameEngine(
                 if (p.type.splashRadiusTiles > 0f && stats != null && tower != null) {
                     val evoBlast = tower.evolutionStacks(TowerEvolution.BLAST_EXPAND)
                     val clusterStacks = tower.evolutionStacks(TowerEvolution.CLUSTER_CORE)
-                    val r = p.type.splashRadiusTiles * splashRadiusAmp * (1f + evoBlast * 0.38f)
+                    val tailoredSplash = tower.evolutions.filter { it.ownerType == tower.type }.sumOf { it.splashPct.toDouble() }.toFloat()
+                    val r = p.type.splashRadiusTiles * splashRadiusAmp * (1f + evoBlast * 0.38f + tailoredSplash)
                     rings.add(RingEffect(nextId(), p.targetX, p.targetY, r, p.type.accentHex, 0.28f, 0.28f))
 
                     // Spawn persistent Ground Zones for FLAME_CANNON (NAPALM) & FROST_ORB (MUD)!
