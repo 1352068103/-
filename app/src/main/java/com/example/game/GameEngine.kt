@@ -1855,7 +1855,7 @@ class GameEngine(
             if (sunfireInfo.first > 0f && allowMonsters) {
                 tower.sunfireTimer -= dt
                 if (tower.sunfireTimer <= 0f) {
-                    tower.sunfireTimer = if (sunfireInfo.second) 1.5f else 2.2f
+                    tower.sunfireTimer = 2.2f
                     val nearby = monsters.filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= 2.8f }
                     if (nearby.isNotEmpty()) {
                         rings.add(RingEffect(nextId(), tx, ty, 2.8f, 0xFFF97316, 0.38f, 0.38f))
@@ -1963,7 +1963,7 @@ class GameEngine(
 
             val shojinInfo = equipSkillInfo(towerSouls, MitamaSet.SHOJIN)
             if (shojinInfo.first > 0f && targetMonster != null &&
-                Random.nextFloat() < (if (shojinInfo.second) 0.60f else 0.40f)
+                Random.nextFloat() < (if (shojinInfo.second) 0.45f else 0.40f)
             ) {
                 tower.cooldown *= 0.72f
                 val waveDmg = stats.damage * 0.95 * shojinInfo.first
