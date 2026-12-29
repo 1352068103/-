@@ -724,11 +724,19 @@ class GameEngine(
         val cursedCannonStacks = RelicCatalog.totalStacks(relics, RelicId.CURSED_GLASS_CANNON)
         val cursedBountyStacks = RelicCatalog.totalStacks(relics, RelicId.CURSED_BLOOD_BOUNTY)
 
-        val relicAtk = permAtk + terrainAtk + loneWolfAtk + cursedCannonStacks * 0.55f + mitama.atkPct
-        val relicSpd = permSpd + terrainSpd + squadSpd + cursedCannonStacks * 0.20f + mitama.atkSpdPct
-        val relicCrit = permCrit + terrainCrit + (if (tower.overdriveTimer > 0f && RelicCatalog.totalStacks(relics, RelicId.ARCANE_OVERLOAD) > 0) 0.50f else 0f)
-        val relicCritDmg = permCritDmg + terrainCritDmg + squadCritDmg + cursedBountyStacks * 0.40f
-        val relicPierce = permPierce + terrainPierce + bossSlayerPierce
+        val genericRelicAtk = relics.sumOf { it.atkPct.toDouble() * it.stacks }.toFloat()
+        val genericRelicRate = relics.sumOf { it.ratePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicRange = relics.sumOf { it.rangePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicCrit = relics.sumOf { it.critRatePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicCritDamage = relics.sumOf { it.critDamagePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicPierce = relics.sumOf { it.piercePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicGold = relics.sumOf { it.goldPct.toDouble() * it.stacks }.toFloat()
+        val genericRelicAura = relics.sumOf { it.auraPct.toDouble() * it.stacks }.toFloat()
+        val relicAtk = permAtk + terrainAtk + loneWolfAtk + cursedCannonStacks * 0.55f + genericRelicAtk + mitama.atkPct
+        val relicSpd = permSpd + terrainSpd + squadSpd + cursedCannonStacks * 0.20f + genericRelicRate + mitama.atkSpdPct
+        val relicCrit = permCrit + terrainCrit + genericRelicCrit + (if (tower.overdriveTimer > 0f && RelicCatalog.totalStacks(relics, RelicId.ARCANE_OVERLOAD) > 0) 0.50f else 0f)
+        val relicCritDmg = permCritDmg + terrainCritDmg + squadCritDmg + cursedBountyStacks * 0.40f + genericRelicCritDamage
+        val relicPierce = permPierce + terrainPierce + bossSlayerPierce + genericRelicPierce
         val relicReach = permReach + terrainRange + loneWolfRange
 
         val synergies = computeActiveSynergies()
@@ -770,7 +778,7 @@ class GameEngine(
         val eventCritBonus = if (activeWaveEvent == WaveEvent.CRIT_PARTY) 0.25f else 0f
         val eventCritDmgBonus = if (activeWaveEvent == WaveEvent.CRIT_PARTY) 0.35f else 0f
 
-        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + permAura + supSynAmp + evoMegaAura * 0.50f + tailoredAura
+        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + genericRelicAura + permAura + supSynAmp + evoMegaAura * 0.50f + tailoredAura
         val overdriveAmp = if (tower.overdriveTimer > 0f) 1.7f else 1f
         val selfAuraAmp = (1f + mitama.auraAmp + relicAuraOverdrive) * overdriveAmp
 
@@ -865,7 +873,7 @@ class GameEngine(
         val rawRange = if (type.emitsAura) {
             getAuraRangeTiles(tower)
         } else {
-            type.rangeTiles * (1f + relicReach + sumRange + mitama.rangePct + evoShatter * 0.22f + evoRapid * 0.18f + tailoredRange)
+            type.rangeTiles * (1f + relicReach + genericRelicRange + sumRange + mitama.rangePct + evoShatter * 0.22f + evoRapid * 0.18f + tailoredRange)
         }
         val maxAllowedRange = if (type.emitsAura) 5.5f else maxOf(type.rangeTiles * 1.90f, type.rangeTiles + 3.0f)
         val totalRange = rawRange.coerceAtMost(maxAllowedRange)
@@ -873,7 +881,7 @@ class GameEngine(
         val totalPierce = (type.basePierce + relicPierce + sumPierce + mitama.pierce + evoRapid * 0.12f + tailoredPierce + overdrivePierceBonus)
             .coerceIn(0f, 0.75f)
 
-        val goldBonus = permGold + comboGoldBonus + mixGoldBonus + mitama.goldBonus + cursedBountyStacks * 0.55f + evoGoldRain * 0.40f + tailoredGold + (terrainGoldPerHit * 0f)
+        val goldBonus = permGold + comboGoldBonus + mixGoldBonus + mitama.goldBonus + cursedBountyStacks * 0.55f + genericRelicGold + evoGoldRain * 0.40f + tailoredGold + (terrainGoldPerHit * 0f)
 
         return ComputedTowerStats(
             damage = totalDmg,
