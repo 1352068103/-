@@ -2995,7 +2995,8 @@ class GameEngine(
         val resist = if (MonsterAffix.HASTE_RESIST in monster.affixes) 0.55f else 1.0f
         val unstoppable = MonsterAffix.UNSTOPPABLE in monster.affixes
         val tailoredControl = tower.evolutions.filter { it.ownerType == tower.type }.sumOf { it.controlPct.toDouble() }.toFloat()
-        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f + tailoredControl
+        val genericControl = relics.sumOf { it.controlPct.toDouble() * it.stacks }.toFloat()
+        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f + tailoredControl + genericControl
 
         val vulnEvo = tower.evolutionStacks(TowerEvolution.VULN_CURSE)
         if (vulnEvo > 0) {
