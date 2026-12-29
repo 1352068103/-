@@ -61,6 +61,16 @@ class MapLayoutTest {
     }
 
     @Test
+    fun `cataclysm march is a genuinely long single-front siege route`() {
+        val map = MapDefinitions.CATACLYSM_MARCH
+        assertEquals("cataclysm_march", map.id)
+        assertEquals(1, map.paths.size)
+        assertTrue("Expedition route should exceed 65 tiles", map.path.size >= 65)
+        assertTrue("Expedition should have enough build lanes", map.rows >= 9)
+        assertEquals(map.path.size, map.path.toSet().size)
+    }
+
+    @Test
     fun `four corner fortress routes have equal travel length`() {
         val lengths = MapDefinitions.VOLCANO_FORTRESS.paths.map { it.size }
         assertEquals(4, lengths.size)
