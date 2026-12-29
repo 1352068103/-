@@ -18,7 +18,8 @@ enum class DifficultyMode(
 ) {
     STANDARD("标准模式", "稳步攀升 · 策略考验", 1.15, 1.0, 1.0f, 1.0f, 0xFF26A65B),
     CHALLENGE("勇者挑战", "血甲+65% · 词条提前 · 奖励×1.4", 1.65, 1.35, 1.08f, 1.4f, 0xFFFF8C24),
-    INFERNO("炼狱无尽", "血甲×2.4 · 移速+16% · 奖励×2.0", 2.40, 1.75, 1.16f, 2.0f, 0xFFE63946)
+    INFERNO("炼狱无尽", "血甲×2.4 · 移速+16% · 奖励×2.0", 2.40, 1.75, 1.16f, 2.0f, 0xFFE63946),
+    SIEGE("灾厄远征", "超长路线 · 怪潮围塔 · 防御塔会被摧毁", 3.20, 2.15, 1.22f, 2.5f, 0xFF9B2226)
 }
 
 enum class TerrainTileKind(
@@ -701,6 +702,7 @@ data class Monster(
     var frenzyTimer: Float = 0f,
     var damageReductionTimer: Float = 0f,
     var warlordBoosted: Boolean = false,
+    var siegeAttackCooldown: Float = 0.65f,
     val isSummoned: Boolean = false,
     val pathIndex: Int = 0,
     var poleVaultUsed: Boolean = false,
@@ -876,7 +878,10 @@ data class TowerInstance(
     var evolutions: List<TowerEvolution> = emptyList(),
     var warDrumTimer: Float = 4.5f,
     var attackCount: Int = 0,
-    var sunfireTimer: Float = 1.8f
+    var sunfireTimer: Float = 1.8f,
+    var durability: Double = 240.0,
+    var maxDurability: Double = 240.0,
+    var siegeRecoveryDelay: Float = 0f
 ) {
     /** Tower unlocks evolutions earlier at Lv.4 and Lv.8! */
     fun unlockedEvolutionCount(): Int = (if (level >= 4) 1 else 0) + (if (level >= 8) 1 else 0)

@@ -203,7 +203,8 @@ class GameEngine(
         spawnQueue.clear()
         bossTypeQueue.clear()
         val formation = nextWaveFormation
-        val count = BalanceFormulas.monsterCountForWave(wave)
+        val baseCount = BalanceFormulas.monsterCountForWave(wave)
+        val count = if (difficulty == DifficultyMode.SIEGE) (baseCount * 1.55f).roundToInt().coerceAtLeast(baseCount + 8) else baseCount
         val isBossWave = wave % 10 == 0
         val shieldMinWave = shieldMonsterMinWave(difficulty)
         val bossCountForWave = rollWaveBossCount(wave)
@@ -376,7 +377,9 @@ class GameEngine(
             gx = gx,
             gy = gy,
             level = 1,
-            totalInvestedGold = type.cost
+            totalInvestedGold = type.cost,
+            durability = 240.0 + type.cost * 0.55,
+            maxDurability = 240.0 + type.cost * 0.55
         )
         towers.add(tower)
         val terrain = getTerrainAt(gx, gy)
@@ -403,6 +406,9 @@ class GameEngine(
         gold -= cost
         tower.level += 1
         tower.totalInvestedGold += cost
+        val durabilityGain = tower.maxDurability * 0.12
+        tower.maxDurability += durabilityGain
+        tower.durability = (tower.durability + durabilityGain).coerceAtMost(tower.maxDurability)
         tower.pulseAnim = 1f
         rings.add(RingEffect(nextId(), tower.gx + 0.5f, tower.gy + 0.5f, 1.5f, 0xFFF5C542, 0.42f, 0.42f))
         spawnFloatingText(tower.gx + 0.5f, tower.gy + 0.1f, "Lv.${tower.level}", 0xFFF5C542, true)
@@ -1096,6 +1102,7 @@ class GameEngine(
                 // Swarms arrive in rapid bursts; armor advances in deliberate heavy waves;
                 // shield and elite formations keep pressure between those extremes.
                 val baseInterval = when {
+                    difficulty == DifficultyMode.SIEGE -> 0.28f
                     kind == MonsterKind.SWARM -> 0.23f
                     wave % 10 == 0 -> 0.54f
                     nextWaveFormation == WaveFormation.RUSH_SWARM -> 0.29f
@@ -1110,7 +1117,7 @@ class GameEngine(
                     3 -> 0.78f
                     else -> 0.72f
                 }
-                spawnTimer = baseInterval * multiScale
+                spawnTimer = baseInterval * multiScale * if (difficulty == DifficultyMode.SIEGE) 0.78f else 1f
             }
         }
 
@@ -1401,6 +1408,23 @@ class GameEngine(
     }
 
     private fun updateMonsters(dt: Float) {
+        if (difficulty == DifficultyMode.SIEGE) {
+
+        // Enemies can stop beside a tower and batter it down in the siege expedition.
+        towers.toList().forEach { tower ->
+            val underAttack = monsters.any {
+                it.hp > 0.0 && hypot(it.x - (tower.gx + 0.5f), it.y - (tower.gy + 0.5f)) <= 1.18f
+            }
+            if (underAttack) {
+                tower.siegeRecoveryDelay = 4.5f
+            } else if (tower.siegeRecoveryDelay > 0f) {
+                tower.siegeRecoveryDelay = (tower.siegeRecoveryDelay - dt).coerceAtLeast(0f)
+            } else if (tower.durability < tower.maxDurability) {
+                tower.durability = (tower.durability + tower.maxDurability * 0.035 * dt).coerceAtMost(tower.maxDurability)
+            }
+        }
+
+        }
         monsters.forEach { it.warlordBoosted = false }
         val warlords = monsters.filter { MonsterAffix.WARLORD_AURA in it.affixes }
         for (wl in warlords) {
@@ -1564,6 +1588,45 @@ class GameEngine(
 
             val mPath = map.paths[m.pathIndex.coerceIn(0, map.paths.lastIndex)]
             val maxProg = (mPath.size - 1).toFloat()
+
+            if (difficulty == DifficultyMode.SIEGE) {
+                val siegeTarget = towers
+                    .filter { it.durability > 0.0 }
+                    .minByOrNull { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) }
+                if (siegeTarget != null) {
+                    val distance = hypot(siegeTarget.gx + 0.5f - m.x, siegeTarget.gy + 0.5f - m.y)
+                    if (distance <= 1.18f) {
+                        m.siegeAttackCooldown -= dt
+                        if (m.siegeAttackCooldown <= 0f) {
+                            val siegeDamage = ((m.kind.coreDamage) * 8.0 + wave * 1.25)
+                                .coerceAtLeast(10.0)
+                            siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
+                            siegeTarget.siegeRecoveryDelay = 4.5f
+                            m.siegeAttackCooldown = when (m.kind) {
+                                MonsterKind.SWARM, MonsterKind.FAST -> 0.95f
+                                MonsterKind.BOSS, MonsterKind.ELITE -> 1.45f
+                                else -> 1.2f
+                            }
+                            spawnFloatingText(
+                                siegeTarget.gx + 0.5f,
+                                siegeTarget.gy + 0.1f,
+                                "-${siegeDamage.toInt()} 耐久",
+                                0xFFFF595E,
+                                true
+                            )
+                            rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
+                            if (siegeTarget.durability <= 0.0 && towers.remove(siegeTarget)) {
+                                spawnFloatingText(siegeTarget.gx + 0.5f, siegeTarget.gy - 0.1f, "防御塔被摧毁!", 0xFFFF3B30, true)
+                                showBossBanner("💥 ${siegeTarget.type.displayName} 被怪潮拆毁！", 2.0f)
+                                onSfx(GameSfx.SHOOT_BOOM)
+                            }
+                        }
+                        continue
+                    }
+                }
+            }
+
+
             val curTile = mPath[m.progress.toInt().coerceIn(0, mPath.lastIndex)]
             val conveyorMult = map.conveyorTiles[curTile]?.speedMult ?: 1f
             val slowEventMult = if (activeWaveEvent == WaveEvent.SLOW_MO) 0.75f else 1f
@@ -3683,18 +3746,21 @@ class GameEngine(
             DifficultyMode.STANDARD -> 6
             DifficultyMode.CHALLENGE -> 7
             DifficultyMode.INFERNO -> 12
+            DifficultyMode.SIEGE -> 8
         }
 
         internal fun typedShieldMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
             DifficultyMode.STANDARD -> 6
             DifficultyMode.CHALLENGE -> 7
             DifficultyMode.INFERNO -> 12
+            DifficultyMode.SIEGE -> 8
         }
 
         internal fun trueShieldEliteMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
             DifficultyMode.STANDARD -> 8
             DifficultyMode.CHALLENGE -> 9
             DifficultyMode.INFERNO -> 14
+            DifficultyMode.SIEGE -> 10
         }
 
         internal fun rollWaveBossCount(wave: Int, random: Random = Random.Default): Int {

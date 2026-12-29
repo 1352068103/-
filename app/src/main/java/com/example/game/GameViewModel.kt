@@ -264,10 +264,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectDifficulty(difficulty: DifficultyMode) {
         _ui.update { it.copy(selectedDifficulty = difficulty) }
+        if (difficulty == DifficultyMode.SIEGE) {
+            viewModelScope.launch {
+                repository.updateProfile { it.copy(selectedMapId = MapDefinitions.CATACLYSM_MARCH.id) }
+            }
+        }
     }
 
     fun startNewGame(mapId: String? = null, difficulty: DifficultyMode = _ui.value.selectedDifficulty) {
-        val targetId = mapId ?: profileFlow.value.selectedMapId
+        val targetId = if (difficulty == DifficultyMode.SIEGE) {
+            MapDefinitions.CATACLYSM_MARCH.id
+        } else {
+            mapId ?: profileFlow.value.selectedMapId
+        }
         val mapDef = MapDefinitions.ALL_MAPS.firstOrNull { it.id == targetId } ?: MapDefinitions.SAKURA_GARDEN
         _equippedMap.value = emptyMap()
         val startingGoldenRelics = profileFlow.value.unlockedGoldenRelicIds().mapNotNull { relicId ->
@@ -275,6 +284,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         engine.reset(mapDef, difficulty, startingRelics = startingGoldenRelics)
         audioEngine.setTrack(mapDef.theme.bgmTrack)
+        if (difficulty == DifficultyMode.SIEGE) {
+            showToast("☠️ 灾厄长征开启！敌军数量+55%，怪物会主动攻击防御塔！")
+        }
         if (startingGoldenRelics.isNotEmpty()) {
             val names = startingGoldenRelics.take(2).joinToString("、") { it.name }
             showToast("✨ 已生效 ${startingGoldenRelics.size} 个金色肉鸽天赋：$names")

@@ -468,6 +468,73 @@ object MapDefinitions {
         )
     }
 
+    
+    /**
+     * 灾厄远征：超长蛇形战线，四段横向长廊交替推进。
+     * 24x9 的可视区域内铺设 70+ 格路线，保留上下多层建塔走廊。
+     */
+    val CATACLYSM_MARCH: GameMapDef = run {
+        val cols = 24
+        val rows = 9
+        val route = buildPath(
+            listOf(
+                0 to 1, 22 to 1,
+                22 to 3, 1 to 3,
+                1 to 5, 22 to 5,
+                22 to 7, 23 to 7
+            )
+        )
+        val pathSet = route.toSet()
+        val water = setOf(5 to 0, 6 to 0, 17 to 8, 18 to 8, 11 to 4)
+            .filterNot { it in pathSet }.toSet()
+        val trees = setOf(2 to 0, 10 to 0, 19 to 0, 4 to 8, 13 to 8, 21 to 8)
+            .filterNot { it in pathSet || it in water }.toSet()
+        val obstacles = listOf(
+            Triple(4, 2, ObstacleKind.GOLDEN_CHEST),
+            Triple(9, 2, ObstacleKind.SHRINE_SEAL),
+            Triple(16, 2, ObstacleKind.STONE_LANTERN),
+            Triple(20, 2, ObstacleKind.GOLDEN_CHEST),
+            Triple(3, 4, ObstacleKind.BAMBOO_CLUMP),
+            Triple(8, 4, ObstacleKind.GOLDEN_CHEST),
+            Triple(14, 4, ObstacleKind.SHRINE_SEAL),
+            Triple(19, 4, ObstacleKind.GOLDEN_CHEST),
+            Triple(5, 6, ObstacleKind.STONE_LANTERN),
+            Triple(11, 6, ObstacleKind.GOLDEN_CHEST),
+            Triple(17, 6, ObstacleKind.BOSS_BLOCK)
+        ).filter { (x, y, _) -> (x to y) !in pathSet && (x to y) !in water && (x to y) !in trees }
+        val obstaclesSet = obstacles.map { it.first to it.second }.toSet()
+        val terrain = mapOf(
+            (2 to 2) to TerrainTileKind.HIGH_GROUND,
+            (7 to 2) to TerrainTileKind.MANA_NEXUS,
+            (13 to 2) to TerrainTileKind.GOLD_VEIN,
+            (18 to 2) to TerrainTileKind.VOLCANO_FORGE,
+            (4 to 6) to TerrainTileKind.MANA_NEXUS,
+            (10 to 6) to TerrainTileKind.HIGH_GROUND,
+            (15 to 6) to TerrainTileKind.GOLD_VEIN,
+            (20 to 6) to TerrainTileKind.VOLCANO_FORGE
+        ).filterKeys { it !in pathSet && it !in water && it !in trees && it !in obstaclesSet }
+        GameMapDef(
+            id = "cataclysm_march",
+            name = "灾厄长征",
+            subtitle = "七十余格蛇形战线 · 怪潮沿线围攻",
+            mechanicTag = "☠️ 长线消耗战 · 敌军会停下攻击并摧毁防御塔",
+            cols = cols,
+            rows = rows,
+            paths = listOf(route),
+            waterTiles = water,
+            decorTrees = trees,
+            obstacles = obstacles,
+            theme = MapTheme.VOLCANO,
+            terrainTiles = terrain,
+            hiddenTerrainTiles = mapOf(
+                (4 to 2) to TerrainTileKind.GOLD_VEIN,
+                (9 to 2) to TerrainTileKind.HIGH_GROUND,
+                (14 to 4) to TerrainTileKind.MANA_NEXUS,
+                (19 to 4) to TerrainTileKind.VOLCANO_FORGE
+            )
+        )
+    }
+
     val SAKURA_GARDEN: GameMapDef = SUNNY_ORCHARD
     val BAMBOO_SPIRAL: GameMapDef = SAKURA_SANCTUARY
 
@@ -476,6 +543,7 @@ object MapDefinitions {
         GOLDEN_DESERT,
         FROST_VALLEY,
         SAKURA_SANCTUARY,
-        VOLCANO_FORTRESS
+        VOLCANO_FORTRESS,
+        CATACLYSM_MARCH
     )
 }
