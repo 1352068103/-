@@ -1818,6 +1818,13 @@ class GameEngine(
                 spawnFloatingText(m.x, m.y - 0.25f, "全军三盾加速!", 0xFF90E0EF, isLarge = true)
             }
         }
+
+        // Every boss cast has a short recovery window: attentive players can punish
+        // the animation instead of treating the boss as a permanent stat wall.
+        m.vulnRatio = maxOf(m.vulnRatio, 0.12f)
+        m.vulnTimer = maxOf(m.vulnTimer, 1.5f)
+        rings.add(RingEffect(nextId(), m.x, m.y, 1.8f, 0xFFFFE066, 0.45f, 0.45f))
+        spawnFloatingText(m.x, m.y - 0.45f, "技能后摇·破绽!", 0xFFFFE066, isLarge = true)
     }
 
     private fun triggerBossTileBlockAttack(m: Monster, boss: BossType) {
