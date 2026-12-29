@@ -947,13 +947,13 @@ class GameEngine(
 
         updateEffects(frameTime.frameDelta)
         towers.forEach {
-            if (it.pulseAnim > 0f) it.pulseAnim = (it.pulseAnim - rawDt * 2.5f).coerceAtLeast(0f)
+            if (it.pulseAnim > 0f) it.pulseAnim = (it.pulseAnim - frameTime.frameDelta * 2.5f).coerceAtLeast(0f)
             if (it.overdriveTimer > 0f) it.overdriveTimer = (it.overdriveTimer - dt).coerceAtLeast(0f)
         }
 
         if (status == GameStatus.PREPARING) {
             if (autoNextWave && nextWaveTimer > 0f && wave > 1) {
-                nextWaveTimer -= rawDt
+                nextWaveTimer -= frameTime.frameDelta
                 if (nextWaveTimer <= 0f) startNextWave()
             }
             updateTowers(dt, allowMonsters = false)
