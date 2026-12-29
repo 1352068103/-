@@ -70,6 +70,7 @@ data class PlayerProfileEntity(
     val carrotOutfitDuplicatesSerialized: String = "",
     val outfitPityCounter: Int = 0,
     val simulatedRechargeYuan: Int = 0,
+    val rechargeVoucherBalance: Int = 0,
     val simulatedFirstPurchasedIdsSerialized: String = "",
     val unlockedGoldenRelicsSerialized: String = ""
 ) {
@@ -239,7 +240,7 @@ interface ProfileDao {
 
 @Database(
     entities = [MitamaEntity::class, PlayerProfileEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class MitamaDatabase : RoomDatabase() {
@@ -286,6 +287,12 @@ abstract class MitamaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_profile ADD COLUMN rechargeVoucherBalance INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): MitamaDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -293,7 +300,7 @@ abstract class MitamaDatabase : RoomDatabase() {
                     MitamaDatabase::class.java,
                     "mitama_td.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build().also { INSTANCE = it }
             }

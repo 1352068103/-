@@ -125,6 +125,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         },
         onWaveMilestone = { wave, kills ->
             val activeMapId = engine.map.id
+            val voucherReward = if (engine.difficulty == DifficultyMode.INFERNO) {
+                SimulatedRechargeCatalog.WAVE_CLEAR_REWARD_TICKETS
+            } else 0
             viewModelScope.launch {
                 repository.updateProfile { p ->
                     val mapWaves = p.mapBestWaves().toMutableMap()
@@ -132,9 +135,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     p.copy(
                         bestWave = maxOf(p.bestWave, wave),
                         totalKills = maxOf(p.totalKills, kills),
-                        mapBestWavesSerialized = serializeMapBestWaves(mapWaves)
+                        mapBestWavesSerialized = serializeMapBestWaves(mapWaves),
+                        rechargeVoucherBalance = p.rechargeVoucherBalance + voucherReward
                     )
                 }
+                if (voucherReward > 0) showToast("🔥 炼狱通关奖励：+${voucherReward}充值券")
                 if (wave > 0 && wave % 20 == 0) {
                     val radiantItem = MitamaGenerator.generate(
                         wave = wave,
@@ -1698,13 +1703,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // ---- Simulated Recharge Center (100% free mock top-up) ----
+    // ---- Simulated Recharge Center (voucher-funded single-player rewards) ----
 
     fun performSimulatedRecharge(
         pack: SimulatedRechargePack,
         method: SimulatedPaymentMethod
     ) {
         val profile = profileFlow.value
+        if (profile.rechargeVoucherBalance < pack.priceTickets) {
+            showToast("充值券不足：需要 ${pack.priceTickets}，当前只有 ${profile.rechargeVoucherBalance}")
+            return
+        }
         val firstBought = profile.simulatedFirstPurchasedIds()
         val isFirst = pack.id !in firstBought
         val diamondsGained = pack.effectiveDiamonds(isFirst)
@@ -1719,26 +1728,35 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.play(GameSfx.GACHA_WISH)
 
         viewModelScope.launch {
-            if (bonusSoul != null) {
-                repository.saveSoul(bonusSoul)
-            }
+            var purchased = false
             repository.updateProfile { p ->
-                p.copy(
-                    magatama = p.magatama + diamondsGained,
-                    soulEssence = p.soulEssence + pack.essence,
-                    runeDust = p.runeDust + pack.runeDust,
-                    simulatedRechargeYuan = p.simulatedRechargeYuan + pack.priceYuan,
-                    simulatedFirstPurchasedIdsSerialized = nextFirstIds.joinToString(","),
-                    totalSoulsObtained = p.totalSoulsObtained + (if (bonusSoul != null) 1 else 0),
-                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || bonusSoul != null
-                )
+                if (p.rechargeVoucherBalance < pack.priceTickets) {
+                    p
+                } else {
+                    purchased = true
+                    p.copy(
+                        magatama = p.magatama + diamondsGained,
+                        soulEssence = p.soulEssence + pack.essence,
+                        runeDust = p.runeDust + pack.runeDust,
+                        rechargeVoucherBalance = p.rechargeVoucherBalance - pack.priceTickets,
+                        simulatedRechargeYuan = p.simulatedRechargeYuan + pack.priceTickets,
+                        simulatedFirstPurchasedIdsSerialized = nextFirstIds.joinToString(","),
+                        totalSoulsObtained = p.totalSoulsObtained + (if (bonusSoul != null) 1 else 0),
+                        hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || bonusSoul != null
+                    )
+                }
             }
+            if (!purchased) {
+                showToast("充值券余额已变化，请重新确认兑换")
+                return@launch
+            }
+            if (bonusSoul != null) repository.saveSoul(bonusSoul)
             val gearName = bonusSoul?.let { "${it.tierLabel}·${it.set.emoji}${it.set.displayName}" }
             _ui.update {
                 it.copy(
                     lastRechargeReceipt = SimulatedRechargeReceipt(
                         packTitle = pack.title,
-                        priceYuan = pack.priceYuan,
+                        priceTickets = pack.priceTickets,
                         paymentMethod = method,
                         diamondsGained = diamondsGained,
                         wasFirstDouble = isFirst && pack.firstPurchaseDoubleDiamonds,
@@ -1748,35 +1766,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
-            showToast("💳 模拟充钱成功！+${diamondsGained}钻石 +${pack.runeDust}金晶")
-        }
-    }
-
-    fun claimSandboxRichPack() {
-        audioEngine.play(GameSfx.GACHA_WISH)
-        viewModelScope.launch {
-            repository.updateProfile { p ->
-                p.copy(
-                    magatama = p.magatama + 9999,
-                    soulEssence = p.soulEssence + 3000,
-                    runeDust = p.runeDust + 999
-                )
-            }
-            _ui.update {
-                it.copy(
-                    lastRechargeReceipt = SimulatedRechargeReceipt(
-                        packTitle = "首富一键体验包",
-                        priceYuan = 0,
-                        paymentMethod = SimulatedPaymentMethod.STARDUST_BLACK,
-                        diamondsGained = 9999,
-                        wasFirstDouble = false,
-                        essenceGained = 3000,
-                        runeDustGained = 999,
-                        bonusGearName = null
-                    )
-                )
-            }
-            showToast("👑 已到账：+9,999 钻石 +999 金晶 +3,000 星尘！")
+            showToast("🎟️ 兑换成功！消耗${pack.priceTickets}充值券，+${diamondsGained}钻石 +${pack.runeDust}金晶")
         }
     }
 

@@ -281,10 +281,6 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             viewModel.playClick()
                             viewModel.performSimulatedRecharge(pack, method)
                         },
-                        onClaimSandboxRichPack = {
-                            viewModel.playClick()
-                            viewModel.claimSandboxRichPack()
-                        },
                         onDismissRechargeReceipt = {
                             viewModel.playClick()
                             viewModel.dismissRechargeReceipt()

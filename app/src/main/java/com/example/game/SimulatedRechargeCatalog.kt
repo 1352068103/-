@@ -6,9 +6,9 @@ enum class SimulatedPaymentMethod(
     val emoji: String,
     val accentHex: Long
 ) {
-    GARDEN_CREDIT("果园花呗", "免密秒到 · 模拟扣费 ¥0", "🍎", 0xFF00A8E8),
-    CARROT_WALLET("萝卜零钱", "田园补贴 · 快乐白嫖", "🥕", 0xFFFF8C24),
-    STARDUST_BLACK("星尘黑卡", "无限额度 · 至尊体验", "✨", 0xFF9B5DE5)
+    GARDEN_CREDIT("果园花呗", "充值券结算 · 不走真实支付", "🍎", 0xFF00A8E8),
+    CARROT_WALLET("萝卜零钱", "使用通关赚取的充值券", "🥕", 0xFFFF8C24),
+    STARDUST_BLACK("星尘黑卡", "余额足够即可兑换", "✨", 0xFF9B5DE5)
 }
 
 data class SimulatedVipLevel(
@@ -24,7 +24,7 @@ data class SimulatedRechargePack(
     val title: String,
     val subtitle: String,
     val badge: String,
-    val priceYuan: Int,
+    val priceTickets: Int,
     val diamonds: Int,
     val essence: Int,
     val runeDust: Int,
@@ -39,7 +39,7 @@ data class SimulatedRechargePack(
 
 data class SimulatedRechargeReceipt(
     val packTitle: String,
-    val priceYuan: Int,
+    val priceTickets: Int,
     val paymentMethod: SimulatedPaymentMethod,
     val diamondsGained: Int,
     val wasFirstDouble: Boolean,
@@ -49,6 +49,8 @@ data class SimulatedRechargeReceipt(
 )
 
 object SimulatedRechargeCatalog {
+    const val WAVE_CLEAR_REWARD_TICKETS = 3
+
     val VIP_LEVELS: List<SimulatedVipLevel> = listOf(
         SimulatedVipLevel(0, "萌新菜农", 0, "🌱", 0xFF6BA368),
         SimulatedVipLevel(1, "糖果小财主", 6, "🍬", 0xFF38BDF8),
@@ -65,7 +67,7 @@ object SimulatedRechargeCatalog {
             title = "甜瓜零花包",
             subtitle = "轻松试水，立刻十连",
             badge = "首充双倍",
-            priceYuan = 6,
+            priceTickets = 6,
             diamonds = 600,
             essence = 220,
             runeDust = 30,
@@ -77,7 +79,7 @@ object SimulatedRechargeCatalog {
             title = "糖果月卡盒",
             subtitle = "海量钻石 + 觉醒金晶",
             badge = "超值推荐",
-            priceYuan = 30,
+            priceTickets = 30,
             diamonds = 1880,
             essence = 680,
             runeDust = 120,
@@ -89,7 +91,7 @@ object SimulatedRechargeCatalog {
             title = "星光十连箱",
             subtitle = "畅抽扭蛋 & 萝卜新衣",
             badge = "人气热卖",
-            priceYuan = 68,
+            priceTickets = 68,
             diamonds = 3880,
             essence = 1500,
             runeDust = 260,
@@ -101,7 +103,7 @@ object SimulatedRechargeCatalog {
             title = "成装助力礼盒",
             subtitle = "附赠随机金色成装 1 件",
             badge = "送成装",
-            priceYuan = 128,
+            priceTickets = 128,
             diamonds = 6880,
             essence = 2800,
             runeDust = 480,
@@ -114,7 +116,7 @@ object SimulatedRechargeCatalog {
             title = "至尊胡萝卜卡",
             subtitle = "直出 1 件光明至臻神装!",
             badge = "送光明装",
-            priceYuan = 328,
+            priceTickets = 328,
             diamonds = 16800,
             essence = 6800,
             runeDust = 1280,
@@ -127,7 +129,7 @@ object SimulatedRechargeCatalog {
             title = "天选首富满贯",
             subtitle = "全图鉴豪横起步 + 光明神装",
             badge = "首富专享",
-            priceYuan = 648,
+            priceTickets = 648,
             diamonds = 38888,
             essence = 16888,
             runeDust = 3280,
