@@ -1941,8 +1941,8 @@ class GameEngine(
             tower.cooldown = 1f / stats.attackRate
             tower.attackCount++
 
-            if (MitamaSet.COMP_TEAR in stats.activeTwoSets && Random.nextFloat() < 0.25f) {
-                tower.cooldown *= 0.5f
+            if (MitamaSet.COMP_TEAR in stats.activeTwoSets && Random.nextFloat() < 0.15f) {
+                tower.cooldown *= 0.65f
             }
 
             val blueInfo = equipSkillInfo(towerSouls, MitamaSet.BLUE_BUFF)
@@ -2671,7 +2671,7 @@ class GameEngine(
         }
 
         if (MitamaSet.COMP_ROD in stats.activeTwoSets && monster.hp > 0.0) {
-            val rodDmg = stats.damage * 0.40
+            val rodDmg = stats.damage * 0.25
             monsters.filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 0.85f }
                 .forEach { other -> applySecondaryDamage(other, rodDmg, DamageType.MAGIC, pierce, tower) }
         }
@@ -2833,8 +2833,8 @@ class GameEngine(
                 }
             }
 
-            if (MitamaSet.COMP_SWORD in stats.activeTwoSets && atkNum % 2 == 0 && monster.hp > 0.0) {
-                applySecondaryDamage(monster, stats.damage * 0.90, DamageType.PHYSICAL, pierce, tower)
+            if (MitamaSet.COMP_SWORD in stats.activeTwoSets && atkNum % 3 == 0 && monster.hp > 0.0) {
+                applySecondaryDamage(monster, stats.damage * 0.45, DamageType.PHYSICAL, pierce, tower)
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 0.8f, 0xFFF59E0B, 0.18f, 0.18f))
             }
 
