@@ -3746,6 +3746,7 @@ class GameEngine(
             DifficultyMode.STANDARD -> 6
             DifficultyMode.CHALLENGE -> 7
             DifficultyMode.INFERNO -> 12
+            DifficultyMode.SIEGE -> 8
         }
 
         internal fun typedShieldMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
@@ -3758,6 +3759,7 @@ class GameEngine(
             DifficultyMode.STANDARD -> 8
             DifficultyMode.CHALLENGE -> 9
             DifficultyMode.INFERNO -> 14
+            DifficultyMode.SIEGE -> 10
         }
 
         internal fun rollWaveBossCount(wave: Int, random: Random = Random.Default): Int {
