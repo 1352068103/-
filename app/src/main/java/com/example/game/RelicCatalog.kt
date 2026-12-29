@@ -313,8 +313,8 @@ object RelicCatalog {
         val eligible = ALL.filter { candidate ->
             val currentStacks = totalStacks(existingRelics, candidate.id)
             when {
-                candidate.id == RelicId.CHEAP_UPGRADE && currentStacks >= 3 -> false
                 candidate.isCursed && currentStacks >= 1 -> false
+                currentStacks >= 3 -> false
                 candidate.isCursed && wave < 3 -> false
                 else -> true
             }
