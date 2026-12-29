@@ -2584,7 +2584,8 @@ class GameEngine(
             dmgToApply = target.maxHp * 0.20
         }
         if (dmgToApply > 0.0) {
-            target.hp -= dmgToApply
+            val siegeDamageBonus = if (difficulty == DifficultyMode.SIEGE) 1.65 else 1.0
+            target.hp -= dmgToApply * siegeDamageBonus
         }
         target.hitFlash = 0.8f
         if (!target.hp.isFinite() || target.hp <= 0.0) {
@@ -2726,6 +2727,8 @@ class GameEngine(
 
         val (remainingDmg, hitShield) = absorbByShield(monster, finalDmg, dmgType)
         finalDmg = if (remainingDmg.isFinite() && remainingDmg > 0.0) remainingDmg else 0.0
+        // Cataclysm monsters are durable, but tower hits must remain visibly meaningful.
+        if (difficulty == DifficultyMode.SIEGE) finalDmg *= 1.65
         if (monster.bossType != null && finalDmg > monster.maxHp * 0.20) {
             finalDmg = monster.maxHp * 0.20
         }
