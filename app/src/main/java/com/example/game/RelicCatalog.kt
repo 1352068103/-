@@ -196,7 +196,112 @@ object RelicCatalog {
         RoguelikeRelic(RelicId.POISON_ORCHARD, "剧毒果园", "毒素覆盖范围+25%，毒伤+20%。", 0xFF558B2F, RelicRarity.RARE, "🍃"),
         RoguelikeRelic(RelicId.RADISH_RESONANCE, "萝卜共鸣", "萝卜生命越高，全塔伤害越高，最高+18%。", 0xFF10B981, RelicRarity.EPIC, "🥕"),
         RoguelikeRelic(RelicId.RELIC_MAGNET, "遗物磁石", "三选一刷新次数+1，金币收益+10%。", 0xFF8B5CF6, RelicRarity.EPIC, "🧲"),
+    ).map(::applyCombatProfile)
+
+    private val combatProfiles = mapOf(
+        RelicId.VOID_BATTERY to floatArrayOf(.06f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.BLOOD_PACT to floatArrayOf(.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.FROST_ORBIT to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .14f),
+        RelicId.THUNDER_PRISM to floatArrayOf(.18f, 0f, .08f, 0f, 0f, .04f, 0f, 0f, 0f, 0f),
+        RelicId.GOLDEN_TOUCH to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .18f, 0f, 0f, 0f),
+        RelicId.BERSERK_CORE to floatArrayOf(.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.PHANTOM_BLADE to floatArrayOf(0f, 0f, 0f, .06f, .24f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.METEOR_SHOWER to floatArrayOf(.14f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .12f, 0f),
+        RelicId.VENOM_BLADE to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .12f),
+        RelicId.SOLAR_CROWN to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, .22f, 0f, 0f),
+        RelicId.ASTRAL_FOCUS to floatArrayOf(.08f, 0f, 0f, .06f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.IRON_DEFENDER to floatArrayOf(0f, 0f, 0f, 0f, 0f, .06f, 0f, 0f, 0f, 0f),
+        RelicId.VAMPIRIC_DRAIN to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.OVERCLOCK_CHIP to floatArrayOf(0f, .18f, -.05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.LUCKY_COIN to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .16f, 0f, 0f, 0f),
+        RelicId.SHADOW_STEP to floatArrayOf(.08f, 0f, .10f, 0f, 0f, 0f, 0f, 0f, 0f, .08f),
+        RelicId.GIGA_DRILL to floatArrayOf(.12f, 0f, 0f, 0f, 0f, .14f, 0f, 0f, 0f, 0f),
+        RelicId.CRYSTAL_HEART to floatArrayOf(.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.TEMPEST_GALE to floatArrayOf(0f, 0f, .16f, 0f, 0f, 0f, 0f, 0f, .10f, 0f),
+        RelicId.DIVINE_GRACE to floatArrayOf(.10f, .05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.CURSED_GREED to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, .30f, 0f, 0f, 0f),
+        RelicId.ABYSSAL_GAZE to floatArrayOf(.08f, 0f, 0f, 0f, 0f, .12f, 0f, 0f, 0f, 0f),
+        RelicId.BLAZE_WALK to floatArrayOf(.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .12f, .08f),
+        RelicId.CHRONO_WEAVER to floatArrayOf(0f, .10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .08f),
+        RelicId.TOXIC_CLOUD to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .10f, .10f),
+        RelicId.THUNDER_LORD to floatArrayOf(.08f, 0f, 0f, .06f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.NIGHTMARE_PACT to floatArrayOf(.50f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.FROST_HEART to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .12f),
+        RelicId.CELESTIAL_BLESSING to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .08f, 0f, 0f, 0f),
+        RelicId.WEALTH_IS_POWER to floatArrayOf(.15f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ARCANE_SHIELD to floatArrayOf(0f, 0f, 0f, 0f, 0f, .05f, 0f, 0f, 0f, 0f),
+        RelicId.TITAN_STRENGTH to floatArrayOf(.20f, 0f, 0f, 0f, 0f, .04f, 0f, 0f, 0f, 0f),
+        RelicId.SWARM_KILLER to floatArrayOf(.14f, .06f, 0f, 0f, 0f, 0f, 0f, 0f, .10f, 0f),
+        RelicId.BOSS_HUNTER to floatArrayOf(.18f, 0f, 0f, .04f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.MYSTIC_ECHO to floatArrayOf(0f, 0f, 0f, .08f, .08f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.GOLDEN_SPARK to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .12f, 0f, 0f, 0f),
+        RelicId.SHADOW_DANCER to floatArrayOf(0f, .16f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ABYSS_CHAIN to floatArrayOf(.12f, 0f, .08f, 0f, 0f, 0f, 0f, 0f, .08f, 0f),
+        RelicId.PHOENIX_FEATHER to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.STORM_CALLER to floatArrayOf(0f, .12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.CRYSTAL_SHARD to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .08f, 0f, 0f, 0f),
+        RelicId.BERSERK_RAGE to floatArrayOf(0f, .18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ELITE_SLAYER to floatArrayOf(.15f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.SACRED_HALO to floatArrayOf(0f, 0f, .08f, 0f, 0f, 0f, 0f, .08f, 0f, 0f),
+        RelicId.VOID_WALKER to floatArrayOf(.08f, 0f, 0f, 0f, 0f, .10f, 0f, 0f, 0f, .08f),
+        RelicId.METEOR_CORE to floatArrayOf(.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .25f, 0f),
+        RelicId.FROST_BITE to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .16f),
+        RelicId.BLOOD_HARVEST to floatArrayOf(.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.AURA_MASTER to floatArrayOf(0f, 0f, .08f, 0f, 0f, 0f, 0f, .22f, 0f, 0f),
+        RelicId.INFINITE_GROWTH to floatArrayOf(.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.EMBER_BATTERY to floatArrayOf(.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .08f, 0f),
+        RelicId.FROZEN_FRACTURE to floatArrayOf(.28f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .20f, 0f),
+        RelicId.STATIC_HIVE to floatArrayOf(.30f, 0f, .10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.PLAGUE_CROWN to floatArrayOf(.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .25f),
+        RelicId.BOUNTY_COMPASS to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .12f, 0f, 0f, 0f),
+        RelicId.LAST_STAND to floatArrayOf(0f, .22f, 0f, .08f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.GLASS_TEMPEST to floatArrayOf(0f, 0f, 0f, 0f, .35f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.RICOCHET_GAMBIT to floatArrayOf(.18f, 0f, .12f, 0f, 0f, .10f, 0f, 0f, 0f, 0f),
+        RelicId.OVERKILL_ENGINE to floatArrayOf(.14f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.GOLDEN_ARMORY to floatArrayOf(0f, 0f, 0f, 0f, .32f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.WAVE_EATER to floatArrayOf(0f, .20f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ROOTED_FORTRESS to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .25f),
+        RelicId.STARFORGED_BARREL to floatArrayOf(.12f, 0f, .08f, .04f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.HUNTER_MOON to floatArrayOf(.24f, 0f, 0f, .06f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.MIRROR_VOLLEY to floatArrayOf(0f, .12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.VOID_TAX to floatArrayOf(0f, 0f, 0f, 0f, 0f, .14f, .08f, 0f, 0f, 0f),
+        RelicId.CINDER_HEART to floatArrayOf(.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .15f, .20f),
+        RelicId.CRITICAL_MASS to floatArrayOf(0f, 0f, 0f, .10f, .20f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.CHAIN_REACTION to floatArrayOf(.22f, 0f, .12f, 0f, 0f, 0f, 0f, 0f, .10f, 0f),
+        RelicId.AURA_RELAY to floatArrayOf(0f, 0f, .15f, 0f, 0f, 0f, 0f, .25f, 0f, 0f),
+        RelicId.DEBT_TO_POWER to floatArrayOf(.35f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.BLOOD_MOON to floatArrayOf(0f, 0f, 0f, 0f, .25f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.TIME_THIEF to floatArrayOf(0f, .10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .18f),
+        RelicId.BOSS_TROPHY to floatArrayOf(.30f, 0f, 0f, 0f, 0f, 0f, .12f, 0f, 0f, 0f),
+        RelicId.SWARM_FURNACE to floatArrayOf(.24f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .12f, 0f),
+        RelicId.SHIELD_EATER to floatArrayOf(.12f, 0f, 0f, 0f, 0f, .08f, 0f, 0f, 0f, 0f),
+        RelicId.POISON_ORCHARD to floatArrayOf(.20f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, .25f, .18f),
+        RelicId.RADISH_RESONANCE to floatArrayOf(.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.RELIC_MAGNET to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, .10f, 0f, 0f, 0f)
     )
+
+    private fun applyCombatProfile(relic: RoguelikeRelic): RoguelikeRelic {
+        val p = combatProfiles[relic.id] ?: return relic
+        val parts = mutableListOf<String>()
+        if (p[0] != 0f) parts.add("伤害 " + (p[0] * 100).toInt() + "%")
+        if (p[1] != 0f) parts.add("攻速 " + (p[1] * 100).toInt() + "%")
+        if (p[2] != 0f) parts.add("射程 " + (p[2] * 100).toInt() + "%")
+        if (p[3] != 0f) parts.add("暴击率 " + (p[3] * 100).toInt() + "%")
+        if (p[4] != 0f) parts.add("暴击伤害 " + (p[4] * 100).toInt() + "%")
+        if (p[5] != 0f) parts.add("穿透 " + (p[5] * 100).toInt() + "%")
+        if (p[6] != 0f) parts.add("金币 " + (p[6] * 100).toInt() + "%")
+        if (p[7] != 0f) parts.add("光环 " + (p[7] * 100).toInt() + "%")
+        if (p[8] != 0f) parts.add("范围 " + (p[8] * 100).toInt() + "%")
+        if (p[9] != 0f) parts.add("控制 " + (p[9] * 100).toInt() + "%")
+        val legacyDormant = relic.id !in setOf(RelicId.SHATTER_ICE_NOVA, RelicId.CONDUCTIVE_CHAIN, RelicId.PLAGUE_SPREAD, RelicId.LONE_WOLF, RelicId.ELITE_SQUAD, RelicId.EXECUTIONER, RelicId.SHIELD_BREAKER, RelicId.KNOCKBACK_GALE, RelicId.ECHO_CAST, RelicId.ARCANE_OVERLOAD, RelicId.CHEAP_UPGRADE, RelicId.WAVE_INTEREST, RelicId.BOSS_SLAYER, RelicId.SPLASH_AMP, RelicId.AURA_OVERDRIVE, RelicId.FAST_LEVELING, RelicId.RADISH_AEGIS, RelicId.CHRONO_RIFT, RelicId.CURSED_GLASS_CANNON, RelicId.CURSED_BLOOD_BOUNTY, RelicId.CURSED_IRON_TRIAL)
+        val nextDesc = if (legacyDormant) "重制效果：" + parts.joinToString("、") else relic.desc
+        return relic.copy(
+            desc = nextDesc,
+            atkPct = p[0], ratePct = p[1], rangePct = p[2],
+            critRatePct = p[3], critDamagePct = p[4], piercePct = p[5],
+            goldPct = p[6], auraPct = p[7], splashPct = p[8], controlPct = p[9]
+        )
+    }
 
     fun pickThree(wave: Int = 1, existingRelics: List<RoguelikeRelic> = emptyList()): List<RoguelikeRelic> {
         val eligible = ALL.filter { candidate ->
