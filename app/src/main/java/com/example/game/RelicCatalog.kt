@@ -166,7 +166,7 @@ object RelicCatalog {
         RoguelikeRelic(RelicId.FROST_BITE, "寒冰之咬", "减速效果增强 20%，冰冻时间延长 0.5 秒", 0xFF0284C7, RelicRarity.COMMON, "🥶"),
         RoguelikeRelic(RelicId.BLOOD_HARVEST, "血色收割", "击杀敌人有 15% 几率掉落一个回血萝卜", 0xFF991B1B, RelicRarity.RARE, "🔪"),
         RoguelikeRelic(RelicId.AURA_MASTER, "光环大师", "所有光环塔影响范围 +50%，加成效果 +30%", 0xFFD97706, RelicRarity.EPIC, "👑"),
-        RoguelikeRelic(RelicId.INFINITE_GROWTH, "无限成长", "每过 1 波，全塔基础攻击永久 +1%（越战越强）", 0xFF15803D, RelicRarity.EPIC, "🌱")
+        RoguelikeRelic(RelicId.INFINITE_GROWTH, "无限成长", "每过 1 波，全塔基础攻击永久 +1%（越战越强）", 0xFF15803D, RelicRarity.EPIC, "🌱"),
         RoguelikeRelic(RelicId.EMBER_BATTERY, "余烬电池", "每波首次击杀精英时爆发余烬：全塔伤害+8%，持续本波。", 0xFFFF7043, RelicRarity.EPIC, "🔥"),
         RoguelikeRelic(RelicId.FROZEN_FRACTURE, "冻土裂隙", "对冰冻目标伤害+28%，冰冻目标被击杀时溅射伤害+20%。", 0xFF7DD3FC, RelicRarity.RARE, "❄️"),
         RoguelikeRelic(RelicId.STATIC_HIVE, "静电蜂巢", "感电目标受到的连锁伤害+30%，闪电塔射程+10%。", 0xFF38BDF8, RelicRarity.RARE, "⚡"),
