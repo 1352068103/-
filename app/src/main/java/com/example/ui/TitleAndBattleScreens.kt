@@ -522,7 +522,7 @@ fun TitleScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)
                 ) {
-                    // Difficulty Mode Selector (Standard / Challenge / Inferno)
+                    // Difficulty Mode Selector (fourth mode unlocks the dedicated long siege map)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
