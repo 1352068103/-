@@ -597,14 +597,23 @@ enum class MonsterKind(
     val bodyHex: Long,
     val accentHex: Long,
     val coreDamage: Int,
-    val magicResistMult: Double = 1.0
+    val magicResistMult: Double = 1.0,
+    val skillName: String = "",
+    val skillDesc: String = "",
+    val skillCooldown: Float = 0f
 ) {
-    NORMAL("粉泥怪", 1.35, 1.25, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.15),
-    FAST("闪电兔", 1.15, 0.95, 1.54f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0),
-    ARMORED("铁甲龟", 3.30, 3.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10),
-    SHIELDED("次数盾怪", 2.55, 2.3, 0.56f, 1.35f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.35),
-    SWARM("小飞鼠", 0.98, 0.85, 1.38f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85),
-    ELITE("尖角王", 7.6, 3.2, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 2.0),
+    NORMAL("粉泥怪", 1.35, 1.25, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.15,
+        "黏糊糊", "普通基础怪物，负责组成波次节奏"),
+    FAST("闪电兔", 1.15, 0.95, 1.54f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0,
+        "蹦蹦冲刺", "每隔一段时间短暂高速冲刺，逼迫玩家提前布置拦截火力", 5.8f),
+    ARMORED("铁甲龟", 3.30, 3.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10,
+        "龟壳护阵", "周期性缩进龟壳，为附近同伴提供短暂减伤", 7.2f),
+    SHIELDED("泡泡盾怪", 2.55, 2.3, 0.56f, 1.35f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.35,
+        "泡泡分发", "周期性给附近同伴补充泡泡护盾，优先击破它能拆散敌群", 7.8f),
+    SWARM("小飞鼠", 0.98, 0.85, 1.38f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85,
+        "抱团乱窜", "附近同伴越多，整群移动越快；范围攻击能有效拆群"),
+    ELITE("尖角王", 7.6, 3.2, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 2.0,
+        "冲锋号令", "周期性号令附近同伴集体冲刺，优先处理队长可打断推进节奏", 9.0f),
     BOSS("巨型首领", 20.5, 2.7, 0.68f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 1.95)
 }
 
