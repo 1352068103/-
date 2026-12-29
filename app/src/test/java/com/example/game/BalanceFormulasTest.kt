@@ -33,10 +33,7 @@ class BalanceFormulasTest {
         assertEquals(19, BalanceFormulas.monsterCountForWave(1))
         assertEquals(18, BalanceFormulas.monsterCountForWave(10))
         assertEquals(38, BalanceFormulas.monsterCountForWave(200))
-        assertEquals(78, BalanceFormulas.monsterCountForWave(200).let { normal ->
-            // The non-boss cap is checked on the preceding wave.
-            BalanceFormulas.monsterCountForWave(199)
-        })
+        assertEquals(78, BalanceFormulas.monsterCountForWave(199))
     }
 
     @Test
