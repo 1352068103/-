@@ -118,15 +118,15 @@ fun CarrotOutfitGachaContent(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Left: Featured Apparel Mix Pool Showcase
         Surface(
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(2.5.dp, ChocoOutline),
+            border = BorderStroke(1.5.dp, FantasyWardrobePalette.Border),
             color = Color.Transparent,
-            shadowElevation = 4.dp,
+            shadowElevation = 8.dp,
             modifier = Modifier
                 .weight(1.26f)
                 .fillMaxSize()
@@ -136,7 +136,7 @@ fun CarrotOutfitGachaContent(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color(0xFFFFD8EC), Color(0xFFFFF5DE), Color(0xFFD6F4FF))
+                            colors = listOf(FantasyWardrobePalette.Cream, Color(0xFFF5E8F0), Color(0xFFE3F0EC))
                         )
                     )
                     .padding(14.dp)
@@ -161,9 +161,9 @@ fun CarrotOutfitGachaContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                color = JellyPink,
+                                color = FantasyWardrobePalette.Rose,
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.5.dp, ChocoOutline)
+                                border = BorderStroke(1.dp, FantasyWardrobePalette.Border)
                             ) {
                                 Text(
                                     "👗 暖暖衣服大混池 · 300+件配件",
@@ -173,14 +173,14 @@ fun CarrotOutfitGachaContent(
                                 )
                             }
                             Surface(
-                                color = CreamCard,
+                                color = FantasyWardrobePalette.Paper,
                                 shape = RoundedCornerShape(50),
-                                border = BorderStroke(1.5.dp, ChocoOutline)
+                                border = BorderStroke(1.dp, FantasyWardrobePalette.Border)
                             ) {
                                 Text(
                                     "保底 ${profile.outfitPityCounter}/${CarrotOutfitGachaPool.PITY_LIMIT} · 必出绝/极品",
-                                    color = JellyPinkDark,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                                    color = FantasyWardrobePalette.RoseDeep,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
@@ -482,16 +482,16 @@ fun CarrotWardrobeContent(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // ==========================================
         // LEFT: Miracle Nikki Style Live Dressing Stage
         // ==========================================
         CarrotCreamCard(
-            containerColor = CreamPanel,
-            borderColor = JellyPinkDark,
-            borderWidth = 2.4.dp,
+            containerColor = FantasyWardrobePalette.Paper,
+            borderColor = FantasyWardrobePalette.Border,
+            borderWidth = 1.2.dp,
             cornerRadius = 22.dp,
             modifier = Modifier
                 .weight(0.38f)
@@ -546,14 +546,14 @@ fun CarrotWardrobeContent(
                 // Interactive Dressed Carrot Model
                 Box(
                     modifier = Modifier
-                        .size(118.dp)
+                        .size(132.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(Color(previewOutfit.primaryHex).copy(alpha = 0.22f), Color(0xFFFFFAED))
                             )
                         )
-                        .border(2.dp, Color(previewOutfit.accentHex).copy(alpha = 0.55f), CircleShape),
+                        .border(1.5.dp, FantasyWardrobePalette.Border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     CarrotOutfitPreview(
