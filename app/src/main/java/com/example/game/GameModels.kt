@@ -132,16 +132,22 @@ enum class TowerType(
         24.0, 0.36f, 2.6f, 0xFFE67E22, 0xFFFFF3A8,
         "阳光充能：周围友塔攻击与攻速各+14%；每次日耀脉冲削次数盾、照破闪避，并赚取金币",
         splashRadiusTiles = 2.6f, goldPerHit = 1,
-        auraAtkBonus = 0.14f, auraSpdBonus = 0.14f,
+        auraAtkBonus = 0.08f, auraSpdBonus = 0.20f,
         isPulse = true, damageType = DamageType.MAGIC
     ),
     LUCKY_CAT(
         15, "招财战鼓猫", "猫", TowerCategory.SUPPORT, 95,
         28.0, 0.45f, 2.7f, 0xFFE09F3E, 0xFFFFF3D6,
         "招财标记：周围友塔暴击+12%、暴伤+35%、射程+8%；命中挂悬赏，目标受伤+15%，击杀金币+30%",
-        goldPerHit = 1,
-        auraCritRateBonus = 0.12f, auraCritDmgBonus = 0.35f, auraRangeBonus = 0.08f,
+        goldPerHit = 2,
+        auraCritRateBonus = 0f, auraCritDmgBonus = 0f, auraRangeBonus = 0f,
         isHoming = true, damageType = DamageType.PHYSICAL, isBuildable = true
+    ),
+    HEALER_BELL(
+        21, "铃兰医护塔", "愈", TowerCategory.SUPPORT, 135,
+        0.0, 0.0f, 2.8f, 0xFF65BFA5, 0xFFE1FFF2,
+        "持续治疗：每秒修复范围内友方防御塔16点耐久；优先照顾受损塔，灾厄远征中可修复被围攻的防线",
+        isBuildable = true
     ),
 
     // ─── 控制 (Distinct Crowd-Control: Mud+Knockback / Plague Contagion / Armor Spear / Cryo Shatter) ───
@@ -227,7 +233,7 @@ enum class TowerType(
 
     val evoGroup: TowerEvoGroup
         get() = when (this) {
-            GALE_FAN, LUCKY_CAT -> TowerEvoGroup.SUPPORT
+            GALE_FAN, LUCKY_CAT, HEALER_BELL -> TowerEvoGroup.SUPPORT
             FROST_ORB, POISON_LANTERN, ARMOR_BREAKER, BLIZZARD -> TowerEvoGroup.CONTROL
             FLAME_CANNON, LIGHTNING_PILLAR, METEOR_MORTAR, SUSANOO -> TowerEvoGroup.AOE_STORM
             KUNAI, TALISMAN, FOXFIRE, SOLAR_BEAM -> TowerEvoGroup.PRECISION
