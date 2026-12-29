@@ -349,12 +349,12 @@ fun TitleScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
                 // Left Showcase: Keeps adorable carrot hero totally unobstructed, floats cute cream badge + map strip at bottom!
                 Column(
-                    modifier = Modifier.weight(0.95f).padding(bottom = 2.dp),
+                    modifier = Modifier.weight(1f).padding(bottom = 2.dp),
                     verticalArrangement = Arrangement.Bottom
                 ) {
                     Row(
@@ -513,8 +513,12 @@ fun TitleScreen(
                 // Right Column: Big Sunny Candy Jelly Buttons Matrix
                 Column(
                     modifier = Modifier
-                        .weight(1.15f)
+                        .weight(1.08f)
                         .fillMaxHeight()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xEFFFFBF2))
+                        .border(1.5.dp, Color(0xD9FFFFFF), RoundedCornerShape(24.dp))
+                        .padding(10.dp)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)
                 ) {
@@ -570,7 +574,7 @@ fun TitleScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(54.dp)
+                            .height(62.dp)
                             .testTag("start_game_button")
                     ) {
                         Row(
@@ -580,7 +584,7 @@ fun TitleScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    "经典关卡塔防",
+                                    "开始守护",
                                     color = Color.White,
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                                 )
@@ -607,7 +611,7 @@ fun TitleScreen(
                             icon = Icons.Rounded.MenuBook,
                             onClick = { onOpenHub(HubTab.STORY) },
                             badgeDot = unclaimedStory > 0,
-                            modifier = Modifier.weight(1f).height(66.dp).testTag("open_story_button")
+                            modifier = Modifier.weight(1f).height(72.dp).testTag("open_story_button")
                         )
                         CarrotLobbyCandyTile(
                             title = "装备工坊",
@@ -616,7 +620,7 @@ fun TitleScreen(
                             bottomColor = JellyPurpleDark,
                             icon = Icons.Rounded.AutoAwesome,
                             onClick = onOpenShrine,
-                            modifier = Modifier.weight(1f).height(66.dp).testTag("open_shrine_button")
+                            modifier = Modifier.weight(1f).height(72.dp).testTag("open_shrine_button")
                         )
                         CarrotLobbyCandyTile(
                             title = "幸运扭蛋",
@@ -625,7 +629,7 @@ fun TitleScreen(
                             bottomColor = JellyPinkDark,
                             icon = Icons.Rounded.Diamond,
                             onClick = { onOpenHub(HubTab.GACHA) },
-                            modifier = Modifier.weight(1f).height(66.dp).testTag("open_gacha_button")
+                            modifier = Modifier.weight(1f).height(72.dp).testTag("open_gacha_button")
                         )
                     }
 
@@ -643,7 +647,7 @@ fun TitleScreen(
                             onClick = { onOpenHub(HubTab.SHOP) },
                             badgeDot = dupTotalCount > 0 || profile.runeDust >= 100,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(58.dp).testTag("open_shop_button")
+                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_shop_button")
                         )
                         CarrotLobbyCandyTile(
                             title = "图鉴",
@@ -653,7 +657,7 @@ fun TitleScreen(
                             icon = Icons.Rounded.MenuBook,
                             onClick = onOpenCodex,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(58.dp).testTag("open_codex_button")
+                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_codex_button")
                         )
                         CarrotLobbyCandyTile(
                             title = if (dupSkinCount > 0) "塔皮·$dupSkinCount" else "塔外观",
@@ -664,7 +668,7 @@ fun TitleScreen(
                             onClick = { onOpenHub(HubTab.SKINS) },
                             badgeDot = dupSkinCount > 0,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(58.dp).testTag("open_skins_button")
+                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_skins_button")
                         )
                         CarrotLobbyCandyTile(
                             title = if (unclaimed > 0) "成就·$unclaimed" else "成就",
@@ -675,7 +679,7 @@ fun TitleScreen(
                             onClick = { onOpenHub(HubTab.ACHIEVEMENTS) },
                             badgeDot = unclaimed > 0,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(58.dp).testTag("open_ach_button")
+                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_ach_button")
                         )
                     }
                 }
