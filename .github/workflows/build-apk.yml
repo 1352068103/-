@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -65,6 +66,11 @@ jobs:
           fi
 
           ls -la "$SDK_DIR/platforms"
+
+      - name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Prepare debug.keystore
         run: |

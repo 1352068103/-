@@ -942,9 +942,10 @@ class GameEngine(
     }
 
     fun tick(rawDt: Float) {
-        val dt = (rawDt.coerceIn(0f, 0.05f)) * speedMultiplier
+        val frameTime = SimulationTiming.resolve(rawDt, speedMultiplier)
+        val dt = frameTime.simulationDelta
 
-        updateEffects(rawDt.coerceIn(0f, 0.05f))
+        updateEffects(frameTime.frameDelta)
         towers.forEach {
             if (it.pulseAnim > 0f) it.pulseAnim = (it.pulseAnim - rawDt * 2.5f).coerceAtLeast(0f)
             if (it.overdriveTimer > 0f) it.overdriveTimer = (it.overdriveTimer - dt).coerceAtLeast(0f)
