@@ -158,7 +158,6 @@ fun HubScreen(
     onExchangeDiamondsForDust: () -> Unit = {},
     onExchangeDustForEssence: () -> Unit = {},
     onSimulatedRecharge: (SimulatedRechargePack, SimulatedPaymentMethod) -> Unit = { _, _ -> },
-    onClaimSandboxRichPack: () -> Unit = {},
     onDismissRechargeReceipt: () -> Unit = {}
 ) {
     BackHandler { onBack() }
@@ -402,7 +401,6 @@ fun HubScreen(
                         profile = profile,
                         lastReceipt = ui.lastRechargeReceipt,
                         onPurchase = onSimulatedRecharge,
-                        onClaimSandboxRichPack = onClaimSandboxRichPack,
                         onDismissReceipt = onDismissRechargeReceipt
                     )
                     HubTab.WARDROBE -> CarrotWardrobeContent(
