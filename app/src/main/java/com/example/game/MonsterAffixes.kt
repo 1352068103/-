@@ -70,6 +70,7 @@ enum class MonsterAffix(
                 DifficultyMode.STANDARD -> wave
                 DifficultyMode.CHALLENGE -> wave + 3
                 DifficultyMode.INFERNO -> wave + 6
+                DifficultyMode.SIEGE -> wave + 10
             }
             val shieldedMinWave = when (difficulty) {
                 DifficultyMode.STANDARD -> MonsterAffix.SHIELDED.minWave
