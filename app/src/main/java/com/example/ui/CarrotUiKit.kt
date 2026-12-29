@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -139,8 +140,8 @@ fun CarrotJellyButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     cornerRadius: Dp = 18.dp,
-    borderWidth: Dp = 2.dp,
-    borderColor: Color = ChocoOutline,
+    borderWidth: Dp = 1.6.dp,
+    borderColor: Color = ChocoOutline.copy(alpha = 0.9f),
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
@@ -152,6 +153,7 @@ fun CarrotJellyButton(
 
     Box(
         modifier = modifier
+            .shadow(3.dp, shape)
             .clip(shape)
             .background(bevelColor)
             .border(borderWidth, effBorder, shape)
@@ -207,12 +209,13 @@ fun CarrotLobbyCandyTile(
     badgeDot: Boolean = false,
     compact: Boolean = false
 ) {
-    val shape = RoundedCornerShape(if (compact) 16.dp else 20.dp)
+    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
     Box(
         modifier = modifier
+            .shadow(3.dp, shape)
             .clip(shape)
             .background(bottomColor)
-            .border(2.2.dp, ChocoOutline, shape)
+            .border(1.6.dp, ChocoOutline.copy(alpha = 0.88f), shape)
             .clickable(onClick = onClick)
     ) {
         Box(
@@ -295,8 +298,8 @@ fun CarrotCreamCard(
     modifier: Modifier = Modifier,
     containerColor: Color = CreamCard,
     borderColor: Color = CreamBorder,
-    borderWidth: Dp = 1.6.dp,
-    cornerRadius: Dp = 18.dp,
+    borderWidth: Dp = 1.25.dp,
+    cornerRadius: Dp = 20.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -307,7 +310,7 @@ fun CarrotCreamCard(
             color = containerColor,
             shape = shape,
             border = BorderStroke(borderWidth, borderColor),
-            shadowElevation = 2.dp,
+            shadowElevation = 3.dp,
             modifier = modifier
         ) {
             Box(content = content)
@@ -340,8 +343,8 @@ fun CarrotResourcePill(
     Surface(
         color = Color(0xF8FFFDF5),
         shape = RoundedCornerShape(50),
-        border = BorderStroke(1.8.dp, ChocoOutline),
-        shadowElevation = 1.dp,
+        border = BorderStroke(1.25.dp, ChocoOutline.copy(alpha = 0.88f)),
+        shadowElevation = 2.dp,
         modifier = modifier
     ) {
         Row(
