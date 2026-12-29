@@ -889,7 +889,9 @@ data class TowerInstance(
     var sunfireTimer: Float = 1.8f,
     var durability: Double = 240.0,
     var maxDurability: Double = 240.0,
-    var siegeRecoveryDelay: Float = 0f
+    var siegeRecoveryDelay: Float = 0f,
+    /** Shared per-tower gate prevents a crowd of monsters from stacking hit events every frame. */
+    var siegeHitCooldown: Float = 0f
 ) {
     /** Tower unlocks evolutions earlier at Lv.4 and Lv.8! */
     fun unlockedEvolutionCount(): Int = (if (level >= 4) 1 else 0) + (if (level >= 8) 1 else 0)
