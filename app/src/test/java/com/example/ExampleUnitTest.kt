@@ -171,7 +171,7 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `terrain tiles buff tower stats and mortar has close-range blind spot`() {
+    fun `terrain tiles buff tower stats and mortar can hit at close range`() {
         val engine = createEngine(MapDefinitions.SUNNY_ORCHARD)
         engine.chooseRelic(engine.pendingRelicChoices.first())
 
@@ -184,8 +184,8 @@ class ExampleUnitTest {
         assertTrue(hgStats.rangeTiles > TowerType.KUNAI.rangeTiles)
         assertTrue(hgStats.critRate >= 0.22f)
 
-        // Mortar has 1.65 tile blind spot
-        assertEquals(1.65f, TowerType.METEOR_MORTAR.minRangeTiles, 0.01f)
+        // Mortar no longer has a dead zone, so it can cover leaks near the tower.
+        assertEquals(0f, TowerType.METEOR_MORTAR.minRangeTiles, 0.01f)
         val mortar = TowerInstance(
             id = "m_test",
             type = TowerType.METEOR_MORTAR,
@@ -209,7 +209,7 @@ class ExampleUnitTest {
 
         val dClose = kotlin.math.hypot((tooCloseMonster.x - (mortar.gx + 0.5f)).toDouble(), (tooCloseMonster.y - (mortar.gy + 0.5f)).toDouble()).toFloat()
         val dFar = kotlin.math.hypot((farMonster.x - (mortar.gx + 0.5f)).toDouble(), (farMonster.y - (mortar.gy + 0.5f)).toDouble()).toFloat()
-        assertTrue(dClose < TowerType.METEOR_MORTAR.minRangeTiles)
+        assertTrue(dClose >= TowerType.METEOR_MORTAR.minRangeTiles && dClose <= TowerType.METEOR_MORTAR.rangeTiles)
         assertTrue(dFar >= TowerType.METEOR_MORTAR.minRangeTiles && dFar <= TowerType.METEOR_MORTAR.rangeTiles)
     }
 

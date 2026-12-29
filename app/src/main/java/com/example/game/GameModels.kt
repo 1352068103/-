@@ -129,7 +129,7 @@ enum class TowerType(
     GALE_FAN(
         7, "光环太阳花", "光", TowerCategory.SUPPORT, 115,
         24.0, 0.36f, 2.6f, 0xFFE67E22, 0xFFFFF3A8,
-        "太阳能量核心：周围友塔+14%攻/+14%速，耀斑脉冲削次数盾并剥除闪避+产阳光",
+        "阳光充能：周围友塔攻击与攻速各+14%；每次日耀脉冲削次数盾、照破闪避，并赚取金币",
         splashRadiusTiles = 2.6f, goldPerHit = 1,
         auraAtkBonus = 0.14f, auraSpdBonus = 0.14f,
         isPulse = true, damageType = DamageType.MAGIC
@@ -137,7 +137,7 @@ enum class TowerType(
     LUCKY_CAT(
         15, "招财战鼓猫", "猫", TowerCategory.SUPPORT, 95,
         28.0, 0.45f, 2.7f, 0xFFE09F3E, 0xFFFFF3D6,
-        "暴击悬赏辅助：周围友塔+12%暴击/+35%暴伤/+8%射程，普攻标记【悬赏】使目标易伤+15%且击杀+30%金",
+        "招财标记：周围友塔暴击+12%、暴伤+35%、射程+8%；命中挂悬赏，目标受伤+15%，击杀金币+30%",
         goldPerHit = 1,
         auraCritRateBonus = 0.12f, auraCritDmgBonus = 0.35f, auraRangeBonus = 0.08f,
         isHoming = true, damageType = DamageType.PHYSICAL, isBuildable = true
@@ -147,25 +147,25 @@ enum class TowerType(
     FROST_ORB(
         4, "便便塔", "慢", TowerCategory.CONTROL, 55,
         26.0, 0.50f, 2.8f, 0xFF8B5E3C, 0xFFFFDFB0,
-        "黏滞泥沼+击退：留下3.5秒45%减速泥潭，每第4发将非首领怪往回击退0.7格",
+        "黏黏泥潭：落点留下3.5秒减速泥浆并持续蹭血；每第4次命中把普通怪往回推0.7格",
         splashRadiusTiles = 1.45f, slowPercent = 0.45f, slowDuration = 2.5f, damageType = DamageType.PHYSICAL
     ),
     POISON_LANTERN(
         5, "毒针塔", "毒", TowerCategory.CONTROL, 75,
         24.0, 0.52f, 2.9f, 0xFF558B2F, 0xFFC5E1A5,
-        "瘟疫重伤传播：封锁75%回血，5层毒爆掉当前生命3.5%法伤；中毒死亡将毒素传染周围",
+        "毒泡泡连锁：叠满5层爆出当前生命3.5%的毒伤并禁疗；中毒怪倒下时把毒层传给附近敌人",
         splashRadiusTiles = 1.30f, poisonDpsRatio = 0.035f, basePierce = 0.08f, damageType = DamageType.MAGIC
     ),
     ARMOR_BREAKER(
         6, "鱼刺塔", "刺", TowerCategory.CONTROL, 95,
         58.0, 0.48f, 3.2f, 0xFF456D85, 0xFFFFD166,
-        "破甲长矛：50%碎甲+18%破甲+32%眩晕，并按目标护甲值追加真实伤害，重甲克星",
+        "穿甲鱼刺：持续削弱护甲，32%概率眩晕；敌人护甲越厚，额外真伤越高，专扎铁壳怪",
         armorShredRatio = 0.50f, basePierce = 0.18f, stunChance = 0.32f, stunDuration = 1.15f, damageType = DamageType.PHYSICAL
     ),
     BLIZZARD(
         11, "冰冻星", "冰", TowerCategory.CONTROL, 115,
         34.0, 0.42f, 2.6f, 0xFF2B8CBE, 0xFFEAF6FF,
-        "极寒碎冰阵：全周减速52%+32%冰冻；物理/爆炸击中冰冻怪触发+35%碎冰爆发!",
+        "冰冰风暴：范围减速并概率冻住敌人；友军物理攻击和火箭命中冰冻目标时触发碎冰增伤",
         splashRadiusTiles = 2.6f, slowPercent = 0.52f, slowDuration = 3.0f, freezeChance = 0.32f, isPulse = true, damageType = DamageType.MAGIC
     ),
 
@@ -173,50 +173,50 @@ enum class TowerType(
     KUNAI(
         1, "瓶子炮", "瓶", TowerCategory.ATTACK, 40,
         36.0, 0.90f, 3.0f, 0xFF3A7D5C, 0xFFFFD84D,
-        "连击专注机枪：连击同目标每击+12%伤(上限+120%)，每6发打出穿透3怪的电磁束",
+        "专注连射：连续盯住同一目标会越打越疼；每6次攻击射出穿透电磁束，换目标仍保留部分专注",
         basePierce = 0.10f, damageType = DamageType.PHYSICAL
     ),
     TALISMAN(
         2, "星星塔", "星", TowerCategory.ATTACK, 65,
         42.0, 0.78f, 3.3f, 0xFFFF5C8A, 0xFFFFE5EE,
-        "弹射追星收割：星弹额外弹射1名敌人，对高速怪/残血必暴且+40%伤，击杀返还40%冷却",
+        "追星弹射：星弹自动追踪并弹射；高速或残血怪必暴击，击杀后返还40%剩余冷却",
         isHoming = true, damageType = DamageType.MAGIC
     ),
     FLAME_CANNON(
         3, "汽油瓶", "火", TowerCategory.ATTACK, 75,
         46.0, 0.44f, 2.8f, 0xFFD9532F, 0xFFFFCA3A,
-        "焦油燃烧地带：落地留下3.5秒灼烧火海（持续真伤并禁用闪避），叠满3层引爆真伤",
+        "汽油火海：落地留下3.5秒燃烧区域，持续灼烧并破除闪避；连续命中叠满3层后追加爆燃真伤",
         splashRadiusTiles = 1.55f, burnDpsRatio = 0.45f, damageType = DamageType.MAGIC
     ),
     LIGHTNING_PILLAR(
         8, "闪电球", "电", TowerCategory.ATTACK, 110,
         48.0, 0.50f, 3.2f, 0xFF5B4B9E, 0xFFFFE066,
-        "感电超导链：6链法术闪电并施加【感电】(受击+15%伤且每2次受击溅射电弧)",
+        "噼啪连锁电：闪电最多弹射6个目标并施加感电；感电怪受到攻击时更疼，连续受击还会放出电弧",
         chainCount = 6, damageType = DamageType.MAGIC
     ),
     FOXFIRE(
         9, "多重箭", "箭", TowerCategory.ATTACK, 125,
         24.0, 0.52f, 3.3f, 0xFF2A9D8F, 0xFF9BF6FF,
-        "破盾连弩：一次射出4发必中箭（仅1名怪时集中齐射+35%伤），极速拆次数盾专精",
+        "四连发连弩：一轮射出4支追踪箭；怪物少时集中火力，怪群出现时自动分散清场",
         multiTargets = 4, isHoming = true, damageType = DamageType.PHYSICAL
     ),
     SOLAR_BEAM(
         13, "手电筒", "光", TowerCategory.ATTACK, 150,
         52.0, 0.68f, 3.4f, 0xFFD99B26, 0xFFFFF3B0,
-        "溶甲光束炮：持续锁定升温最高+240%，同时熔毁目标护甲与法抗最高60%，专克Boss",
+        "持续灼光：锁定同一目标会逐渐升温增伤，并同时融化护甲与魔抗，越打越克制首领",
         isLaser = true, basePierce = 0.14f, damageType = DamageType.MAGIC
     ),
     METEOR_MORTAR(
         14, "火箭炮", "炮", TowerCategory.ATTACK, 205,
-        195.0, 0.24f, 4.2f, 0xFFB83227, 0xFFFFCA3A,
-        "超距重炮(有1.65格近身盲区)：无法攻击近身怪! 极远距离2.15格重磅爆破+碎冰联动",
-        splashRadiusTiles = 2.15f, burnDpsRatio = 0.28f, armorShredRatio = 0.10f, basePierce = 0.08f,
-        damageType = DamageType.PHYSICAL, minRangeTiles = 1.65f
+        180.0, 0.26f, 4.2f, 0xFFB83227, 0xFFFFCA3A,
+        "全距爆破：重型火箭落地造成大范围爆炸并附带燃烧、削甲；不再有近身盲区，漏怪也能补炮",
+        splashRadiusTiles = 2.05f, burnDpsRatio = 0.24f, armorShredRatio = 0.12f, basePierce = 0.10f,
+        damageType = DamageType.PHYSICAL, minRangeTiles = 0f
     ),
     SUSANOO(
         20, "超级炮", "超", TowerCategory.ATTACK, 260,
         155.0, 0.36f, 3.7f, 0xFF2B2D42, 0xFF64DFDF,
-        "蓄能轨道炮：未攻击时持续充能（最高蓄满3.0倍真伤天雷），4链无视护甲与法抗",
+        "蓄能天雷：每次开火前积攒轨道能量，蓄满后打出3倍真伤，并沿途电击多个目标",
         chainCount = 4, isTrueDamage = true, basePierce = 0.35f, damageType = DamageType.TRUE
     );
 

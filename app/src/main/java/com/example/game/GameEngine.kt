@@ -1116,16 +1116,20 @@ class GameEngine(
             val doTick = z.tickTimer <= 0f
             if (doTick) z.tickTimer = 0.40f
             val affected = monsters.filter { it.hp > 0.0 && hypot(it.x - z.x, it.y - z.y) <= z.radius }
+            val zoneOwner = if (doTick) towers.firstOrNull { t -> t.id == z.ownerTowerId } else null
+            val zonePierce = if (z.kind == GroundZoneKind.MUD && zoneOwner != null) computeTowerStats(zoneOwner).pierce else 0f
             for (m in affected) {
                 if (z.kind == GroundZoneKind.MUD) {
                     m.slowAmount = maxOf(m.slowAmount, z.slowAmount)
                     m.slowTimer = maxOf(m.slowTimer, 0.55f)
+                    if (doTick && z.dps > 0.0) {
+                        applySecondaryDamage(m, z.dps * 0.40, DamageType.PHYSICAL, zonePierce, zoneOwner)
+                    }
                 } else if (z.kind == GroundZoneKind.NAPALM) {
                     m.dodgeDisabledTimer = maxOf(m.dodgeDisabledTimer, 1.0f)
                     if (doTick) {
-                        val owner = towers.firstOrNull { t -> t.id == z.ownerTowerId }
                         val fireMult = if (MonsterAffix.FIREPROOF in m.affixes) 0.4 else 1.0
-                        applySecondaryDamage(m, z.dps * 0.40 * fireMult, DamageType.TRUE, 1f, owner)
+                        applySecondaryDamage(m, z.dps * 0.40 * fireMult, DamageType.TRUE, 1f, zoneOwner)
                     }
                 }
             }
@@ -2075,8 +2079,9 @@ class GameEngine(
             if (tower.focusTargetId == targetMonster.id) {
                 tower.focusStacks = (tower.focusStacks + 1).coerceAtMost(10)
             } else {
+                // Retargeting costs momentum, but does not erase the tower's entire focus build-up.
                 tower.focusTargetId = targetMonster.id
-                tower.focusStacks = 0
+                tower.focusStacks = (tower.focusStacks / 2).coerceAtLeast(0)
             }
             dmg *= (1.0 + tower.focusStacks * 0.12)
             if (tower.attackCount % 6 == 0) {
@@ -2296,7 +2301,8 @@ class GameEngine(
                     if (p.type == TowerType.FLAME_CANNON) {
                         spawnGroundZone(p.targetX, p.targetY, r * 0.88f, GroundZoneKind.NAPALM, stats.damage * 0.35, 0f, 3.5f, tower.id)
                     } else if (p.type == TowerType.FROST_ORB) {
-                        spawnGroundZone(p.targetX, p.targetY, r * 0.88f, GroundZoneKind.MUD, 0.0, 0.45f, 3.5f, tower.id)
+                        // Mud remains useful after the slow is applied: it chips away at clustered waves.
+                        spawnGroundZone(p.targetX, p.targetY, r * 0.88f, GroundZoneKind.MUD, stats.damage * 0.20, 0.45f, 3.5f, tower.id)
                     }
 
                     val hitList = monsters.filter { it.hp > 0.0 && hypot(it.x - p.targetX, it.y - p.targetY) <= r }
