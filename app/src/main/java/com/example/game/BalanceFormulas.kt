@@ -42,6 +42,15 @@ object BalanceFormulas {
         return (28.0 + w * 4.2 + sqrt(w) * 12.0 + highScale) * difficulty.armorMult
     }
 
+    /** True-damage burst ratio awarded when a kill streak reaches a major combo milestone. */
+    fun comboFinisherDamageRatio(comboCount: Int): Double = when {
+        comboCount >= 100 -> 0.18
+        comboCount >= 50 -> 0.12
+        comboCount >= 25 -> 0.08
+        comboCount >= 10 -> 0.04
+        else -> 0.0
+    }
+
     fun monsterCountForWave(wave: Int): Int {
         val isBoss = wave % 10 == 0
         if (isBoss) return (16 + (wave / 4)).coerceAtMost(38)

@@ -323,6 +323,11 @@ class GameEngine(
                     }
                 }
             } else {
+                // Give every non-boss wave a readable tactical callout before the lane fills.
+                showBossBanner(
+                    "${formation.emoji} ${formation.displayName} · ${formation.hint}",
+                    2.8f
+                )
                 spawns.forEach { sp ->
                     spawnFloatingText(
                         sp.first + 0.5f,
@@ -1059,9 +1064,16 @@ class GameEngine(
                     bossTypeQueue.removeFirst()
                 } else null
                 spawnMonster(kind, pathIndex = routeIdx, bossTypeOverride = bossOverride)
+                // Formations now have distinct battlefield pacing, not just different enemy recipes.
+                // Swarms arrive in rapid bursts; armor advances in deliberate heavy waves;
+                // shield and elite formations keep pressure between those extremes.
                 val baseInterval = when {
                     kind == MonsterKind.SWARM -> 0.23f
                     wave % 10 == 0 -> 0.54f
+                    nextWaveFormation == WaveFormation.RUSH_SWARM -> 0.29f
+                    nextWaveFormation == WaveFormation.IRON_PHALANX -> 0.56f
+                    nextWaveFormation == WaveFormation.ARCANE_SHIELD -> 0.35f
+                    nextWaveFormation == WaveFormation.ELITE_VANGUARD -> 0.38f
                     else -> 0.41f
                 }
                 val multiScale = when (map.paths.size) {
@@ -3109,6 +3121,47 @@ class GameEngine(
         return true
     }
 
+    private fun triggerComboFinisher(combo: Int) {
+        val damageRatio = BalanceFormulas.comboFinisherDamageRatio(combo)
+        if (damageRatio <= 0.0 || monsters.isEmpty()) return
+
+        val cx = map.cols * 0.5f
+        val cy = map.rows * 0.5f
+        val color = when {
+            combo >= 100 -> 0xFFFF3E6C
+            combo >= 50 -> 0xFFFF8A32
+            combo >= 25 -> 0xFFFFC247
+            else -> 0xFF71D7FF
+        }
+        val stun = when {
+            combo >= 100 -> 0.90f
+            combo >= 50 -> 0.70f
+            combo >= 25 -> 0.52f
+            else -> 0.35f
+        }
+        rings.add(RingEffect(nextId(), cx, cy, 12.5f, color, 0.62f, 0.62f))
+        val burstDamage = BalanceFormulas.monsterBaseHp(wave, difficulty) * damageRatio
+        val targets = monsters.toList()
+        targets.forEach { target ->
+            if (target.hp > 0.0) {
+                target.stunTimer = maxOf(target.stunTimer, stun)
+                applySecondaryDamage(target, burstDamage, DamageType.TRUE, 1f, null)
+            }
+        }
+        spawnFloatingText(
+            cx, cy - 0.65f,
+            when {
+                combo >= 100 -> "💥 百连终结！全场震荡！"
+                combo >= 50 -> "🔥 $combo 连击 · 狂热爆发！"
+                combo >= 25 -> "⚡ $combo 连击 · 震荡冲击！"
+                else -> "✨ 十连击 · 追击冲击！"
+            },
+            color,
+            isLarge = combo >= 25
+        )
+        onSfx(GameSfx.SHOOT_BOOM)
+    }
+
     private fun handleMonsterDeath(monster: Monster, killer: TowerInstance?) {
         kills++
         killer?.let { it.kills++ }
@@ -3159,6 +3212,11 @@ class GameEngine(
             else -> 2.8f
         } * aegisChargeMult
         stormCharge = (stormCharge + chargeGain).coerceAtMost(100f)
+
+        // Combo milestones now create visible battlefield finishers, not only passive stats.
+        if (comboCount == 10 || comboCount == 25 || comboCount == 50 || comboCount == 100) {
+            triggerComboFinisher(comboCount)
+        }
 
         val feverMult = when {
             comboCount >= 100 -> 1.30f

@@ -29,6 +29,22 @@ class BalanceFormulasTest {
     }
 
     @Test
+    fun `combo finisher damage unlocks at escalating kill streak milestones`() {
+        assertEquals(0.0, BalanceFormulas.comboFinisherDamageRatio(9), 0.0001)
+        assertEquals(0.04, BalanceFormulas.comboFinisherDamageRatio(10), 0.0001)
+        assertEquals(0.08, BalanceFormulas.comboFinisherDamageRatio(25), 0.0001)
+        assertEquals(0.12, BalanceFormulas.comboFinisherDamageRatio(50), 0.0001)
+        assertEquals(0.18, BalanceFormulas.comboFinisherDamageRatio(100), 0.0001)
+    }
+
+    @Test
+    fun `combo finisher ratio never decreases at higher streaks`() {
+        val ratios = listOf(0, 9, 10, 24, 25, 49, 50, 99, 100, 150)
+            .map(BalanceFormulas::comboFinisherDamageRatio)
+        assertTrue(ratios.zipWithNext().all { (a, b) -> b >= a })
+    }
+
+    @Test
     fun `monster count follows boss and normal wave caps`() {
         assertEquals(19, BalanceFormulas.monsterCountForWave(1))
         assertEquals(18, BalanceFormulas.monsterCountForWave(10))
