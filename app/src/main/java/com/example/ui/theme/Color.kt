@@ -3,59 +3,51 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Sunny Carrot Fantasy 4 (保卫萝卜) Storybook Palette
-val Vermilion = Color(0xFFFF8628)        // Glossy Carrot Orange (primary CTA)
-val VermilionDark = Color(0xFFD95808)
-val VermilionSoft = Color(0xFFFFEBD6)
-
-val ImperialGold = Color(0xFFFFC928)     // Sunny Honey Gold
-val ImperialGoldBright = Color(0xFFFFE359)
-val ImperialGoldContainer = Color(0xFFFFF6C7)
-
-val Jade = Color(0xFF39C95A)             // Fresh Jelly Meadow Green
-val JadeLight = Color(0xFF6FE385)
-val JadeContainer = Color(0xFFDCF8DF)
-
-val InkDark = Color(0xFF4A2A16)          // Warm Chocolate Ink
-val InkMuted = Color(0xFF7A5337)         // Soft Cocoa Secondary Text
-val WashiCream = Color(0xFFFFFBF0)       // Warm Butter Cream
-val WashiSurface = Color(0xFFFFF1D6)     // Soft Biscuit Cream
-val WashiCard = Color(0xFFFFFFFF)
-val WoodBorder = Color(0xFFD6A05A)       // Warm Honey Wood Border
-
-// Bright sunny Carrot Fantasy meadow & road tones
-val MossMeadow = Color(0xFFA8EA63)
-val MossMeadowAlt = Color(0xFF97DD52)
-val PathStone = Color(0xFFFFF5D6)
-val PathBorder = Color(0xFFE0A965)
-val PondBlue = Color(0xFF5DD8FF)
-val SakuraPink = Color(0xFFFFE98A)       // Sunny sparkle / pollen
-
-// Warm Carrot Fantasy UI tokens
-val CarrotSkyTop = Color(0xFF47CFFF)
-val CarrotSkyMid = Color(0xFF8BE4FF)
-val CarrotSkyBottom = Color(0xFFDFF9FF)
-val CarrotMeadowTint = Color(0xFFD6F7C5)
-val CreamPanel = Color(0xFFFFF9EC)
-val CreamCard = Color(0xFFFFFFFF)
-val CreamBorder = Color(0xFFE7BC7A)
-val ChocoOutline = Color(0xFF5E341A)
-val ChocoInk = Color(0xFF4A2A16)
-val ChocoMuted = Color(0xFF7D563B)
-
-val JellyOrange = Color(0xFFFF8E2B)
-val JellyOrangeDark = Color(0xFFE05900)
-val JellyGreen = Color(0xFF4ED964)
-val JellyGreenDark = Color(0xFF239B3A)
-val JellyYellow = Color(0xFFFFD83B)
-val JellyYellowDark = Color(0xFFD99800)
-val JellyBlue = Color(0xFF3CC4FF)
-val JellyBlueDark = Color(0xFF0E88D4)
-val JellyPink = Color(0xFFFF76AD)
-val JellyPinkDark = Color(0xFFD63F7A)
-val JellyPurple = Color(0xFFA96EFF)
-val JellyPurpleDark = Color(0xFF7437D6)
-val JellyRed = Color(0xFFFF5E62)
-val JellyRedDark = Color(0xFFC92A2E)
+val Vermilion = Color(0xFFF28A43)
+val VermilionDark = Color(0xFFC65E2D)
+val VermilionSoft = Color(0xFFFFEBDD)
+val ImperialGold = Color(0xFFF4C968)
+val ImperialGoldBright = Color(0xFFFFDF8A)
+val ImperialGoldContainer = Color(0xFFFFF4D9)
+val Jade = Color(0xFF65B982)
+val JadeLight = Color(0xFF9AD7A8)
+val JadeContainer = Color(0xFFE4F4E5)
+val InkDark = Color(0xFF493629)
+val InkMuted = Color(0xFF806B5A)
+val WashiCream = Color(0xFFFFF9F0)
+val WashiSurface = Color(0xFFFFF1E3)
+val WashiCard = Color(0xFFFFFEFA)
+val WoodBorder = Color(0xFFE1C49A)
+val MossMeadow = Color(0xFFB9E5A0)
+val MossMeadowAlt = Color(0xFFA8D990)
+val PathStone = Color(0xFFFFF5E2)
+val PathBorder = Color(0xFFD8B98F)
+val PondBlue = Color(0xFF78CDE2)
+val SakuraPink = Color(0xFFF4D6DD)
+val CarrotSkyTop = Color(0xFF75CBEA)
+val CarrotSkyMid = Color(0xFFBFE8F3)
+val CarrotSkyBottom = Color(0xFFF4F4E6)
+val CarrotMeadowTint = Color(0xFFD8EDC9)
+val CreamPanel = Color(0xFFFFFAF1)
+val CreamCard = Color(0xFFFFFEFA)
+val CreamBorder = Color(0xFFE8D3B5)
+val ChocoOutline = Color(0xFF74523A)
+val ChocoInk = Color(0xFF493629)
+val ChocoMuted = Color(0xFF806B5A)
+val JellyOrange = Color(0xFFFFA45D)
+val JellyOrangeDark = Color(0xFFD8753D)
+val JellyGreen = Color(0xFF83CE91)
+val JellyGreenDark = Color(0xFF438F5D)
+val JellyYellow = Color(0xFFFFE08A)
+val JellyYellowDark = Color(0xFFD1A63E)
+val JellyBlue = Color(0xFF8BD4EF)
+val JellyBlueDark = Color(0xFF4B94B9)
+val JellyPink = Color(0xFFF2A7C5)
+val JellyPinkDark = Color(0xFFC46A91)
+val JellyPurple = Color(0xFFBBA4E8)
+val JellyPurpleDark = Color(0xFF8269B6)
+val JellyRed = Color(0xFFF29A96)
+val JellyRedDark = Color(0xFFC86667)
 
 // Kept for backward compatibility across screens (now warm storybook cream/cocoa-tinted sky surfaces)
 val ShrineNight = Color(0xFFF6ECDA)
