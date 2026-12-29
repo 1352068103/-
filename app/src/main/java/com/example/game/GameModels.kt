@@ -308,7 +308,7 @@ enum class MitamaSet(
     ),
     COMP_TEAR(
         "tear", "魔力水滴", 0xFF38BDF8, "💧", true, null, null,
-        "技能·回能：25%几率当前冷却减半",
+        "技能·回能：15%几率使当前冷却缩短35%",
         "散件技能 · 可二合一合成电刀/蓝霸符/冰心"
     ),
     COMP_BELT(
