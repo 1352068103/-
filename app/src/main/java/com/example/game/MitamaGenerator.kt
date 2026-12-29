@@ -54,12 +54,32 @@ object MitamaGenerator {
             slot = slot,
             rarity = rarity,
             level = 0,
-            mainType = if (item.atkPct >= item.atkSpd) MitamaStatType.ATK_PCT else MitamaStatType.ATK_SPD,
-            mainBaseValue = maxOf(item.atkPct, item.atkSpd, item.critRate, item.pierce, item.rangePct, 0.08f),
+            mainType = mainStatFor(item),
+            mainBaseValue = when (rarity) {
+                MitamaRarity.COMMON -> 0.025f
+                MitamaRarity.FINE -> 0.035f
+                MitamaRarity.RARE -> 0.045f
+                MitamaRarity.EPIC -> 0.055f
+                MitamaRarity.MYTHIC -> 0.065f
+            },
             substats = emptyList(),
             equippedTowerId = null,
             locked = false
         )
+    }
+
+    private fun mainStatFor(item: MitamaSet): MitamaStatType = when (item) {
+        MitamaSet.COMP_SWORD, MitamaSet.GIANT_SLAYER, MitamaSet.INFINITY_EDGE -> MitamaStatType.ATK_PCT
+        MitamaSet.COMP_BOW, MitamaSet.STATIKK_SHIV, MitamaSet.GUINSOO, MitamaSet.BLUE_BUFF, MitamaSet.HURRICANE -> MitamaStatType.ATK_SPD
+        MitamaSet.COMP_ROD, MitamaSet.RABADON, MitamaSet.MORELLO -> MitamaStatType.EFFECT_HIT
+        MitamaSet.COMP_GLOVE, MitamaSet.JEWELED_GAUNTLET, MitamaSet.CRIT_CONVERTER -> MitamaStatType.CRIT_DMG
+        MitamaSet.COMP_TEAR, MitamaSet.SHOJIN -> MitamaStatType.RANGE_PCT
+        MitamaSet.COMP_BELT, MitamaSet.BLOOD_GOLD -> MitamaStatType.GOLD_BONUS
+        MitamaSet.COMP_ARMOR, MitamaSet.FROZEN_HEART -> MitamaStatType.PIERCE
+        MitamaSet.COMP_SPATULA, MitamaSet.SPATULA_CROWN -> MitamaStatType.AURA_AMP
+        MitamaSet.LAST_WHISPER -> MitamaStatType.PIERCE
+        MitamaSet.SUNFIRE_AURA -> MitamaStatType.AURA_AMP
+        MitamaSet.THIEVES_GLOVES -> MitamaStatType.CRIT_RATE
     }
 
     fun craft(a: MitamaSoul, b: MitamaSoul): MitamaSoul? {
@@ -93,17 +113,21 @@ object MitamaGenerator {
         val equipped = souls.take(3)
         val radiantCount = equipped.count { it.isRadiant }
         val itemSets = equipped.map { it.set }
+        fun value(type: MitamaStatType): Float = equipped.sumOf { soul ->
+            (if (soul.mainType == type) soul.mainValue.toDouble() else 0.0) +
+                soul.substats.filter { it.type == type }.sumOf { it.value.toDouble() }
+        }.toFloat()
         return ComputedMitamaBonus(
             atkFlat = 0.0,
-            atkPct = 0f,
-            atkSpdPct = 0f,
-            critRate = 0f,
-            critDmg = 0f,
-            pierce = 0f,
-            rangePct = 0f,
-            auraAmp = 0f,
-            effectHit = 0f,
-            goldBonus = 0f,
+            atkPct = value(MitamaStatType.ATK_PCT).coerceAtMost(0.35f),
+            atkSpdPct = value(MitamaStatType.ATK_SPD).coerceAtMost(0.25f),
+            critRate = value(MitamaStatType.CRIT_RATE).coerceAtMost(0.25f),
+            critDmg = value(MitamaStatType.CRIT_DMG).coerceAtMost(0.45f),
+            pierce = value(MitamaStatType.PIERCE).coerceAtMost(0.25f),
+            rangePct = value(MitamaStatType.RANGE_PCT).coerceAtMost(0.18f),
+            auraAmp = value(MitamaStatType.AURA_AMP).coerceAtMost(0.25f),
+            effectHit = value(MitamaStatType.EFFECT_HIT).coerceAtMost(0.20f),
+            goldBonus = value(MitamaStatType.GOLD_BONUS).coerceAtMost(0.25f),
             activeTwoSets = itemSets,
             activeFourSet = itemSets.firstOrNull { !it.isComponent },
             radiantCount = radiantCount
