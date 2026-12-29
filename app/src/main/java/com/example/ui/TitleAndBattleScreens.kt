@@ -955,13 +955,14 @@ fun BattleScreen(
             )
 
             // Boss status is docked to the upper edge, away from the center firing lanes.
-            AnimatedVisibility(
-                visible = snapshot.activeBoss != null,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 7.dp, top = 7.dp).widthIn(max = 220.dp),
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                snapshot.activeBoss?.let { bossMonster -> BossHudBar(bossMonster, totalBossCount = snapshot.activeBossCount) }
+            if (snapshot.activeBoss != null) {
+                Box(
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 7.dp, top = 7.dp).widthIn(max = 220.dp)
+                ) {
+                    snapshot.activeBoss?.let { bossMonster ->
+                        BossHudBar(bossMonster, totalBossCount = snapshot.activeBossCount)
+                    }
+                }
             }
 
             // Compact centered callouts stay separate from the boss status dock.
@@ -1497,7 +1498,7 @@ private fun BossHudBar(
         Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "\${info.displayName}\${if (boss.enrageTriggered) " 🔥" else ""}",
+                    "${info.displayName}${if (boss.enrageTriggered) " 🔥" else ""}",
                     color = Color(info.accentHex),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                     maxLines = 1,
@@ -1505,7 +1506,7 @@ private fun BossHudBar(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    "\${BalanceFormulas.formatCompact(boss.hp)} / \${BalanceFormulas.formatCompact(boss.maxHp)}",
+                    "${BalanceFormulas.formatCompact(boss.hp)} / ${BalanceFormulas.formatCompact(boss.maxHp)}",
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp),
                     maxLines = 1
@@ -1526,7 +1527,7 @@ private fun BossHudBar(
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(tag, color = color, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Black))
-                                Text("\${((current / maximum) * 100).toInt()}%", color = Color(0xFFE8E2DC), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp))
+                                Text("${((current / maximum) * 100).toInt()}%", color = Color(0xFFE8E2DC), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp))
                             }
                             Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF151922))) {
                                 Box(Modifier.fillMaxHeight().fillMaxWidth((current / maximum).toFloat().coerceIn(0f, 1f)).clip(RoundedCornerShape(50)).background(color))
@@ -1537,7 +1538,7 @@ private fun BossHudBar(
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "\${info.skillName} · \${String.format("%.1f", boss.skillCooldown.coerceAtLeast(0f))}s",
+                    "${info.skillName} · ${String.format("%.1f", boss.skillCooldown.coerceAtLeast(0f))}s",
                     color = Color(0xFFFFE38A),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp),
                     maxLines = 1,
@@ -1545,7 +1546,7 @@ private fun BossHudBar(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    "第\${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/\${boss.maxLaps}圈\${if (totalBossCount > 1) " · \${totalBossCount}王" else ""}",
+                    "第${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/${boss.maxLaps}圈${if (totalBossCount > 1) " · ${totalBossCount}王" else ""}",
                     color = Color(0xFFD9D2C8),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
                     maxLines = 1
