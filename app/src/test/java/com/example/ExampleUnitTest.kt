@@ -100,8 +100,8 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `relic catalog has 71 relics and wave 1 excludes cursed pacts`() {
-        assertEquals(71, RelicCatalog.ALL.size)
+    fun `relic catalog has 100 relics and wave 1 excludes cursed pacts`() {
+        assertEquals(100, RelicCatalog.ALL.size)
         assertTrue(RelicCatalog.ALL.count { it.rarity == RelicRarity.CURSED } >= 3)
         val wave1Picks = RelicCatalog.pickThree(wave = 1, existingRelics = emptyList())
         assertEquals(3, wave1Picks.size)
