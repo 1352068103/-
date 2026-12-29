@@ -582,7 +582,17 @@ data class RoguelikeRelic(
     val accentHex: Long,
     val rarity: RelicRarity = RelicRarity.COMMON,
     val emoji: String = "✨",
-    val stacks: Int = 1
+    val stacks: Int = 1,
+    val atkPct: Float = 0f,
+    val ratePct: Float = 0f,
+    val rangePct: Float = 0f,
+    val critRatePct: Float = 0f,
+    val critDamagePct: Float = 0f,
+    val piercePct: Float = 0f,
+    val goldPct: Float = 0f,
+    val auraPct: Float = 0f,
+    val splashPct: Float = 0f,
+    val controlPct: Float = 0f
 ) {
     val isCursed: Boolean get() = rarity == RelicRarity.CURSED
 }
