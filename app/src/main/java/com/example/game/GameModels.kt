@@ -130,7 +130,7 @@ enum class TowerType(
     GALE_FAN(
         7, "光环太阳花", "光", TowerCategory.SUPPORT, 115,
         24.0, 0.36f, 2.6f, 0xFFE67E22, 0xFFFFF3A8,
-        "阳光充能：周围友塔攻击与攻速各+14%；每次日耀脉冲削次数盾、照破闪避，并赚取金币",
+        "阳光充能：周围友塔攻击+8%、攻速+20%；日耀脉冲削次数盾、照破闪避，并赚取金币",
         splashRadiusTiles = 2.6f, goldPerHit = 1,
         auraAtkBonus = 0.08f, auraSpdBonus = 0.20f,
         isPulse = true, damageType = DamageType.MAGIC
@@ -138,7 +138,7 @@ enum class TowerType(
     LUCKY_CAT(
         15, "招财战鼓猫", "猫", TowerCategory.SUPPORT, 95,
         28.0, 0.45f, 2.7f, 0xFFE09F3E, 0xFFFFF3D6,
-        "招财标记：周围友塔暴击+12%、暴伤+35%、射程+8%；命中挂悬赏，目标受伤+15%，击杀金币+30%",
+        "悬赏标记：自身命中额外产金并标记目标；击杀悬赏目标获得额外金币，专精经济滚雪球",
         goldPerHit = 2,
         auraCritRateBonus = 0f, auraCritDmgBonus = 0f, auraRangeBonus = 0f,
         isHoming = true, damageType = DamageType.PHYSICAL, isBuildable = true
