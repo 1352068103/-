@@ -1116,21 +1116,20 @@ class GameEngine(
             val doTick = z.tickTimer <= 0f
             if (doTick) z.tickTimer = 0.40f
             val affected = monsters.filter { it.hp > 0.0 && hypot(it.x - z.x, it.y - z.y) <= z.radius }
+            val zoneOwner = if (doTick) towers.firstOrNull { t -> t.id == z.ownerTowerId } else null
+            val zonePierce = if (z.kind == GroundZoneKind.MUD && zoneOwner != null) computeTowerStats(zoneOwner).pierce else 0f
             for (m in affected) {
                 if (z.kind == GroundZoneKind.MUD) {
                     m.slowAmount = maxOf(m.slowAmount, z.slowAmount)
                     m.slowTimer = maxOf(m.slowTimer, 0.55f)
                     if (doTick && z.dps > 0.0) {
-                        val owner = towers.firstOrNull { t -> t.id == z.ownerTowerId }
-                        val pierce = owner?.let { computeTowerStats(it).pierce } ?: 0f
-                        applySecondaryDamage(m, z.dps * 0.40, DamageType.PHYSICAL, pierce, owner)
+                        applySecondaryDamage(m, z.dps * 0.40, DamageType.PHYSICAL, zonePierce, zoneOwner)
                     }
                 } else if (z.kind == GroundZoneKind.NAPALM) {
                     m.dodgeDisabledTimer = maxOf(m.dodgeDisabledTimer, 1.0f)
                     if (doTick) {
-                        val owner = towers.firstOrNull { t -> t.id == z.ownerTowerId }
                         val fireMult = if (MonsterAffix.FIREPROOF in m.affixes) 0.4 else 1.0
-                        applySecondaryDamage(m, z.dps * 0.40 * fireMult, DamageType.TRUE, 1f, owner)
+                        applySecondaryDamage(m, z.dps * 0.40 * fireMult, DamageType.TRUE, 1f, zoneOwner)
                     }
                 }
             }
