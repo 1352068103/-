@@ -21,8 +21,8 @@ class TowerEvolutionSpecializationTest {
     @Test
     fun `all personal branches have distinct names and readable tactical descriptions`() {
         val choices = TowerType.BUILDABLE.flatMap { TowerEvolution.forTower(it) }
-        assertEquals(28, choices.size)
-        assertEquals(28, choices.map { it.displayName }.distinct().size)
+        assertEquals(30, choices.size)
+        assertEquals(30, choices.map { it.displayName }.distinct().size)
         choices.forEach {
             assertTrue("${it.name} description too short", it.shortDesc.length >= 12)
         }

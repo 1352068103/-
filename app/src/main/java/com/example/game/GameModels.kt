@@ -130,18 +130,24 @@ enum class TowerType(
     GALE_FAN(
         7, "光环太阳花", "光", TowerCategory.SUPPORT, 115,
         24.0, 0.36f, 2.6f, 0xFFE67E22, 0xFFFFF3A8,
-        "阳光充能：周围友塔攻击与攻速各+14%；每次日耀脉冲削次数盾、照破闪避，并赚取金币",
+        "阳光充能：周围友塔攻击+8%、攻速+20%；日耀脉冲削次数盾、照破闪避，并赚取金币",
         splashRadiusTiles = 2.6f, goldPerHit = 1,
-        auraAtkBonus = 0.14f, auraSpdBonus = 0.14f,
+        auraAtkBonus = 0.08f, auraSpdBonus = 0.20f,
         isPulse = true, damageType = DamageType.MAGIC
     ),
     LUCKY_CAT(
         15, "招财战鼓猫", "猫", TowerCategory.SUPPORT, 95,
         28.0, 0.45f, 2.7f, 0xFFE09F3E, 0xFFFFF3D6,
-        "招财标记：周围友塔暴击+12%、暴伤+35%、射程+8%；命中挂悬赏，目标受伤+15%，击杀金币+30%",
-        goldPerHit = 1,
-        auraCritRateBonus = 0.12f, auraCritDmgBonus = 0.35f, auraRangeBonus = 0.08f,
+        "悬赏标记：自身命中额外产金并标记目标；击杀悬赏目标获得额外金币，专精经济滚雪球",
+        goldPerHit = 2,
+        auraCritRateBonus = 0f, auraCritDmgBonus = 0f, auraRangeBonus = 0f,
         isHoming = true, damageType = DamageType.PHYSICAL, isBuildable = true
+    ),
+    HEALER_BELL(
+        21, "铃兰医护塔", "愈", TowerCategory.SUPPORT, 135,
+        0.0, 0.0f, 2.8f, 0xFF65BFA5, 0xFFE1FFF2,
+        "持续治疗：每秒修复范围内友方防御塔16点耐久；优先照顾受损塔，灾厄远征中可修复被围攻的防线",
+        isBuildable = true
     ),
 
     // ─── 控制 (Distinct Crowd-Control: Mud+Knockback / Plague Contagion / Armor Spear / Cryo Shatter) ───
@@ -227,7 +233,7 @@ enum class TowerType(
 
     val evoGroup: TowerEvoGroup
         get() = when (this) {
-            GALE_FAN, LUCKY_CAT -> TowerEvoGroup.SUPPORT
+            GALE_FAN, LUCKY_CAT, HEALER_BELL -> TowerEvoGroup.SUPPORT
             FROST_ORB, POISON_LANTERN, ARMOR_BREAKER, BLIZZARD -> TowerEvoGroup.CONTROL
             FLAME_CANNON, LIGHTNING_PILLAR, METEOR_MORTAR, SUSANOO -> TowerEvoGroup.AOE_STORM
             KUNAI, TALISMAN, FOXFIRE, SOLAR_BEAM -> TowerEvoGroup.PRECISION
@@ -806,8 +812,8 @@ enum class TowerEvolution(
     ARMOR_TRIPWIRE(TowerEvoGroup.CONTROL, "鱼刺绊索", "🪤", "提高控制覆盖与攻速，成为精英拦截塔", 0xFFFFD166, TowerType.ARMOR_BREAKER, ratePct=0.14f, controlPct=0.34f),
     GALE_SOLAR_GRID(TowerEvoGroup.SUPPORT, "日耀电网", "☀️", "强化光环并扩大团队增益覆盖", 0xFFFF9F1C, TowerType.GALE_FAN, auraPct=0.32f, rangePct=0.14f),
     GALE_GOLDEN_HARVEST(TowerEvoGroup.SUPPORT, "丰收日轮", "🌻", "提高经济收益并补充少量输出", 0xFFFACC15, TowerType.GALE_FAN, goldPct=0.48f, damagePct=0.10f),
-    LUCKY_CAT_BOUNTY_HUNT(TowerEvoGroup.SUPPORT, "悬赏猎团", "🐱", "强化自身输出与团队暴击辅助，偏向增伤阵眼", 0xFFE09F3E, TowerType.LUCKY_CAT, damagePct=0.16f, critRatePct=0.10f, auraPct=0.12f),
-    LUCKY_CAT_GOLD_PARADE(TowerEvoGroup.SUPPORT, "招财巡游", "🪙", "偏向经济滚雪球，提升金币收益", 0xFFFFF3D6, TowerType.LUCKY_CAT, goldPct=0.55f, auraPct=0.10f),
+    LUCKY_CAT_BOUNTY_HUNT(TowerEvoGroup.SUPPORT, "悬赏猎团", "🐱", "强化悬赏标记与自身命中收益，偏向金币滚雪球", 0xFFE09F3E, TowerType.LUCKY_CAT, damagePct=0.16f, critRatePct=0.10f, auraPct=0.12f),
+    LUCKY_CAT_GOLD_PARADE(TowerEvoGroup.SUPPORT, "招财巡游", "🪙", "提升命中赏金与悬赏击杀奖励，专精经济循环", 0xFFFFF3D6, TowerType.LUCKY_CAT, goldPct=0.55f, auraPct=0.10f),
     LIGHTNING_CHAIN_STORM(TowerEvoGroup.AOE_STORM, "万链雷暴", "🌩️", "闪电链覆盖更多敌人，群怪越密越强", 0xFF5B4B9E, TowerType.LIGHTNING_PILLAR, chainBonus=3, rangePct=0.08f),
     LIGHTNING_OVERLOAD(TowerEvoGroup.AOE_STORM, "超载电核", "🔋", "强化单次雷击威力，偏向精英点杀", 0xFFFFE066, TowerType.LIGHTNING_PILLAR, damagePct=0.26f, critDamagePct=0.18f),
     FOXFIRE_HAIL(TowerEvoGroup.PRECISION, "万箭齐鸣", "🏹", "提高齐射频率与多目标覆盖，专门清怪海", 0xFF2A9D8F, TowerType.FOXFIRE, ratePct=0.22f, chainBonus=1),
@@ -819,7 +825,9 @@ enum class TowerEvolution(
     MORTAR_SIEGE_RADIUS(TowerEvoGroup.AOE_STORM, "攻城震荡", "💣", "爆炸范围显著扩大，适合多路线交汇点", 0xFFB83227, TowerType.METEOR_MORTAR, splashPct=0.38f, damagePct=0.08f),
     MORTAR_METEOR_RAIN(TowerEvoGroup.AOE_STORM, "流星连坠", "☄️", "牺牲单发威力换取更密集的火力覆盖", 0xFFFFCA3A, TowerType.METEOR_MORTAR, ratePct=0.24f, rangePct=0.08f),
     SUSANOO_STORM_ENGINE(TowerEvoGroup.AOE_STORM, "雷暴引擎", "⚡", "提高攻击频率与覆盖范围，增加雷击压制", 0xFF64DFDF, TowerType.SUSANOO, ratePct=0.28f, rangePct=0.08f),
-    SUSANOO_DIVINE_VERDICT(TowerEvoGroup.AOE_STORM, "神罚裁决", "👑", "牺牲蓄能速度换取更高真伤与首领压制", 0xFF2B2D42, TowerType.SUSANOO, damagePct=0.32f, piercePct=0.18f);
+    SUSANOO_DIVINE_VERDICT(TowerEvoGroup.AOE_STORM, "神罚裁决", "👑", "牺牲蓄能速度换取更高真伤与首领压制", 0xFF2B2D42, TowerType.SUSANOO, damagePct=0.32f, piercePct=0.18f),
+    HEALER_BELL_SANCTUARY(TowerEvoGroup.SUPPORT, "圣铃结界", "🔔", "治疗范围扩大30%，范围内防御塔受到的围攻伤害降低12%", 0xFF65BFA5, TowerType.HEALER_BELL, rangePct=0.30f, auraPct=0.12f),
+    HEALER_BELL_EMERGENCY(TowerEvoGroup.SUPPORT, "急救共鸣", "💚", "治疗速度提高45%，每隔一段时间为最受损友塔提供一次额外修复", 0xFF22C99A, TowerType.HEALER_BELL, ratePct=0.45f, controlPct=0.12f);
 
     companion object {
         fun forTower(type: TowerType): List<TowerEvolution> =

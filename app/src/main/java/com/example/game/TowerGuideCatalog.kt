@@ -32,10 +32,16 @@ object TowerGuideCatalog {
             dmgStars = 2, rangeStars = 3, speedStars = 3, utilityLabel = "攻速环", utilityStars = 5
         )
         TowerType.LUCKY_CAT -> TowerGuideInfo(
-            roleTag = "暴击悬赏战鼓",
-            plainSummary = "给周围友塔+12%暴击/+35%暴伤/+8%射程！普攻标记敌人【悬赏】使其易伤+15%且击杀+30%金币！",
-            placementTip = "放在聚能法阵或主力暴击塔身旁，既能点金印钞又能让火箭/星星/超级炮暴伤爆炸。",
-            dmgStars = 3, rangeStars = 4, speedStars = 4, utilityLabel = "暴击环", utilityStars = 5
+            roleTag = "悬赏经济核心",
+            plainSummary = "不再提供暴击光环；命中额外产出金币并给目标挂悬赏，击杀悬赏目标获得额外金币。",
+            placementTip = "放在怪物密集经过的路线旁，覆盖率越高越能滚雪球；不必挤进主力输出塔堆。",
+            dmgStars = 2, rangeStars = 4, speedStars = 3, utilityLabel = "赏金", utilityStars = 5
+        )
+        TowerType.HEALER_BELL -> TowerGuideInfo(
+            roleTag = "防线维修与急救",
+            plainSummary = "每秒修复范围内友方防御塔耐久，等级越高治疗越强、范围越大；能在灾厄远征里抵消持续围攻。",
+            placementTip = "放在多个火力点之间的安全位置，覆盖高价值输出塔；避免让医护塔自己暴露在最前线。",
+            dmgStars = 1, rangeStars = 3, speedStars = 1, utilityLabel = "修复", utilityStars = 5
         )
         TowerType.FROST_ORB -> TowerGuideInfo(
             roleTag = "泥沼击退防线",
