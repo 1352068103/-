@@ -184,7 +184,7 @@ fun SimulatedRechargeTabContent(
                                 .clip(RoundedCornerShape(50))
                         )
                         Text(
-                            text = "🎟️ 可用余额：\${profile.rechargeVoucherBalance}券 · 炼狱每通关一波 +\${SimulatedRechargeCatalog.WAVE_CLEAR_REWARD_TICKETS}券",
+                            text = "🎟️ 可用余额：${profile.rechargeVoucherBalance}券 · 炼狱每通关一波 +${SimulatedRechargeCatalog.WAVE_CLEAR_REWARD_TICKETS}券",
                             color = JellyOrangeDark,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black)
                         )
