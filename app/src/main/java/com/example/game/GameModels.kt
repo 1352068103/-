@@ -129,7 +129,7 @@ enum class TowerType(
     GALE_FAN(
         7, "光环太阳花", "光", TowerCategory.SUPPORT, 115,
         24.0, 0.36f, 2.6f, 0xFFE67E22, 0xFFFFF3A8,
-        "阳光充能：周围友塔攻击与攻速各+14%；每次日耀脉冲削次数盾、照破闪避，并掉落阳光",
+        "阳光充能：周围友塔攻击与攻速各+14%；每次日耀脉冲削次数盾、照破闪避，并赚取金币",
         splashRadiusTiles = 2.6f, goldPerHit = 1,
         auraAtkBonus = 0.14f, auraSpdBonus = 0.14f,
         isPulse = true, damageType = DamageType.MAGIC
