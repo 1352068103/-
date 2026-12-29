@@ -77,8 +77,8 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `all 5 maps have valid terrain tiles and hidden terrain under obstacles`() {
-        assertEquals(5, MapDefinitions.ALL_MAPS.size)
+    fun `all 6 maps have valid terrain tiles and hidden terrain under obstacles`() {
+        assertEquals(6, MapDefinitions.ALL_MAPS.size)
         for (map in MapDefinitions.ALL_MAPS) {
             assertTrue("${map.name} paths empty", map.paths.isNotEmpty())
             assertTrue("${map.name} mechanicTag blank", map.mechanicTag.isNotBlank())
