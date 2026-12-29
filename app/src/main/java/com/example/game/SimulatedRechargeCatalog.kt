@@ -6,9 +6,9 @@ enum class SimulatedPaymentMethod(
     val emoji: String,
     val accentHex: Long
 ) {
-    GARDEN_CREDIT("果园花呗", "免密秒到 · 模拟扣费 ¥0", "🍎", 0xFF00A8E8),
-    CARROT_WALLET("萝卜零钱", "田园补贴 · 快乐白嫖", "🥕", 0xFFFF8C24),
-    STARDUST_BLACK("星尘黑卡", "无限额度 · 至尊体验", "✨", 0xFF9B5DE5)
+    GARDEN_CREDIT("果园花呗", "充值券结算 · 不走真实支付", "🍎", 0xFF00A8E8),
+    CARROT_WALLET("萝卜零钱", "使用通关赚取的充值券", "🥕", 0xFFFF8C24),
+    STARDUST_BLACK("星尘黑卡", "余额足够即可兑换", "✨", 0xFF9B5DE5)
 }
 
 data class SimulatedVipLevel(
@@ -24,7 +24,7 @@ data class SimulatedRechargePack(
     val title: String,
     val subtitle: String,
     val badge: String,
-    val priceYuan: Int,
+    val priceTickets: Int,
     val diamonds: Int,
     val essence: Int,
     val runeDust: Int,
@@ -39,7 +39,7 @@ data class SimulatedRechargePack(
 
 data class SimulatedRechargeReceipt(
     val packTitle: String,
-    val priceYuan: Int,
+    val priceTickets: Int,
     val paymentMethod: SimulatedPaymentMethod,
     val diamondsGained: Int,
     val wasFirstDouble: Boolean,
@@ -49,6 +49,8 @@ data class SimulatedRechargeReceipt(
 )
 
 object SimulatedRechargeCatalog {
+    const val WAVE_CLEAR_REWARD_TICKETS = 3
+
     val VIP_LEVELS: List<SimulatedVipLevel> = listOf(
         SimulatedVipLevel(0, "萌新菜农", 0, "🌱", 0xFF6BA368),
         SimulatedVipLevel(1, "糖果小财主", 6, "🍬", 0xFF38BDF8),
@@ -65,7 +67,7 @@ object SimulatedRechargeCatalog {
             title = "甜瓜零花包",
             subtitle = "轻松试水，立刻十连",
             badge = "首充双倍",
-            priceYuan = 6,
+            priceTickets = 6,
             diamonds = 600,
             essence = 220,
             runeDust = 30,
