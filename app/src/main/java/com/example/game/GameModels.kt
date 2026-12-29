@@ -287,128 +287,128 @@ enum class MitamaSet(
     val goldBonus: Float = 0f
 ) {
     COMP_SWORD(
-        "sword", "破刃小刀", 0xFFF59E0B, "⚔️", true, null, null,
+        "sword", "影钢短刃", 0xFFF59E0B, "⚔️", true, null, null,
         "技能·锋芒：每3击附带45%物理斩击",
         "散件技能 · 可二合一合成末世/无尽等神装"
     ),
     COMP_BOW(
-        "bow", "速射弓弦", 0xFF10B981, "🏹", true, null, null,
+        "bow", "逐风弓弦", 0xFF10B981, "🏹", true, null, null,
         "技能·连矢：28%几率追加1发65%飞箭",
         "散件技能 · 可二合一合成电刀/末世/飓风"
     ),
     COMP_ROD(
-        "rod", "星尘魔杖", 0xFF8B5CF6, "🪄", true, null, null,
+        "rod", "星辉法核", 0xFF8B5CF6, "🪄", true, null, null,
         "技能·星弹：命中溅射0.85格25%法伤",
         "散件技能 · 可二合一合成卢登回响/鬼书"
     ),
     COMP_GLOVE(
-        "glove", "火花拳套", 0xFFEC4899, "🥊", true, null, null,
+        "glove", "雷纹护手", 0xFFEC4899, "🥊", true, null, null,
         "技能·火花：28%几率弹跳1道55%小电弧",
         "散件技能 · 可二合一合成无尽/冥火/破甲弓"
     ),
     COMP_TEAR(
-        "tear", "魔力水滴", 0xFF38BDF8, "💧", true, null, null,
+        "tear", "潮汐灵滴", 0xFF38BDF8, "💧", true, null, null,
         "技能·回能：15%几率使当前冷却缩短35%",
         "散件技能 · 可二合一合成电刀/蓝霸符/冰心"
     ),
     COMP_BELT(
-        "belt", "太阳徽记", 0xFF22C55E, "🦺", true, null, null,
+        "belt", "炽阳腰封", 0xFF22C55E, "🦺", true, null, null,
         "技能·炙烤：命中附带22%真伤灼烧(1层)",
         "散件技能 · 可二合一合成日炎/鬼书/聚宝剑"
     ),
     COMP_ARMOR(
-        "armor", "寒铁碎片", 0xFF64748B, "🛡️", true, null, null,
+        "armor", "霜铸甲片", 0xFF64748B, "🛡️", true, null, null,
         "技能·寒霜：25%几率减速25%持续1.6秒",
         "散件技能 · 可二合一合成冰心/飓风/日炎"
     ),
     COMP_SPATULA(
-        "spatula", "金铲铲", 0xFFFFC300, "🍳", true, null, null,
+        "spatula", "黄金秘钥", 0xFFFFC300, "🍳", true, null, null,
         "技能·淘金：30%几率命中额外+2金币",
         "配任意散件合成【神雷金铲皇冠】!"
     ),
 
     GIANT_SLAYER(
-        "giant_slayer", "末世破败刃", 0xFFE53935, "🩸", false, "sword", "bow",
+        "giant_slayer", "猎龙誓刃", 0xFFE53935, "🩸", false, "sword", "bow",
         "技能·末世：命中撕裂当前生命4%物伤，首领有伤害上限",
         "光明→撕裂强度小幅提升，不提高触发频率 · 血刃撕裂专克坦克与首领"
     ),
     STATIKK_SHIV(
-        "statikk_shiv", "斯塔缇克电刀", 0xFF00B4D8, "⚡", false, "bow", "tear",
+        "statikk_shiv", "雷鸣回响", 0xFF00B4D8, "⚡", false, "bow", "tear",
         "技能·电刀：每2击弹射4名敌人约59%法伤并碎甲",
         "光明→最多弹射5名敌人，触发间隔不变 · 高频清群破次数盾"
     ),
     RABADON(
-        "rabadon", "卢登的回响", 0xFF7C3AED, "🔮", false, "rod", "rod",
+        "rabadon", "星界棱镜", 0xFF7C3AED, "🔮", false, "rod", "rod",
         "技能·回响：每2击引爆范围法伤并发射4枚较弱追踪弹",
         "光明→额外增加1枚追踪弹，触发间隔不变 · 奥术爆发核心"
     ),
     INFINITY_EDGE(
-        "infinity_edge", "无尽天罚剑", 0xFFFFA000, "🗡️", false, "sword", "glove",
+        "infinity_edge", "断界之锋", 0xFFFFA000, "🗡️", false, "sword", "glove",
         "技能·天罚：每3击造成约97%攻击力范围真伤",
         "光明→真伤威力小幅提升，仍每3击触发 · 极致力大砖飞"
     ),
     GUINSOO(
-        "guinsoo", "鬼索幻影刃", 0xFFFF5722, "🔥", false, "rod", "bow",
+        "guinsoo", "幻焰轮舞", 0xFFFF5722, "🔥", false, "rod", "bow",
         "技能·幻影：每3击发射2道约61%真伤幻影",
         "光明→额外增加1道幻影，触发间隔不变 · 连击神装"
     ),
     JEWELED_GAUNTLET(
-        "jeweled_gauntlet", "冥火破盾套", 0xFFAB47BC, "💎", false, "rod", "glove",
+        "jeweled_gauntlet", "紫晶秘仪", 0xFFAB47BC, "💎", false, "rod", "glove",
         "技能·冥火：每次命中附加约40%法伤，对护盾伤害翻倍",
         "光明→额外伤害小幅提升，不改变触发频率 · 专炸法盾与物理盾"
     ),
     SHOJIN(
-        "shojin", "青龙疾风矛", 0xFF29B6F6, "🔱", false, "sword", "tear",
+        "shojin", "苍龙回锋", 0xFF29B6F6, "🔱", false, "sword", "tear",
         "技能·青龙：40%几率触发约68%真伤剑气并略微缩短冷却",
         "光明→触发概率小幅提升，不产生额外连击 · 连招不停歇"
     ),
     LAST_WHISPER(
-        "last_whisper", "穿甲狙击弓", 0xFFFB7185, "🎯", false, "bow", "glove",
+        "last_whisper", "裂甲之矢", 0xFFFB7185, "🎯", false, "bow", "glove",
         "技能·狙击：每2击射出约65%真伤破甲箭",
         "光明→强化破甲箭威力，不缩短触发间隔 · 无视铁甲重炮"
     ),
     BLOOD_GOLD(
-        "blood_gold", "聚宝点金剑", 0xFFF59E0B, "🪙", false, "sword", "belt",
+        "blood_gold", "丰饶之誓", 0xFFF59E0B, "🪙", false, "sword", "belt",
         "技能·点金：命中+2金，击杀造成范围真伤并额外+5金",
         "光明→命中+3金，击杀炸105%真伤+8金 · 印钞爆破"
     ),
     MORELLO(
-        "morello", "鬼书炼狱炎", 0xFFEF4444, "📕", false, "rod", "belt",
+        "morello", "灰烬圣典", 0xFFEF4444, "📕", false, "rod", "belt",
         "技能·重伤：范围黑炎持续灼烧并封锁75%回血",
         "光明→扩大灼烧范围，不增加叠层上限 · 完克回血与重生怪"
     ),
     BLUE_BUFF(
-        "blue_buff", "蓝霸符瞬星", 0xFF2563EB, "🔷", false, "tear", "tear",
+        "blue_buff", "蓝月核心", 0xFF2563EB, "🔷", false, "tear", "tear",
         "技能·瞬星：每2击缩短约一半剩余冷却并射2发飞星",
         "光明→多射1发飞星，冷却缩减不再突破上限 · 机关枪模式"
     ),
     HURRICANE(
-        "hurricane", "飓风分裂箭", 0xFF14B8A6, "🌀", false, "bow", "armor",
+        "hurricane", "风暴羽翼", 0xFF14B8A6, "🌀", false, "bow", "armor",
         "技能·分裂：每次攻击额外向2名敌人射出约47%追踪箭",
         "光明→最多额外攻击3名敌人，伤害不随目标数膨胀 · 单体变群伤"
     ),
     SUNFIRE_AURA(
-        "sunfire_aura", "日炎圣焰盾", 0xFFF97316, "☀️", false, "armor", "belt",
+        "sunfire_aura", "日轮圣徽", 0xFFF97316, "☀️", false, "armor", "belt",
         "技能·圣焰：每2.2秒造成范围真伤灼烧并轻微加速友塔",
         "光明→提升圣焰威力，不缩短触发间隔 · 光环战神"
     ),
     FROZEN_HEART(
-        "frozen_heart", "极寒冰心甲", 0xFF0EA5E9, "❄️", false, "armor", "tear",
+        "frozen_heart", "永冬之心", 0xFF0EA5E9, "❄️", false, "armor", "tear",
         "技能·冰心：每2击造成范围伤害、减速并有38%概率冰冻",
         "光明→冰冻概率小幅提升，触发间隔不变 · 全能强控装"
     ),
     SPATULA_CROWN(
-        "spatula_crown", "神雷金铲冠", 0xFFFFB703, "👑", false, "spatula", "spatula",
+        "spatula_crown", "天穹裁决", 0xFFFFB703, "👑", false, "spatula", "spatula",
         "技能·天雷：每3击落雷造成约90%真伤、破盾并短暂眩晕",
         "光明→额外破盾并略增威力，不缩短触发间隔+波末+24金 · 全能神冠"
     ),
     THIEVES_GLOVES(
-        "thieves_gloves", "星陨万能套", 0xFFDB2777, "🧤", false, "glove", "glove",
+        "thieves_gloves", "命运戏法", 0xFFDB2777, "🧤", false, "glove", "glove",
         "技能·星陨：每击随机触发落雷、冰冻、碎甲或金币效果",
         "光明→随机效果略微强化，每次攻击仍只触发一种 · 惊喜百宝箱"
     ),
     CRIT_CONVERTER(
-        "crit_converter", "溢暴转攻刃", 0xFFE11D48, "💢", false, "glove", "armor",
+        "crit_converter", "赤曜转轮", 0xFFE11D48, "💢", false, "glove", "armor",
         "技能·溢暴：暴击附带真伤斩，溢出暴击转化攻击力（有上限）",
         "光明→真伤斩略强，溢出暴击收益受上限约束 · 每溢出1%暴击转+4.5%攻击"
     );
