@@ -601,6 +601,11 @@ class GameEngine(
                 addGold(55)
                 spawnFloatingText(cx, cy - 0.2f, "能量豆·战鼓狂欢+55金!", 0xFFFFE066, true)
             }
+            TowerType.HEALER_BELL -> {
+                towers.filter { hypot((it.gx - tower.gx).toFloat(), (it.gy - tower.gy).toFloat()) <= 3.8f }
+                    .forEach { it.durability = it.maxDurability }
+                spawnFloatingText(cx, cy - 0.2f, "能量豆·全域急救!", 0xFF65BFA5, true)
+            }
             else -> {
                 spawnFloatingText(cx, cy - 0.2f, "能量豆超载 ${duration.roundToInt()}s!", 0xFF4ADE80, true)
             }
@@ -2008,6 +2013,19 @@ class GameEngine(
         val extraChain = RelicCatalog.totalStacks(relics, RelicId.CONDUCTIVE_CHAIN) * 2
 
         for (tower in towers) {
+            if (tower.type == TowerType.HEALER_BELL) {
+                if (tower.sealTimer <= 0f) {
+                    val radius = 2.8f + (tower.level - 1) * 0.12f
+                    towers.filter { it.id != tower.id && it.durability < it.maxDurability }
+                        .filter { hypot((it.gx - tower.gx).toFloat(), (it.gy - tower.gy).toFloat()) <= radius }
+                        .sortedBy { it.durability / it.maxDurability.coerceAtLeast(1.0) }
+                        .forEach { ally ->
+                            val heal = (16.0 + tower.level * 2.0) * dt
+                            ally.durability = (ally.durability + heal).coerceAtMost(ally.maxDurability)
+                        }
+                }
+                continue
+            }
             if (tower.sealTimer > 0f) continue
             if (obstacles.any { it.gx == tower.gx && it.gy == tower.gy }) continue
             val stats = computeTowerStats(tower)
