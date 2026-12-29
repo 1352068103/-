@@ -1728,21 +1728,29 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.play(GameSfx.GACHA_WISH)
 
         viewModelScope.launch {
-            if (bonusSoul != null) {
-                repository.saveSoul(bonusSoul)
-            }
+            var purchased = false
             repository.updateProfile { p ->
-                p.copy(
-                    magatama = p.magatama + diamondsGained,
-                    soulEssence = p.soulEssence + pack.essence,
-                    runeDust = p.runeDust + pack.runeDust,
-                    rechargeVoucherBalance = p.rechargeVoucherBalance - pack.priceTickets,
-                    simulatedRechargeYuan = p.simulatedRechargeYuan + pack.priceTickets,
-                    simulatedFirstPurchasedIdsSerialized = nextFirstIds.joinToString(","),
-                    totalSoulsObtained = p.totalSoulsObtained + (if (bonusSoul != null) 1 else 0),
-                    hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || bonusSoul != null
-                )
+                if (p.rechargeVoucherBalance < pack.priceTickets) {
+                    p
+                } else {
+                    purchased = true
+                    p.copy(
+                        magatama = p.magatama + diamondsGained,
+                        soulEssence = p.soulEssence + pack.essence,
+                        runeDust = p.runeDust + pack.runeDust,
+                        rechargeVoucherBalance = p.rechargeVoucherBalance - pack.priceTickets,
+                        simulatedRechargeYuan = p.simulatedRechargeYuan + pack.priceTickets,
+                        simulatedFirstPurchasedIdsSerialized = nextFirstIds.joinToString(","),
+                        totalSoulsObtained = p.totalSoulsObtained + (if (bonusSoul != null) 1 else 0),
+                        hasEpicOrMythicSoul = p.hasEpicOrMythicSoul || bonusSoul != null
+                    )
+                }
             }
+            if (!purchased) {
+                showToast("充值券余额已变化，请重新确认兑换")
+                return@launch
+            }
+            if (bonusSoul != null) repository.saveSoul(bonusSoul)
             val gearName = bonusSoul?.let { "${it.tierLabel}·${it.set.emoji}${it.set.displayName}" }
             _ui.update {
                 it.copy(
