@@ -930,8 +930,9 @@ class GameEngine(
         val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
         val relicOverdriveReach = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.20f
         val megaAura = aura.evolutionStacks(TowerEvolution.MEGA_AURA)
+        val tailoredReach = aura.evolutions.filter { it.ownerType == aura.type }.sumOf { it.rangePct.toDouble() }.toFloat()
         val terrainReach = if (getTerrainAt(aura.gx, aura.gy) == TerrainTileKind.HIGH_GROUND) 0.25f else 0f
-        return aura.type.rangeTiles * (1f + permReach + relicOverdriveReach + terrainReach + megaAura * 0.35f)
+        return aura.type.rangeTiles * (1f + permReach + relicOverdriveReach + terrainReach + megaAura * 0.35f + tailoredReach)
     }
 
     fun getBuildPreviewRange(type: TowerType): Float {
