@@ -215,7 +215,7 @@ object MapDefinitions {
             listOf(0 to 3, 5 to 3, 5 to 5, 11 to 5, 11 to 3, 16 to 3, 16 to 4, 21 to 4, 21 to 3)
         )
         val southRoute = buildPath(
-            listOf(2 to 6, 2 to 4, 4 to 4, 4 to 6, 12 to 6, 12 to 5, 17 to 5, 17 to 3, 21 to 3)
+            listOf(2 to 6, 2 to 4, 4 to 4, 4 to 6, 12 to 6, 12 to 5, 17 to 5, 22 to 5, 22 to 3, 21 to 3)
         )
         val paths = listOf(northRoute, westRoute, southRoute)
         val pathSet = paths.flatten().toSet()
