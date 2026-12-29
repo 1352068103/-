@@ -856,18 +856,16 @@ internal fun DrawScope.drawMonsterFancy(
         }
     }
 
-    // Typed Shield Bubbles (Physical=Silver, Magic=Cyan, True=AmberGold)
-    if (m.physShield > 0.0) {
-        drawCircle(color = Color(0xFF94A3B8).copy(alpha = 0.14f), radius = r * 1.13f, center = Offset(cx, cyHop))
-        drawCircle(color = Color(0xFFE2E8F0), radius = r * 1.13f, center = Offset(cx, cyHop), style = Stroke(width = 2.2f))
+    // One clear shield outline only; the stacked bars below carry the exact shield types.
+    val shieldOutline = when {
+        m.trueShield > 0.0 -> Color(0xFFFDE68A)
+        m.magicShield > 0.0 -> Color(0xFF7DD3FC)
+        m.physShield > 0.0 -> Color(0xFFE2E8F0)
+        else -> null
     }
-    if (m.magicShield > 0.0) {
-        drawCircle(color = Color(0xFF38BDF8).copy(alpha = 0.16f), radius = r * 1.21f, center = Offset(cx, cyHop))
-        drawCircle(color = Color(0xFF7DD3FC), radius = r * 1.21f, center = Offset(cx, cyHop), style = Stroke(width = 2.2f))
-    }
-    if (m.trueShield > 0.0) {
-        drawCircle(color = Color(0xFFF59E0B).copy(alpha = 0.16f), radius = r * 1.29f, center = Offset(cx, cyHop))
-        drawCircle(color = Color(0xFFFDE68A), radius = r * 1.29f, center = Offset(cx, cyHop), style = Stroke(width = 2.4f))
+    if (shieldOutline != null) {
+        drawCircle(color = shieldOutline.copy(alpha = 0.12f), radius = r * 1.16f, center = Offset(cx, cyHop))
+        drawCircle(color = shieldOutline, radius = r * 1.16f, center = Offset(cx, cyHop), style = Stroke(width = 2.6f))
     }
     if (m.hitShield > 0) {
         drawCircle(color = Color(0xFF9333EA).copy(alpha = 0.20f), radius = r * 1.34f, center = Offset(cx, cyHop))
@@ -911,23 +909,24 @@ internal fun DrawScope.drawMonsterFancy(
     if (m.armorShred > 0.05f) drawEmojiSphere(cx, cyHop + r * 0.72f, r * 0.14f, Color(0xFFFFB703), Color.White)
 
     // Glossy cartoon HP & stacked typed Shield bars (Physical / Magic / True)
-    val bw = r * (if (boss != null) 2.50f else 2.25f)
-    val bh = if (boss != null) 10.5f else 7.5f
+    val bw = r * (if (boss != null) 2.50f else 2.35f)
+    val bh = if (boss != null) 13f else 10f
     val hpRatio = (m.hp / m.maxHp).toFloat().coerceIn(0f, 1f)
-    val barTop = cyHop - r - bh - 6f
+    val barTop = cyHop - r - bh - 7f
     drawGlossyHpBar(cx = cx, topY = barTop, width = bw, height = bh, ratio = hpRatio, isBoss = boss != null, forceAmber = false)
 
     var nextShieldTop = barTop
-    val sbH = if (boss != null) 4.4f else 3.8f
+    val sbH = if (boss != null) 7f else 6f
     fun drawTypedShieldBar(cur: Double, maxVal: Double, c1: Color, c2: Color) {
         if (cur > 0.0 && maxVal > 0.0) {
             val sr = (cur / maxVal).toFloat().coerceIn(0f, 1f)
-            nextShieldTop -= (sbH + 1.2f)
+            nextShieldTop -= (sbH + 2.2f)
+            drawRoundRect(color = Color(0xEE111827), topLeft = Offset(cx - bw / 2f - 1f, nextShieldTop - 1f), size = Size(bw + 2f, sbH + 2f), cornerRadius = CornerRadius((sbH + 2f) / 2f))
             drawRoundRect(color = CartoonOutline, topLeft = Offset(cx - bw / 2f, nextShieldTop), size = Size(bw, sbH), cornerRadius = CornerRadius(sbH / 2f, sbH / 2f))
             drawRoundRect(
                 brush = Brush.horizontalGradient(listOf(c1, c2)),
                 topLeft = Offset(cx - bw / 2f + 1f, nextShieldTop + 1f),
-                size = Size(((bw - 2f) * sr).coerceAtLeast(0f), (sbH - 2f).coerceAtLeast(1.2f)),
+                size = Size(((bw - 2f) * sr).coerceAtLeast(0f), (sbH - 2f).coerceAtLeast(1.5f)),
                 cornerRadius = CornerRadius(sbH / 2f, sbH / 2f)
             )
         }
