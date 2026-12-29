@@ -954,20 +954,25 @@ fun BattleScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Compact Centered Transient HUD (Boss / Event / Combo) — leaves left & right build zones 100% clear!
+            // Boss status is docked to the upper edge, away from the center firing lanes.
+            AnimatedVisibility(
+                visible = snapshot.activeBoss != null,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 7.dp, top = 7.dp).widthIn(max = 220.dp),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                snapshot.activeBoss?.let { bossMonster -> BossHudBar(bossMonster, totalBossCount = snapshot.activeBossCount) }
+            }
+
+            // Compact centered callouts stay separate from the boss status dock.
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 4.dp)
-                    .widthIn(max = 260.dp),
+                    .padding(top = 5.dp)
+                    .widthIn(max = 320.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                AnimatedVisibility(visible = snapshot.activeBoss != null) {
-                    snapshot.activeBoss?.let { bossMonster ->
-                        BossHudBar(bossMonster, totalBossCount = snapshot.activeBossCount)
-                    }
-                }
                 AnimatedVisibility(
                     visible = snapshot.bossSkillBanner != null,
                     enter = fadeIn(),
@@ -1477,143 +1482,81 @@ private fun BossHudBar(
     val info = boss.bossType ?: return
     val hpFrac = (boss.hp / boss.maxHp).toFloat().coerceIn(0f, 1f)
     val cdFrac = (1f - boss.skillCooldown / boss.skillMaxCooldown.coerceAtLeast(1f)).coerceIn(0f, 1f)
+    val shields = listOf(
+        Triple("甲", boss.physShield, boss.maxPhysShield),
+        Triple("法", boss.magicShield, boss.maxMagicShield),
+        Triple("真", boss.trueShield, boss.maxTrueShield)
+    )
     Surface(
-        color = Color(0xE82B1517),
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.2.dp, Color(info.accentHex)),
+        color = Color(0xF52B2024),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.5.dp, Color(info.accentHex)),
+        shadowElevation = 4.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val multiTag = if (totalBossCount > 1) " · 共${totalBossCount}首领" else ""
+        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${info.displayName}${if (boss.enrageTriggered) " 🔥狂暴" else ""} · 第${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/${boss.maxLaps}圈$multiTag",
+                    "\${info.displayName}\${if (boss.enrageTriggered) " 🔥" else ""}",
                     color = Color(info.accentHex),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                    maxLines = 1
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
-                    "${BalanceFormulas.formatCompact(boss.hp)}/${BalanceFormulas.formatCompact(boss.maxHp)}",
+                    "\${BalanceFormulas.formatCompact(boss.hp)} / \${BalanceFormulas.formatCompact(boss.maxHp)}",
                     color = Color.White,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp),
                     maxLines = 1
                 )
             }
-            Spacer(Modifier.height(3.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF3A1D1B))
-                    .border(1.dp, Color(0xFF1F0E0D), RoundedCornerShape(50))
-            ) {
-                if (hpFrac > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(hpFrac)
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                Brush.horizontalGradient(listOf(Color(0xFFFF3E55), Color(0xFFFF7F2A)))
-                            )
-                    )
-                }
+            Box(modifier = Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(50)).background(Color(0xFF17151B)).border(1.dp, Color(0xFF100E12), RoundedCornerShape(50))) {
+                Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(hpFrac).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFFFF4058), Color(0xFFFF9A42)))))
             }
-            if (boss.physShield > 0.0 || boss.magicShield > 0.0 || boss.trueShield > 0.0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (boss.physShield > 0.0 && boss.maxPhysShield > 0.0) {
-                        val f = (boss.physShield / boss.maxPhysShield).toFloat().coerceIn(0f, 1f)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF28303D))
-                        ) {
-                            Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(f).background(Color(0xFFCBD5E1)))
+            val activeShields = shields.filter { it.second > 0.0 && it.third > 0.0 }
+            if (activeShields.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    activeShields.forEach { (tag, current, maximum) ->
+                        val color = when (tag) {
+                            "甲" -> Color(0xFFE2E8F0)
+                            "法" -> Color(0xFF38BDF8)
+                            else -> Color(0xFFFBBF24)
                         }
-                    }
-                    if (boss.magicShield > 0.0 && boss.maxMagicShield > 0.0) {
-                        val f = (boss.magicShield / boss.maxMagicShield).toFloat().coerceIn(0f, 1f)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF152C3E))
-                        ) {
-                            Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(f).background(Color(0xFF38BDF8)))
-                        }
-                    }
-                    if (boss.trueShield > 0.0 && boss.maxTrueShield > 0.0) {
-                        val f = (boss.trueShield / boss.maxTrueShield).toFloat().coerceIn(0f, 1f)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Color(0xFF3B2809))
-                        ) {
-                            Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(f).background(Color(0xFFFBBF24)))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(tag, color = color, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Black))
+                                Text("\${((current / maximum) * 100).toInt()}%", color = Color(0xFFE8E2DC), style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp))
+                            }
+                            Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color(0xFF151922))) {
+                                Box(Modifier.fillMaxHeight().fillMaxWidth((current / maximum).toFloat().coerceIn(0f, 1f)).clip(RoundedCornerShape(50)).background(color))
+                            }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(2.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "【${info.skillName}】${String.format("%.1f", boss.skillCooldown.coerceAtLeast(0f))}s",
-                    color = Color(0xFFFFE066),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                    "\${info.skillName} · \${String.format("%.1f", boss.skillCooldown.coerceAtLeast(0f))}s",
+                    color = Color(0xFFFFE38A),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 9.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "第\${(boss.maxLaps - boss.lapsRemaining).coerceAtLeast(1)}/\${boss.maxLaps}圈\${if (totalBossCount > 1) " · \${totalBossCount}王" else ""}",
+                    color = Color(0xFFD9D2C8),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
                     maxLines = 1
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    boss.affixes.take(2).forEach { af ->
-                        Surface(color = Color(af.colorHex), shape = RoundedCornerShape(4.dp)) {
-                            Text(
-                                af.shortTag,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 3.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFF2B1B22))
-                    .border(0.8.dp, Color(0x66FFFFFF), RoundedCornerShape(50))
-            ) {
-                if (cdFrac > 0f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(cdFrac)
-                            .background(Brush.horizontalGradient(listOf(Color(info.ringHex), Color(0xFFFFF3B0))))
-                    )
-                }
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color(0xFF24202A))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(cdFrac).background(Color(0xFFFFD166)))
             }
         }
     }
 }
-
 @Composable
 private fun TowerInspectorCard(
     tower: TowerInstance,
