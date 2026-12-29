@@ -718,6 +718,12 @@ internal fun DrawScope.drawTowerTurretArt(
             drawEmojiSphere(cx, cy - s * 0.06f, s * 0.22f, Color(0xFFFFF8EC), Color.White, Color(0xFFD6B89A))
             drawEmojiSphere(cx, cy + s * 0.12f, s * 0.068f, Color(0xFFFF4D5E), Color(0xFFFFB5B8))
         }
+        TowerType.HEALER_BELL -> { // 铃兰医护塔: 🛎️🌿 restorative bell
+            drawEmojiSphere(cx, cy + s * 0.04f, s * 0.27f, Color(0xFF65BFA5), Color(0xFFE1FFF2), Color(0xFF287A68))
+            drawEmojiCapsule(Offset(cx, cy - s * 0.20f), Size(s * 0.12f, s * 0.30f), s * 0.06f, Color(0xFFFFD166), Color(0xFFFFF1B8), Color(0xFFB7791F))
+            drawEmojiSphere(cx, cy + s * 0.30f, s * 0.075f, Color(0xFFFFD166), Color.White)
+            drawCandyGloss(cx - s * 0.06f, cy - s * 0.02f, s * 0.19f)
+        }
         TowerType.SUSANOO -> { // 超级炮: 🤖🛸 3D Cosmic Mecha-UFO Emoji
             listOf(-s * 0.14f, s * 0.14f).forEach { oy ->
                 drawEmojiCapsule(Offset(cx - s * 0.02f, cy + oy - s * 0.075f), Size(s * 0.43f, s * 0.15f), s * 0.075f, accent, Color(0xFFE0F2FE), Color(0xFF0E7490))
@@ -773,6 +779,7 @@ private fun DrawScope.drawTowerKawaiiFace(
         TowerType.ARMOR_BREAKER -> EmojiMood.FIERCE_CUTE
         TowerType.BLIZZARD -> EmojiMood.FROSTY_CHILL
         TowerType.LUCKY_CAT -> EmojiMood.KITTY_JOY
+        TowerType.HEALER_BELL -> EmojiMood.BEAMING_SUN
     }
     drawEmojiFace(faceCx, eyeY, s, mood, tick, hasWhiteEyeSclera = (type == TowerType.FROST_ORB))
 }
