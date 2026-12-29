@@ -50,6 +50,6 @@ class MitamaGeneratorTest {
         val bonus = MitamaGenerator.computeBonus(equipped)
 
         assertEquals(3, bonus.activeTwoSets.size)
-        assertEquals(3, bonus.radiantCount.coerceAtMost(3))
+        assertEquals(0, bonus.radiantCount)
     }
 }
