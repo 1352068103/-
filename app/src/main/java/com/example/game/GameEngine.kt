@@ -1598,7 +1598,7 @@ class GameEngine(
                     if (distance <= 1.18f) {
                         m.siegeAttackCooldown -= dt
                         if (m.siegeAttackCooldown <= 0f) {
-                            val siegeDamage = ((m.bossType?.coreDamage ?: m.kind.coreDamage) * 8.0 + wave * 1.25)
+                            val siegeDamage = ((m.kind.coreDamage) * 8.0 + wave * 1.25)
                                 .coerceAtLeast(10.0)
                             siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
                             siegeTarget.siegeRecoveryDelay = 4.5f
