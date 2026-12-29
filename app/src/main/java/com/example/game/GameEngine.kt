@@ -1059,9 +1059,16 @@ class GameEngine(
                     bossTypeQueue.removeFirst()
                 } else null
                 spawnMonster(kind, pathIndex = routeIdx, bossTypeOverride = bossOverride)
+                // Formations now have distinct battlefield pacing, not just different enemy recipes.
+                // Swarms arrive in rapid bursts; armor advances in deliberate heavy waves;
+                // shield and elite formations keep pressure between those extremes.
                 val baseInterval = when {
                     kind == MonsterKind.SWARM -> 0.23f
                     wave % 10 == 0 -> 0.54f
+                    nextWaveFormation == WaveFormation.RUSH_SWARM -> 0.29f
+                    nextWaveFormation == WaveFormation.IRON_PHALANX -> 0.56f
+                    nextWaveFormation == WaveFormation.ARCANE_SHIELD -> 0.35f
+                    nextWaveFormation == WaveFormation.ELITE_VANGUARD -> 0.38f
                     else -> 0.41f
                 }
                 val multiScale = when (map.paths.size) {
