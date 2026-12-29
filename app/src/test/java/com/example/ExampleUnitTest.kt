@@ -129,45 +129,16 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `all 14 tower types are buildable and lucky cat emits crit range aura`() {
-        assertEquals(14, TowerType.BUILDABLE.size)
+    fun `all 15 tower types are buildable and support roles stay distinct`() {
+        assertEquals(15, TowerType.BUILDABLE.size)
         assertTrue(TowerType.LUCKY_CAT in TowerType.BUILDABLE)
-        assertTrue(TowerType.LUCKY_CAT.auraCritRateBonus > 0f)
-        assertTrue(TowerType.LUCKY_CAT.auraCritDmgBonus > 0f)
-        assertTrue(TowerType.LUCKY_CAT.auraRangeBonus > 0f)
-
-        val engine = createEngine()
-        engine.chooseRelic(engine.pendingRelicChoices.first())
-        // Give enough gold to place Lucky Cat and Kunai adjacent to each other on empty grass
-        val map = engine.map
-        val occupied = map.allPathTiles + map.waterTiles + map.decorTrees +
-            map.obstacles.map { it.first to it.second }.toSet()
-        var pairFound: Pair<Pair<Int, Int>, Pair<Int, Int>>? = null
-        outer@ for (y in 0 until map.rows) {
-            for (x in 0 until map.cols - 1) {
-                val p1 = x to y
-                val p2 = (x + 1) to y
-                if (p1 !in occupied && p2 !in occupied &&
-                    map.terrainTiles[p1] == null && map.terrainTiles[p2] == null
-                ) {
-                    pairFound = p1 to p2
-                    break@outer
-                }
-            }
-        }
-        assertNotNull(pairFound)
-        val (p1, p2) = pairFound!!
-        // Pick wave 1 + accumulate enough gold via chooseRelic / wave ticks? Reset gives >=140g
-        // LUCKY_CAT (95) + KUNAI (40) = 135 <= 140 starting gold!
-        val cat = engine.placeTower(TowerType.LUCKY_CAT, p1.first, p1.second)
-        val kunai = engine.placeTower(TowerType.KUNAI, p2.first, p2.second)
-        assertNotNull(cat)
-        assertNotNull(kunai)
-
-        val kunaiStats = engine.computeTowerStats(kunai!!)
-        assertEquals(1, kunaiStats.stackedAuraSources)
-        assertTrue(kunaiStats.critRate > 0.10f)
-        assertTrue(kunaiStats.critDmg > 1.70f)
+        assertTrue(TowerType.HEALER_BELL in TowerType.BUILDABLE)
+        assertEquals(0f, TowerType.LUCKY_CAT.auraCritRateBonus, 0.0001f)
+        assertEquals(0f, TowerType.LUCKY_CAT.auraCritDmgBonus, 0.0001f)
+        assertEquals(0f, TowerType.LUCKY_CAT.auraRangeBonus, 0.0001f)
+        assertTrue(TowerType.LUCKY_CAT.goldPerHit >= 2)
+        assertTrue(TowerType.HEALER_BELL.category == com.example.game.TowerCategory.SUPPORT)
+        assertTrue(TowerType.GALE_FAN.auraAttackSpeedBonus > TowerType.GALE_FAN.auraAttackBonus)
     }
 
     @Test
