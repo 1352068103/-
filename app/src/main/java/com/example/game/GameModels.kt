@@ -60,10 +60,10 @@ enum class WaveFormation(
     val colorHex: Long
 ) {
     BALANCED("常规先遣阵", "⚔️", "均衡混合推进", 0xFF64748B),
-    RUSH_SWARM("极速虫潮", "🐇", "闪电兔+小飞鼠 · 推荐减速/链雷/泥沼", 0xFF26A65B),
-    IRON_PHALANX("重甲铁壁阵", "🛡️", "高甲铁甲龟 · 推荐鱼刺破甲/手电筒/毒伤", 0xFFF59E0B),
-    ARCANE_SHIELD("灵盾矩阵", "🔮", "高法抗次数盾 · 推荐多重箭/瓶子速射", 0xFF38BDF8),
-    ELITE_VANGUARD("精锐突击团", "👹", "尖角王领衔 · 推荐单体爆发+强控", 0xFFEF4444),
+    RUSH_SWARM("极速虫潮", "🐇", "闪电兔会冲刺、小飞鼠抱团加速 · 推荐减速与范围控制", 0xFF26A65B),
+    IRON_PHALANX("重甲铁壁阵", "🛡️", "铁甲龟会替同伴撑起护阵 · 推荐破甲并优先集火龟龟", 0xFFF59E0B),
+    ARCANE_SHIELD("灵盾矩阵", "🔮", "泡泡盾怪会给队友补盾 · 推荐快速点杀盾怪与多段攻击", 0xFF38BDF8),
+    ELITE_VANGUARD("精锐突击团", "👹", "尖角王会号令全队冲锋 · 推荐爆发集火先处理队长", 0xFFEF4444),
     BOSS_ASSAULT("首领降临", "👑", "巨型首领亲征 · 备好能量豆与破盾", 0xFF9B5DE5)
 }
 
