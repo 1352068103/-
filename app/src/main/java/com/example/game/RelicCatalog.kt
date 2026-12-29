@@ -3,7 +3,7 @@ package com.example.game
 import kotlin.random.Random
 
 object RelicCatalog {
-    val ALL: List<RoguelikeRelic> = listOf(
+    val ALL: List<RoguelikeRelic> by lazy { listOf(
         // ─── 普通 (核心节奏/功能增益) ───
         RoguelikeRelic(
             RelicId.EXECUTIONER, "斩杀印记",
@@ -197,6 +197,7 @@ object RelicCatalog {
         RoguelikeRelic(RelicId.RADISH_RESONANCE, "萝卜共鸣", "萝卜生命越高，全塔伤害越高，最高+18%。", 0xFF10B981, RelicRarity.EPIC, "🥕"),
         RoguelikeRelic(RelicId.RELIC_MAGNET, "遗物磁石", "三选一刷新次数+1，金币收益+10%。", 0xFF8B5CF6, RelicRarity.EPIC, "🧲"),
     ).map(::applyCombatProfile)
+    }
 
     private val combatProfiles = mapOf(
         RelicId.VOID_BATTERY to floatArrayOf(.06f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
@@ -294,9 +295,14 @@ object RelicCatalog {
         if (p[8] != 0f) parts.add("范围 " + (p[8] * 100).toInt() + "%")
         if (p[9] != 0f) parts.add("控制 " + (p[9] * 100).toInt() + "%")
         val legacyDormant = relic.id !in setOf(RelicId.SHATTER_ICE_NOVA, RelicId.CONDUCTIVE_CHAIN, RelicId.PLAGUE_SPREAD, RelicId.LONE_WOLF, RelicId.ELITE_SQUAD, RelicId.EXECUTIONER, RelicId.SHIELD_BREAKER, RelicId.KNOCKBACK_GALE, RelicId.ECHO_CAST, RelicId.ARCANE_OVERLOAD, RelicId.CHEAP_UPGRADE, RelicId.WAVE_INTEREST, RelicId.BOSS_SLAYER, RelicId.SPLASH_AMP, RelicId.AURA_OVERDRIVE, RelicId.FAST_LEVELING, RelicId.RADISH_AEGIS, RelicId.CHRONO_RIFT, RelicId.CURSED_GLASS_CANNON, RelicId.CURSED_BLOOD_BOUNTY, RelicId.CURSED_IRON_TRIAL)
-        val nextDesc = if (legacyDormant) "重制效果：" + parts.joinToString("、") else relic.desc
+        val nextDesc = when {
+            relic.id == RelicId.DEBT_TO_POWER -> "禁忌：全塔伤害 +35%，萝卜生命上限 -20%。"
+            legacyDormant -> "重制效果：" + parts.joinToString("、")
+            else -> relic.desc
+        }
         return relic.copy(
             desc = nextDesc,
+            rarity = if (legacyDormant && relic.isCursed && relic.id != RelicId.DEBT_TO_POWER) RelicRarity.EPIC else relic.rarity,
             atkPct = p[0], ratePct = p[1], rangePct = p[2],
             critRatePct = p[3], critDamagePct = p[4], piercePct = p[5],
             goldPct = p[6], auraPct = p[7], splashPct = p[8], controlPct = p[9]
