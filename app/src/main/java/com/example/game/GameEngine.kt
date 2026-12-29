@@ -2577,6 +2577,33 @@ class GameEngine(
             }
         }
 
+        // ELEMENTAL REACTION: burning + shocked targets overload every third follow-up hit.
+        // This rewards pairing Flame Cannon with Lightning Pillar without adding passive stat soup.
+        if (tower.type == TowerType.FLAME_CANNON && monster.hp > 0.0 &&
+            monster.shockedTimer > 0f && monster.burnDps > 0.0 &&
+            monster.shockedHitCounter > 0 && monster.shockedHitCounter % 3 == 0
+        ) {
+            val overloadDamage = stats.damage * 0.72
+            val overloadRadius = 1.45f
+            rings.add(RingEffect(nextId(), monster.x, monster.y, overloadRadius, 0xFFFF9F43, 0.30f, 0.30f))
+            spawnFloatingText(monster.x, monster.y - 0.48f, "⚡🔥过载爆燃!", 0xFFFFB454, isLarge = true)
+            monsters.filter {
+                it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= overloadRadius
+            }.forEach { other ->
+                applySecondaryDamage(
+                    other,
+                    overloadDamage * if (other.id == monster.id) 0.45 else 0.72,
+                    DamageType.TRUE,
+                    pierce,
+                    tower
+                )
+                if (other.id != monster.id) {
+                    beams.add(BeamEffect(nextId(), listOf(monster.x to monster.y, other.x to other.y), 0xFFFFA34A, 0.14f, 0.14f, 2.2f))
+                }
+            }
+            onSfx(GameSfx.SHOOT_BOOM)
+        }
+
         // LUCKY_CAT (招财战鼓猫): applies 4.5s Bounty Mark (+15% dmg taken & +30% kill gold)
         if (tower.type == TowerType.LUCKY_CAT && monster.hp > 0.0) {
             monster.bountyMarkTimer = maxOf(monster.bountyMarkTimer, 4.5f)
