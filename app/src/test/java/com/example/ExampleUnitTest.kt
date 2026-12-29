@@ -171,7 +171,7 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `terrain tiles buff tower stats and mortar can hit at close range` {
+    fun `terrain tiles buff tower stats and mortar can hit at close range`() {
         val engine = createEngine(MapDefinitions.SUNNY_ORCHARD)
         engine.chooseRelic(engine.pendingRelicChoices.first())
 
