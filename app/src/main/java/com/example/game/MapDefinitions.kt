@@ -22,7 +22,7 @@ object MapDefinitions {
 
     /**
      * Map 1: 「阳光果园」 (22x7)
-     * 特色：双道螺旋 + 中心狙击高地 & 隐藏聚能法阵
+     * 特色：上下双路错层编织，右侧共享短终点段，中央保留建塔区
      */
     val SUNNY_ORCHARD: GameMapDef = run {
         val cols = 22
@@ -112,7 +112,7 @@ object MapDefinitions {
 
     /**
      * Map 2: 「黄金沙洲」 (23x7)
-     * 特色：东西夹击 · 聚宝矿脉 + 狂风加速带
+     * 特色：东西双翼错位绕行，中央短汇流
      */
     val GOLDEN_DESERT: GameMapDef = run {
         val cols = 23
@@ -202,12 +202,11 @@ object MapDefinitions {
 
     /**
      * Map 3: 「冰晶雪谷」 (23x7)
-     * 特色：三路星芒 · 极寒聚能交汇阵
+     * 特色：北、中、南三路独立推进，最右侧汇入终点
      */
     val FROST_VALLEY: GameMapDef = run {
         val cols = 23
         val rows = 7
-        val finalGauntlet = listOf(19 to 3, 21 to 3)
         val northRoute = buildPath(
             listOf(3 to 0, 3 to 1, 8 to 1, 8 to 0, 14 to 0, 14 to 2, 19 to 2, 19 to 3, 21 to 3)
         )
@@ -295,7 +294,7 @@ object MapDefinitions {
 
     /**
      * Map 4: 「樱花秘境」 (22x7)
-     * 特色：71格双环大螺旋 · 孤狼狙击高台 & 逆流神社带
+     * 特色：单线长折返，交替经过上层与下层火力走廊
      */
     val SAKURA_SANCTUARY: GameMapDef = run {
         val cols = 22
@@ -382,7 +381,7 @@ object MapDefinitions {
 
     /**
      * Map 5: 「熔岩堡垒」 (23x7)
-     * 特色：四面围城 · 东西双桥狂怒熔台决战
+     * 特色：四角等长进攻路线，中央双侧汇流
      */
     val VOLCANO_FORTRESS: GameMapDef = run {
         val cols = 23
