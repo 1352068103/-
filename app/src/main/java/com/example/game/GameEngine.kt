@@ -1328,8 +1328,12 @@ class GameEngine(
                 hitShield = hitShield,
                 maxHitShield = hitShield,
                 bossType = bossType,
-                skillCooldown = bossType?.skillCooldown?.times(0.35f) ?: 0f,
-                skillMaxCooldown = bossType?.skillCooldown ?: 0f,
+                skillCooldown = when {
+                    isSummoned -> 0f
+                    bossType != null -> bossType.skillCooldown * 0.35f
+                    else -> kind.skillCooldown * 0.55f
+                },
+                skillMaxCooldown = if (isSummoned) 0f else (bossType?.skillCooldown ?: kind.skillCooldown),
                 isSummoned = isSummoned,
                 pathIndex = safeIdx,
                 tileAttackCooldown = if (bossType != null) 1.8f else 0f,
@@ -1500,13 +1504,22 @@ class GameEngine(
                 continue
             }
 
+            // Non-boss archetype skills are interruptible by hard crowd control.
+            if (boss == null && m.skillMaxCooldown > 0f) {
+                m.skillCooldown -= dt
+                if (m.skillCooldown <= 0f) {
+                    triggerMonsterSkill(m)
+                    m.skillCooldown = m.skillMaxCooldown
+                }
+            }
+
             val hpRatio = (m.hp / m.maxHp).toFloat()
             var speedBonus = if (m.enrageTriggered) 0.18f else 0f
             if (m.frenzyTimer > 0f) {
                 speedBonus += when (boss) {
                     BossType.TENGU -> 1.10f
                     BossType.SHUTEN -> 0.60f
-                    else -> 0.45f
+                    else -> if (m.kind == MonsterKind.FAST) 0.95f else 0.45f
                 }
             }
             if (MonsterAffix.SPRINT_BURST in m.affixes && hpRatio < 0.40f) speedBonus += 0.45f
@@ -1515,6 +1528,13 @@ class GameEngine(
                 speedBonus += lostSteps * 0.08f
             }
             if (m.warlordBoosted) speedBonus += 0.18f
+            if (m.kind == MonsterKind.SWARM) {
+                val nearbySwarm = monsters.count {
+                    it.id != m.id && it.hp > 0.0 && it.kind == MonsterKind.SWARM &&
+                        it.pathIndex == m.pathIndex && hypot(it.x - m.x, it.y - m.y) <= 1.65f
+                }
+                speedBonus += (nearbySwarm * 0.09f).coerceAtMost(0.36f)
+            }
 
             val mPath = map.paths[m.pathIndex.coerceIn(0, map.paths.lastIndex)]
             val maxProg = (mPath.size - 1).toFloat()
@@ -1597,6 +1617,57 @@ class GameEngine(
                 handleMonsterDeath(m, null)
             }
         }
+    }
+
+    private fun triggerMonsterSkill(m: Monster) {
+        if (m.isSummoned || m.hp <= 0.0) return
+        val nearby = monsters.filter {
+            it.id != m.id && it.hp > 0.0 && it.bossType == null && it.pathIndex == m.pathIndex &&
+                hypot(it.x - m.x, it.y - m.y) <= 2.2f
+        }
+        when (m.kind) {
+            MonsterKind.FAST -> {
+                m.frenzyTimer = maxOf(m.frenzyTimer, 0.85f)
+                rings.add(RingEffect(nextId(), m.x, m.y, 1.25f, m.kind.accentHex, 0.34f, 0.34f))
+                spawnFloatingText(m.x, m.y - 0.42f, "蹦蹦冲刺!", m.kind.accentHex, true)
+            }
+            MonsterKind.ARMORED -> {
+                m.damageReductionTimer = maxOf(m.damageReductionTimer, 1.35f)
+                nearby.forEach { it.damageReductionTimer = maxOf(it.damageReductionTimer, 1.0f) }
+                rings.add(RingEffect(nextId(), m.x, m.y, 2.2f, m.kind.accentHex, 0.48f, 0.48f))
+                spawnFloatingText(m.x, m.y - 0.42f, "龟壳护阵!", m.kind.accentHex, true)
+            }
+            MonsterKind.SHIELDED -> {
+                val recipients = nearby + m
+                var shieldedCount = 0
+                recipients.forEach { ally ->
+                    val cap = maxOf(ally.maxMagicShield, ally.maxHp * 0.12)
+                    val added = (ally.maxHp * 0.06).coerceAtMost((cap - ally.magicShield).coerceAtLeast(0.0))
+                    if (added > 0.0) {
+                        ally.magicShield += added
+                        ally.maxMagicShield = maxOf(ally.maxMagicShield, cap)
+                        shieldedCount++
+                    }
+                }
+                rings.add(RingEffect(nextId(), m.x, m.y, 2.2f, m.kind.accentHex, 0.48f, 0.48f))
+                spawnFloatingText(m.x, m.y - 0.42f, if (shieldedCount > 0) "泡泡分发×$shieldedCount!" else "泡泡护盾已满!", m.kind.accentHex, true)
+            }
+            MonsterKind.ELITE -> {
+                m.frenzyTimer = maxOf(m.frenzyTimer, 1.9f)
+                nearby.forEach { it.frenzyTimer = maxOf(it.frenzyTimer, 1.9f) }
+                rings.add(RingEffect(nextId(), m.x, m.y, 3.0f, m.kind.accentHex, 0.50f, 0.50f))
+                spawnFloatingText(m.x, m.y - 0.52f, "冲锋号令!", m.kind.accentHex, true)
+            }
+            else -> Unit
+        }
+        onSfx(
+            when (m.kind) {
+                MonsterKind.FAST -> GameSfx.SHOOT_POP
+                MonsterKind.ARMORED, MonsterKind.SHIELDED -> GameSfx.SHIELD_HIT
+                MonsterKind.ELITE -> GameSfx.BOSS_WARN
+                else -> GameSfx.MONSTER_HIT
+            }
+        )
     }
 
     private fun triggerBossSkill(m: Monster, boss: BossType) {
@@ -1747,6 +1818,13 @@ class GameEngine(
                 spawnFloatingText(m.x, m.y - 0.25f, "全军三盾加速!", 0xFF90E0EF, isLarge = true)
             }
         }
+
+        // Every boss cast has a short recovery window: attentive players can punish
+        // the animation instead of treating the boss as a permanent stat wall.
+        m.vulnRatio = maxOf(m.vulnRatio, 0.12f)
+        m.vulnTimer = maxOf(m.vulnTimer, 1.5f)
+        rings.add(RingEffect(nextId(), m.x, m.y, 1.8f, 0xFFFFE066, 0.45f, 0.45f))
+        spawnFloatingText(m.x, m.y - 0.45f, "技能后摇·破绽!", 0xFFFFE066, isLarge = true)
     }
 
     private fun triggerBossTileBlockAttack(m: Monster, boss: BossType) {

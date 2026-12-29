@@ -60,10 +60,10 @@ enum class WaveFormation(
     val colorHex: Long
 ) {
     BALANCED("常规先遣阵", "⚔️", "均衡混合推进", 0xFF64748B),
-    RUSH_SWARM("极速虫潮", "🐇", "闪电兔+小飞鼠 · 推荐减速/链雷/泥沼", 0xFF26A65B),
-    IRON_PHALANX("重甲铁壁阵", "🛡️", "高甲铁甲龟 · 推荐鱼刺破甲/手电筒/毒伤", 0xFFF59E0B),
-    ARCANE_SHIELD("灵盾矩阵", "🔮", "高法抗次数盾 · 推荐多重箭/瓶子速射", 0xFF38BDF8),
-    ELITE_VANGUARD("精锐突击团", "👹", "尖角王领衔 · 推荐单体爆发+强控", 0xFFEF4444),
+    RUSH_SWARM("极速虫潮", "🐇", "闪电兔会冲刺、小飞鼠抱团加速 · 推荐减速与范围控制", 0xFF26A65B),
+    IRON_PHALANX("重甲铁壁阵", "🛡️", "铁甲龟会替同伴撑起护阵 · 推荐破甲并优先集火龟龟", 0xFFF59E0B),
+    ARCANE_SHIELD("灵盾矩阵", "🔮", "泡泡盾怪会给队友补盾 · 推荐快速点杀盾怪与多段攻击", 0xFF38BDF8),
+    ELITE_VANGUARD("精锐突击团", "👹", "尖角王会号令全队冲锋 · 推荐爆发集火先处理队长", 0xFFEF4444),
     BOSS_ASSAULT("首领降临", "👑", "巨型首领亲征 · 备好能量豆与破盾", 0xFF9B5DE5)
 }
 
@@ -597,14 +597,23 @@ enum class MonsterKind(
     val bodyHex: Long,
     val accentHex: Long,
     val coreDamage: Int,
-    val magicResistMult: Double = 1.0
+    val magicResistMult: Double = 1.0,
+    val skillName: String = "",
+    val skillDesc: String = "",
+    val skillCooldown: Float = 0f
 ) {
-    NORMAL("粉泥怪", 1.35, 1.25, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.15),
-    FAST("闪电兔", 1.15, 0.95, 1.54f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0),
-    ARMORED("铁甲龟", 3.30, 3.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10),
-    SHIELDED("次数盾怪", 2.55, 2.3, 0.56f, 1.35f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.35),
-    SWARM("小飞鼠", 0.98, 0.85, 1.38f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85),
-    ELITE("尖角王", 7.6, 3.2, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 2.0),
+    NORMAL("粉泥怪", 1.35, 1.25, 1.0f, 1.0f, 0.30f, 0xFFFF7AA2, 0xFFFFE5EE, 1, 1.15,
+        "黏糊糊", "普通基础怪物，负责组成波次节奏"),
+    FAST("闪电兔", 1.15, 0.95, 1.54f, 1.05f, 0.27f, 0xFF26A65B, 0xFFA8E6CF, 1, 1.0,
+        "蹦蹦冲刺", "每隔一段时间短暂高速冲刺，逼迫玩家提前布置拦截火力", 5.8f),
+    ARMORED("铁甲龟", 3.30, 3.8, 0.78f, 1.40f, 0.35f, 0xFF4A5759, 0xFFFFB703, 1, 1.10,
+        "龟壳护阵", "周期性缩进龟壳，为附近同伴提供短暂减伤", 7.2f),
+    SHIELDED("泡泡盾怪", 2.55, 2.3, 0.56f, 1.35f, 0.34f, 0xFF2A6F97, 0xFF90E0EF, 1, 2.35,
+        "泡泡分发", "周期性给附近同伴补充泡泡护盾，优先击破它能拆散敌群", 7.8f),
+    SWARM("小飞鼠", 0.98, 0.85, 1.38f, 0.85f, 0.23f, 0xFFFF6B6B, 0xFFFAD2E1, 1, 0.85,
+        "抱团乱窜", "附近同伴越多，整群移动越快；范围攻击能有效拆群"),
+    ELITE("尖角王", 7.6, 3.2, 0.88f, 3.0f, 0.41f, 0xFFD62828, 0xFFFFBA08, 2, 2.0,
+        "冲锋号令", "周期性号令附近同伴集体冲刺，优先处理队长可打断推进节奏", 9.0f),
     BOSS("巨型首领", 20.5, 2.7, 0.68f, 9.0f, 0.52f, 0xFF6A4C93, 0xFFFF595E, 5, 1.95)
 }
 
