@@ -751,7 +751,7 @@ enum class TowerEvolution(
     WAR_DRUM(TowerEvoGroup.SUPPORT, "狂热节拍", "🥁", "光环攻速再+25%，定期触发周围塔迷你狂暴", 0xFFEC4899),
 
     // Tower-specific branches replace the old group-wide menu. Old enum values remain for save compatibility.
-    KUNAI_FOCUS_DRILL(TowerEvoGroup.PRECISION, "定点钻心", "🎯", "专注层数伤害额外提高，适合长时间锁定精英", 0xFF16A34A, TowerType.KUNAI, damagePct=0.18f, critRatePct=0.08f),
+    KUNAI_FOCUS_DRILL(TowerEvoGroup.PRECISION, "定点钻心", "🎯", "伤害提高18%、暴击率提高8%，强化持续点杀", 0xFF16A34A, TowerType.KUNAI, damagePct=0.18f, critRatePct=0.08f),
     KUNAI_RAIL_BURST(TowerEvoGroup.PRECISION, "电磁贯穿", "⚡", "射程与穿透提升，强化直线贯穿", 0xFF0EA5E9, TowerType.KUNAI, rangePct=0.16f, piercePct=0.22f, chainBonus=1),
     TALISMAN_STARFALL(TowerEvoGroup.PRECISION, "流星追猎", "🌠", "追踪星弹弹射更多目标，专门处理分散怪群", 0xFF8B5CF6, TowerType.TALISMAN, chainBonus=2, rangePct=0.08f),
     TALISMAN_LAST_WISH(TowerEvoGroup.PRECISION, "终愿裁星", "💗", "强化暴击与单体收割，快速拔除残血精英", 0xFFEC4899, TowerType.TALISMAN, damagePct=0.16f, critRatePct=0.18f, critDamagePct=0.24f),
