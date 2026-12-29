@@ -1302,7 +1302,8 @@ class GameEngine(
         val baseMagicResist = BalanceFormulas.monsterBaseMagicResist(wave, difficulty) * magicResistMult * cursedArmorMult
         val waveSpeedBonus = (1f + (wave - 1) * 0.007f).coerceAtMost(1.65f)
         val speed = 1.15f * speedMult * waveSpeedBonus * difficulty.speedMult * cursedSpeedMult
-        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.CURSED_BLOOD_BOUNTY) * 0.55f
+        val genericRelicGold = relics.sumOf { it.goldPct.toDouble() * it.stacks }.toFloat()
+        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.CURSED_BLOOD_BOUNTY) * 0.55f + genericRelicGold
         val reward = if (isSummoned) {
             (BalanceFormulas.goldPerKill(wave, kind, goldBonus) * 0.45).roundToInt().coerceAtLeast(1)
         } else {
