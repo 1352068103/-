@@ -572,7 +572,36 @@ enum class RelicId {
     ARCANE_SHIELD, TITAN_STRENGTH, SWARM_KILLER, BOSS_HUNTER, MYSTIC_ECHO,
     GOLDEN_SPARK, SHADOW_DANCER, ABYSS_CHAIN, PHOENIX_FEATHER, STORM_CALLER,
     CRYSTAL_SHARD, BERSERK_RAGE, ELITE_SLAYER, SACRED_HALO, VOID_WALKER,
-    METEOR_CORE, FROST_BITE, BLOOD_HARVEST, AURA_MASTER, INFINITE_GROWTH
+    METEOR_CORE, FROST_BITE, BLOOD_HARVEST, AURA_MASTER, INFINITE_GROWTH,
+    EMBER_BATTERY,
+    FROZEN_FRACTURE,
+    STATIC_HIVE,
+    PLAGUE_CROWN,
+    BOUNTY_COMPASS,
+    LAST_STAND,
+    GLASS_TEMPEST,
+    RICOCHET_GAMBIT,
+    OVERKILL_ENGINE,
+    GOLDEN_ARMORY,
+    WAVE_EATER,
+    ROOTED_FORTRESS,
+    STARFORGED_BARREL,
+    HUNTER_MOON,
+    MIRROR_VOLLEY,
+    VOID_TAX,
+    CINDER_HEART,
+    CRITICAL_MASS,
+    CHAIN_REACTION,
+    AURA_RELAY,
+    DEBT_TO_POWER,
+    BLOOD_MOON,
+    TIME_THIEF,
+    BOSS_TROPHY,
+    SWARM_FURNACE,
+    SHIELD_EATER,
+    POISON_ORCHARD,
+    RADISH_RESONANCE,
+    RELIC_MAGNET
 }
 
 data class RoguelikeRelic(
@@ -582,7 +611,17 @@ data class RoguelikeRelic(
     val accentHex: Long,
     val rarity: RelicRarity = RelicRarity.COMMON,
     val emoji: String = "✨",
-    val stacks: Int = 1
+    val stacks: Int = 1,
+    val atkPct: Float = 0f,
+    val ratePct: Float = 0f,
+    val rangePct: Float = 0f,
+    val critRatePct: Float = 0f,
+    val critDamagePct: Float = 0f,
+    val piercePct: Float = 0f,
+    val goldPct: Float = 0f,
+    val auraPct: Float = 0f,
+    val splashPct: Float = 0f,
+    val controlPct: Float = 0f
 ) {
     val isCursed: Boolean get() = rarity == RelicRarity.CURSED
 }

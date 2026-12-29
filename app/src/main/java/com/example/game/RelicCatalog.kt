@@ -3,7 +3,7 @@ package com.example.game
 import kotlin.random.Random
 
 object RelicCatalog {
-    val ALL: List<RoguelikeRelic> = listOf(
+    val ALL: List<RoguelikeRelic> by lazy { listOf(
         // ─── 普通 (核心节奏/功能增益) ───
         RoguelikeRelic(
             RelicId.EXECUTIONER, "斩杀印记",
@@ -166,15 +166,155 @@ object RelicCatalog {
         RoguelikeRelic(RelicId.FROST_BITE, "寒冰之咬", "减速效果增强 20%，冰冻时间延长 0.5 秒", 0xFF0284C7, RelicRarity.COMMON, "🥶"),
         RoguelikeRelic(RelicId.BLOOD_HARVEST, "血色收割", "击杀敌人有 15% 几率掉落一个回血萝卜", 0xFF991B1B, RelicRarity.RARE, "🔪"),
         RoguelikeRelic(RelicId.AURA_MASTER, "光环大师", "所有光环塔影响范围 +50%，加成效果 +30%", 0xFFD97706, RelicRarity.EPIC, "👑"),
-        RoguelikeRelic(RelicId.INFINITE_GROWTH, "无限成长", "每过 1 波，全塔基础攻击永久 +1%（越战越强）", 0xFF15803D, RelicRarity.EPIC, "🌱")
+        RoguelikeRelic(RelicId.INFINITE_GROWTH, "无限成长", "每过 1 波，全塔基础攻击永久 +1%（越战越强）", 0xFF15803D, RelicRarity.EPIC, "🌱"),
+        RoguelikeRelic(RelicId.EMBER_BATTERY, "余烬电池", "每波首次击杀精英时爆发余烬：全塔伤害+8%，持续本波。", 0xFFFF7043, RelicRarity.EPIC, "🔥"),
+        RoguelikeRelic(RelicId.FROZEN_FRACTURE, "冻土裂隙", "对冰冻目标伤害+28%，冰冻目标被击杀时溅射伤害+20%。", 0xFF7DD3FC, RelicRarity.RARE, "❄️"),
+        RoguelikeRelic(RelicId.STATIC_HIVE, "静电蜂巢", "感电目标受到的连锁伤害+30%，闪电塔射程+10%。", 0xFF38BDF8, RelicRarity.RARE, "⚡"),
+        RoguelikeRelic(RelicId.PLAGUE_CROWN, "疫病王冠", "中毒目标受到伤害+18%，毒素持续时间+25%。", 0xFF84CC16, RelicRarity.RARE, "☣️"),
+        RoguelikeRelic(RelicId.BOUNTY_COMPASS, "悬赏罗盘", "被标记敌人额外掉落金币，所有塔金币收益+12%。", 0xFFFBBF24, RelicRarity.COMMON, "🧭"),
+        RoguelikeRelic(RelicId.LAST_STAND, "背水战旗", "萝卜生命低于40%时，全塔攻速+22%、暴击率+8%。", 0xFFEF4444, RelicRarity.EPIC, "🚩"),
+        RoguelikeRelic(RelicId.GLASS_TEMPEST, "琉璃风暴", "全塔暴击伤害+35%，但攻击范围-5%。", 0xFF8B5CF6, RelicRarity.EPIC, "🌪️"),
+        RoguelikeRelic(RelicId.RICOCHET_GAMBIT, "弹射赌局", "弹射与穿透攻击伤害+18%，射程+12%。", 0xFF0EA5E9, RelicRarity.RARE, "🎯"),
+        RoguelikeRelic(RelicId.OVERKILL_ENGINE, "过载引擎", "溢出伤害转化为下一击增幅，攻击力+14%。", 0xFFFF8C24, RelicRarity.EPIC, "⚙️"),
+        RoguelikeRelic(RelicId.GOLDEN_ARMORY, "黄金军械库", "每持有100金币，全塔暴击伤害+4%，最多+32%。", 0xFFFACC15, RelicRarity.EPIC, "🏅"),
+        RoguelikeRelic(RelicId.WAVE_EATER, "波潮吞噬者", "每波首次击杀首领后，全塔攻速+20%，持续8秒。", 0xFF6366F1, RelicRarity.EPIC, "🌊"),
+        RoguelikeRelic(RelicId.ROOTED_FORTRESS, "盘根壁垒", "控制效果延长+25%，减速目标受到伤害+10%。", 0xFF65A30D, RelicRarity.RARE, "🌳"),
+        RoguelikeRelic(RelicId.STARFORGED_BARREL, "星铸炮膛", "全塔伤害+12%，射程+8%，暴击率+4%。", 0xFFA855F7, RelicRarity.EPIC, "🌟"),
+        RoguelikeRelic(RelicId.HUNTER_MOON, "猎月之契", "对生命值高于80%的敌人伤害+24%，暴击率+6%。", 0xFF312E81, RelicRarity.RARE, "🌙"),
+        RoguelikeRelic(RelicId.MIRROR_VOLLEY, "镜像齐射", "全塔攻速+12%，每第七次攻击追加镜像弹。", 0xFFEC4899, RelicRarity.EPIC, "🪞"),
+        RoguelikeRelic(RelicId.VOID_TAX, "虚空税契", "怪物护甲穿透+14%，金币收益+8%。", 0xFF581C87, RelicRarity.RARE, "🕳️"),
+        RoguelikeRelic(RelicId.CINDER_HEART, "炽焰之心", "燃烧伤害+30%，火焰范围+15%。", 0xFFEA580C, RelicRarity.RARE, "❤️‍🔥"),
+        RoguelikeRelic(RelicId.CRITICAL_MASS, "临界质量", "暴击率+10%，暴击伤害+20%。", 0xFFDC2626, RelicRarity.EPIC, "💥"),
+        RoguelikeRelic(RelicId.CHAIN_REACTION, "连锁反应堆", "连锁攻击伤害+22%，弹射范围+12%。", 0xFF06B6D4, RelicRarity.RARE, "🔗"),
+        RoguelikeRelic(RelicId.AURA_RELAY, "光环中继站", "光环效果+25%，光环范围+15%。", 0xFFFF9F1C, RelicRarity.EPIC, "📡"),
+        RoguelikeRelic(RelicId.DEBT_TO_POWER, "借债成神", "攻击力+35%，每波开始损失少量萝卜生命。", 0xFF991B1B, RelicRarity.CURSED, "📜"),
+        RoguelikeRelic(RelicId.BLOOD_MOON, "血月盛宴", "击杀回复萝卜生命，暴击伤害+25%。", 0xFFB91C1C, RelicRarity.EPIC, "🌕"),
+        RoguelikeRelic(RelicId.TIME_THIEF, "窃时者", "全塔攻速+10%，控制持续时间+18%。", 0xFF2563EB, RelicRarity.RARE, "⌛"),
+        RoguelikeRelic(RelicId.BOSS_TROPHY, "首领战利品", "对首领伤害+30%，击杀首领额外获得金币。", 0xFFDC2626, RelicRarity.EPIC, "🏆"),
+        RoguelikeRelic(RelicId.SWARM_FURNACE, "虫潮熔炉", "对普通与群体怪伤害+24%，溅射范围+12%。", 0xFF16A34A, RelicRarity.RARE, "🐜"),
+        RoguelikeRelic(RelicId.SHIELD_EATER, "噬盾者", "对护盾伤害+70%，穿透+8%。", 0xFF38BDF8, RelicRarity.RARE, "🛡️"),
+        RoguelikeRelic(RelicId.POISON_ORCHARD, "剧毒果园", "毒素覆盖范围+25%，毒伤+20%。", 0xFF558B2F, RelicRarity.RARE, "🍃"),
+        RoguelikeRelic(RelicId.RADISH_RESONANCE, "萝卜共鸣", "萝卜生命越高，全塔伤害越高，最高+18%。", 0xFF10B981, RelicRarity.EPIC, "🥕"),
+        RoguelikeRelic(RelicId.RELIC_MAGNET, "遗物磁石", "三选一刷新次数+1，金币收益+10%。", 0xFF8B5CF6, RelicRarity.EPIC, "🧲"),
+    ).map(::applyCombatProfile)
+    }
+
+    private val combatProfiles = mapOf(
+        RelicId.VOID_BATTERY to floatArrayOf(0.06f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.BLOOD_PACT to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.FROST_ORBIT to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.14f),
+        RelicId.THUNDER_PRISM to floatArrayOf(0.18f, 0f, 0.08f, 0f, 0f, 0.04f, 0f, 0f, 0f, 0f),
+        RelicId.GOLDEN_TOUCH to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.18f, 0f, 0f, 0f),
+        RelicId.BERSERK_CORE to floatArrayOf(0.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.PHANTOM_BLADE to floatArrayOf(0f, 0f, 0f, 0.06f, 0.24f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.METEOR_SHOWER to floatArrayOf(0.14f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0f),
+        RelicId.VENOM_BLADE to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f),
+        RelicId.SOLAR_CROWN to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.22f, 0f, 0f),
+        RelicId.ASTRAL_FOCUS to floatArrayOf(0.08f, 0f, 0f, 0.06f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.IRON_DEFENDER to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0.06f, 0f, 0f, 0f, 0f),
+        RelicId.VAMPIRIC_DRAIN to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.OVERCLOCK_CHIP to floatArrayOf(0f, 0.18f, -0.05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.LUCKY_COIN to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.16f, 0f, 0f, 0f),
+        RelicId.SHADOW_STEP to floatArrayOf(0.08f, 0f, 0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0.08f),
+        RelicId.GIGA_DRILL to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0.14f, 0f, 0f, 0f, 0f),
+        RelicId.CRYSTAL_HEART to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.TEMPEST_GALE to floatArrayOf(0f, 0f, 0.16f, 0f, 0f, 0f, 0f, 0f, 0.10f, 0f),
+        RelicId.DIVINE_GRACE to floatArrayOf(0.10f, 0.05f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.CURSED_GREED to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0.30f, 0f, 0f, 0f),
+        RelicId.ABYSSAL_GAZE to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0.12f, 0f, 0f, 0f, 0f),
+        RelicId.BLAZE_WALK to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0.08f),
+        RelicId.CHRONO_WEAVER to floatArrayOf(0f, 0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.08f),
+        RelicId.TOXIC_CLOUD to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.10f, 0.10f),
+        RelicId.THUNDER_LORD to floatArrayOf(0.08f, 0f, 0f, 0.06f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.NIGHTMARE_PACT to floatArrayOf(0.50f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.FROST_HEART to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f),
+        RelicId.CELESTIAL_BLESSING to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0f, 0f, 0f),
+        RelicId.WEALTH_IS_POWER to floatArrayOf(0.15f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ARCANE_SHIELD to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0.05f, 0f, 0f, 0f, 0f),
+        RelicId.TITAN_STRENGTH to floatArrayOf(0.20f, 0f, 0f, 0f, 0f, 0.04f, 0f, 0f, 0f, 0f),
+        RelicId.SWARM_KILLER to floatArrayOf(0.14f, 0.06f, 0f, 0f, 0f, 0f, 0f, 0f, 0.10f, 0f),
+        RelicId.BOSS_HUNTER to floatArrayOf(0.18f, 0f, 0f, 0.04f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.MYSTIC_ECHO to floatArrayOf(0f, 0f, 0f, 0.08f, 0.08f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.GOLDEN_SPARK to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0f, 0f, 0f),
+        RelicId.SHADOW_DANCER to floatArrayOf(0f, 0.16f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ABYSS_CHAIN to floatArrayOf(0.12f, 0f, 0.08f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0f),
+        RelicId.PHOENIX_FEATHER to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.STORM_CALLER to floatArrayOf(0f, 0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.CRYSTAL_SHARD to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0f, 0f, 0f),
+        RelicId.BERSERK_RAGE to floatArrayOf(0f, 0.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ELITE_SLAYER to floatArrayOf(0.15f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.SACRED_HALO to floatArrayOf(0f, 0f, 0.08f, 0f, 0f, 0f, 0f, 0.08f, 0f, 0f),
+        RelicId.VOID_WALKER to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0.10f, 0f, 0f, 0f, 0.08f),
+        RelicId.METEOR_CORE to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.25f, 0f),
+        RelicId.FROST_BITE to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.16f),
+        RelicId.BLOOD_HARVEST to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.AURA_MASTER to floatArrayOf(0f, 0f, 0.08f, 0f, 0f, 0f, 0f, 0.22f, 0f, 0f),
+        RelicId.INFINITE_GROWTH to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.EMBER_BATTERY to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0f),
+        RelicId.FROZEN_FRACTURE to floatArrayOf(0.28f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.20f, 0f),
+        RelicId.STATIC_HIVE to floatArrayOf(0.30f, 0f, 0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.PLAGUE_CROWN to floatArrayOf(0.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.25f),
+        RelicId.BOUNTY_COMPASS to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0f, 0f, 0f),
+        RelicId.LAST_STAND to floatArrayOf(0f, 0.22f, 0f, 0.08f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.GLASS_TEMPEST to floatArrayOf(0f, 0f, 0f, 0f, 0.35f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.RICOCHET_GAMBIT to floatArrayOf(0.18f, 0f, 0.12f, 0f, 0f, 0.10f, 0f, 0f, 0f, 0f),
+        RelicId.OVERKILL_ENGINE to floatArrayOf(0.14f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.GOLDEN_ARMORY to floatArrayOf(0f, 0f, 0f, 0f, 0.32f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.WAVE_EATER to floatArrayOf(0f, 0.20f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.ROOTED_FORTRESS to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.25f),
+        RelicId.STARFORGED_BARREL to floatArrayOf(0.12f, 0f, 0.08f, 0.04f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.HUNTER_MOON to floatArrayOf(0.24f, 0f, 0f, 0.06f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.MIRROR_VOLLEY to floatArrayOf(0f, 0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.VOID_TAX to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0.14f, 0.08f, 0f, 0f, 0f),
+        RelicId.CINDER_HEART to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.15f, 0.20f),
+        RelicId.CRITICAL_MASS to floatArrayOf(0f, 0f, 0f, 0.10f, 0.20f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.CHAIN_REACTION to floatArrayOf(0.22f, 0f, 0.12f, 0f, 0f, 0f, 0f, 0f, 0.10f, 0f),
+        RelicId.AURA_RELAY to floatArrayOf(0f, 0f, 0.15f, 0f, 0f, 0f, 0f, 0.25f, 0f, 0f),
+        RelicId.DEBT_TO_POWER to floatArrayOf(0.35f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.BLOOD_MOON to floatArrayOf(0f, 0f, 0f, 0f, 0.25f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.TIME_THIEF to floatArrayOf(0f, 0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.18f),
+        RelicId.BOSS_TROPHY to floatArrayOf(0.30f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0f, 0f, 0f),
+        RelicId.SWARM_FURNACE to floatArrayOf(0.24f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0f),
+        RelicId.SHIELD_EATER to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0.08f, 0f, 0f, 0f, 0f),
+        RelicId.POISON_ORCHARD to floatArrayOf(0.20f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.25f, 0.18f),
+        RelicId.RADISH_RESONANCE to floatArrayOf(0.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+        RelicId.RELIC_MAGNET to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.10f, 0f, 0f, 0f)
     )
+
+    private fun applyCombatProfile(relic: RoguelikeRelic): RoguelikeRelic {
+        val p = combatProfiles[relic.id] ?: return relic
+        val parts = mutableListOf<String>()
+        if (p[0] != 0f) parts.add("伤害 " + (p[0] * 100).toInt() + "%")
+        if (p[1] != 0f) parts.add("攻速 " + (p[1] * 100).toInt() + "%")
+        if (p[2] != 0f) parts.add("射程 " + (p[2] * 100).toInt() + "%")
+        if (p[3] != 0f) parts.add("暴击率 " + (p[3] * 100).toInt() + "%")
+        if (p[4] != 0f) parts.add("暴击伤害 " + (p[4] * 100).toInt() + "%")
+        if (p[5] != 0f) parts.add("穿透 " + (p[5] * 100).toInt() + "%")
+        if (p[6] != 0f) parts.add("金币 " + (p[6] * 100).toInt() + "%")
+        if (p[7] != 0f) parts.add("光环 " + (p[7] * 100).toInt() + "%")
+        if (p[8] != 0f) parts.add("范围 " + (p[8] * 100).toInt() + "%")
+        if (p[9] != 0f) parts.add("控制 " + (p[9] * 100).toInt() + "%")
+        val legacyDormant = relic.id !in setOf(RelicId.SHATTER_ICE_NOVA, RelicId.CONDUCTIVE_CHAIN, RelicId.PLAGUE_SPREAD, RelicId.LONE_WOLF, RelicId.ELITE_SQUAD, RelicId.EXECUTIONER, RelicId.SHIELD_BREAKER, RelicId.KNOCKBACK_GALE, RelicId.ECHO_CAST, RelicId.ARCANE_OVERLOAD, RelicId.CHEAP_UPGRADE, RelicId.WAVE_INTEREST, RelicId.BOSS_SLAYER, RelicId.SPLASH_AMP, RelicId.AURA_OVERDRIVE, RelicId.FAST_LEVELING, RelicId.RADISH_AEGIS, RelicId.CHRONO_RIFT, RelicId.CURSED_GLASS_CANNON, RelicId.CURSED_BLOOD_BOUNTY, RelicId.CURSED_IRON_TRIAL)
+        val nextDesc = when {
+            relic.id == RelicId.DEBT_TO_POWER -> "禁忌：全塔伤害 +35%，萝卜生命上限 -20%。"
+            legacyDormant -> "重制效果（永久属性）：" + parts.joinToString("、")
+            else -> relic.desc
+        }
+        return relic.copy(
+            desc = nextDesc,
+            rarity = if (legacyDormant && relic.isCursed && relic.id != RelicId.DEBT_TO_POWER) RelicRarity.EPIC else relic.rarity,
+            atkPct = p[0], ratePct = p[1], rangePct = p[2],
+            critRatePct = p[3], critDamagePct = p[4], piercePct = p[5],
+            goldPct = p[6], auraPct = p[7], splashPct = p[8], controlPct = p[9]
+        )
+    }
 
     fun pickThree(wave: Int = 1, existingRelics: List<RoguelikeRelic> = emptyList()): List<RoguelikeRelic> {
         val eligible = ALL.filter { candidate ->
             val currentStacks = totalStacks(existingRelics, candidate.id)
             when {
-                candidate.id == RelicId.CHEAP_UPGRADE && currentStacks >= 3 -> false
                 candidate.isCursed && currentStacks >= 1 -> false
+                currentStacks >= 3 -> false
                 candidate.isCursed && wave < 3 -> false
                 else -> true
             }

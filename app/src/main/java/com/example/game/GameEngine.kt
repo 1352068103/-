@@ -648,6 +648,10 @@ class GameEngine(
                 addGold(260)
                 onEssenceEarned((280 * difficulty.rewardMult).roundToInt())
             }
+            RelicId.DEBT_TO_POWER -> {
+                maxCoreHp = (maxCoreHp * 0.80f).toInt().coerceAtLeast(5)
+                coreHp = coreHp.coerceAtMost(maxCoreHp)
+            }
             else -> Unit
         }
         pendingRelicChoices = emptyList()
@@ -724,11 +728,19 @@ class GameEngine(
         val cursedCannonStacks = RelicCatalog.totalStacks(relics, RelicId.CURSED_GLASS_CANNON)
         val cursedBountyStacks = RelicCatalog.totalStacks(relics, RelicId.CURSED_BLOOD_BOUNTY)
 
-        val relicAtk = permAtk + terrainAtk + loneWolfAtk + cursedCannonStacks * 0.55f + mitama.atkPct
-        val relicSpd = permSpd + terrainSpd + squadSpd + cursedCannonStacks * 0.20f + mitama.atkSpdPct
-        val relicCrit = permCrit + terrainCrit + (if (tower.overdriveTimer > 0f && RelicCatalog.totalStacks(relics, RelicId.ARCANE_OVERLOAD) > 0) 0.50f else 0f)
-        val relicCritDmg = permCritDmg + terrainCritDmg + squadCritDmg + cursedBountyStacks * 0.40f
-        val relicPierce = permPierce + terrainPierce + bossSlayerPierce
+        val genericRelicAtk = relics.sumOf { it.atkPct.toDouble() * it.stacks }.toFloat()
+        val genericRelicRate = relics.sumOf { it.ratePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicRange = relics.sumOf { it.rangePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicCrit = relics.sumOf { it.critRatePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicCritDamage = relics.sumOf { it.critDamagePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicPierce = relics.sumOf { it.piercePct.toDouble() * it.stacks }.toFloat()
+        val genericRelicGold = relics.sumOf { it.goldPct.toDouble() * it.stacks }.toFloat()
+        val genericRelicAura = relics.sumOf { it.auraPct.toDouble() * it.stacks }.toFloat()
+        val relicAtk = permAtk + terrainAtk + loneWolfAtk + cursedCannonStacks * 0.55f + genericRelicAtk + mitama.atkPct
+        val relicSpd = permSpd + terrainSpd + squadSpd + cursedCannonStacks * 0.20f + genericRelicRate + mitama.atkSpdPct
+        val relicCrit = permCrit + terrainCrit + genericRelicCrit + (if (tower.overdriveTimer > 0f && RelicCatalog.totalStacks(relics, RelicId.ARCANE_OVERLOAD) > 0) 0.50f else 0f)
+        val relicCritDmg = permCritDmg + terrainCritDmg + squadCritDmg + cursedBountyStacks * 0.40f + genericRelicCritDamage
+        val relicPierce = permPierce + terrainPierce + bossSlayerPierce + genericRelicPierce
         val relicReach = permReach + terrainRange + loneWolfRange
 
         val synergies = computeActiveSynergies()
@@ -770,7 +782,7 @@ class GameEngine(
         val eventCritBonus = if (activeWaveEvent == WaveEvent.CRIT_PARTY) 0.25f else 0f
         val eventCritDmgBonus = if (activeWaveEvent == WaveEvent.CRIT_PARTY) 0.35f else 0f
 
-        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + permAura + supSynAmp + evoMegaAura * 0.50f + tailoredAura
+        val relicAuraOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + genericRelicAura + permAura + supSynAmp + evoMegaAura * 0.50f + tailoredAura
         val overdriveAmp = if (tower.overdriveTimer > 0f) 1.7f else 1f
         val selfAuraAmp = (1f + mitama.auraAmp + relicAuraOverdrive) * overdriveAmp
 
@@ -805,7 +817,7 @@ class GameEngine(
             val otherMitama = MitamaGenerator.computeBonus(equippedSoulsProvider(other.id))
             val otherWarDrum = other.evolutionStacks(TowerEvolution.WAR_DRUM)
             val otherMega = other.evolutionStacks(TowerEvolution.MEGA_AURA)
-            val otherOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + permAura + supSynAmp + otherMega * 0.50f
+            val otherOverdrive = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.45f + genericRelicAura + permAura + supSynAmp + otherMega * 0.50f
             val weight = auraWeights[index]
             val amp = (1f + otherMitama.auraAmp + otherOverdrive) * (if (other.overdriveTimer > 0f) 1.7f else 1f) * weight
             sumAtk += BalanceFormulas.auraStatAtLevel(other.type.auraAtkBonus, other.level) * amp
@@ -865,7 +877,7 @@ class GameEngine(
         val rawRange = if (type.emitsAura) {
             getAuraRangeTiles(tower)
         } else {
-            type.rangeTiles * (1f + relicReach + sumRange + mitama.rangePct + evoShatter * 0.22f + evoRapid * 0.18f + tailoredRange)
+            type.rangeTiles * (1f + relicReach + genericRelicRange + sumRange + mitama.rangePct + evoShatter * 0.22f + evoRapid * 0.18f + tailoredRange)
         }
         val maxAllowedRange = if (type.emitsAura) 5.5f else maxOf(type.rangeTiles * 1.90f, type.rangeTiles + 3.0f)
         val totalRange = rawRange.coerceAtMost(maxAllowedRange)
@@ -873,7 +885,7 @@ class GameEngine(
         val totalPierce = (type.basePierce + relicPierce + sumPierce + mitama.pierce + evoRapid * 0.12f + tailoredPierce + overdrivePierceBonus)
             .coerceIn(0f, 0.75f)
 
-        val goldBonus = permGold + comboGoldBonus + mixGoldBonus + mitama.goldBonus + cursedBountyStacks * 0.55f + evoGoldRain * 0.40f + tailoredGold + (terrainGoldPerHit * 0f)
+        val goldBonus = permGold + comboGoldBonus + mixGoldBonus + mitama.goldBonus + cursedBountyStacks * 0.55f + genericRelicGold + evoGoldRain * 0.40f + tailoredGold + (terrainGoldPerHit * 0f)
 
         return ComputedTowerStats(
             damage = totalDmg,
@@ -929,17 +941,19 @@ class GameEngine(
         val perms = permBuffLevelsProvider()
         val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
         val relicOverdriveReach = RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.20f
+        val genericRelicRange = relics.sumOf { it.rangePct.toDouble() * it.stacks }.toFloat()
         val megaAura = aura.evolutionStacks(TowerEvolution.MEGA_AURA)
         val tailoredReach = aura.evolutions.filter { it.ownerType == aura.type }.sumOf { it.rangePct.toDouble() }.toFloat()
         val terrainReach = if (getTerrainAt(aura.gx, aura.gy) == TerrainTileKind.HIGH_GROUND) 0.25f else 0f
-        return aura.type.rangeTiles * (1f + permReach + relicOverdriveReach + terrainReach + megaAura * 0.35f + tailoredReach)
+        return aura.type.rangeTiles * (1f + permReach + relicOverdriveReach + genericRelicRange + terrainReach + megaAura * 0.35f + tailoredReach)
     }
 
     fun getBuildPreviewRange(type: TowerType): Float {
         val perms = permBuffLevelsProvider()
         val permReach = (perms[PermBuffId.PERM_RANGE] ?: 0) * 0.03f
         val relicOverdriveReach = if (type.emitsAura) RelicCatalog.totalStacks(relics, RelicId.AURA_OVERDRIVE) * 0.20f else 0f
-        return type.rangeTiles * (1f + permReach + relicOverdriveReach)
+        val genericRelicRange = relics.sumOf { it.rangePct.toDouble() * it.stacks }.toFloat()
+        return type.rangeTiles * (1f + permReach + relicOverdriveReach + genericRelicRange)
     }
 
     fun getBuildPreviewMinRange(type: TowerType): Float = type.minRangeTiles
@@ -1290,7 +1304,8 @@ class GameEngine(
         val baseMagicResist = BalanceFormulas.monsterBaseMagicResist(wave, difficulty) * magicResistMult * cursedArmorMult
         val waveSpeedBonus = (1f + (wave - 1) * 0.007f).coerceAtMost(1.65f)
         val speed = 1.15f * speedMult * waveSpeedBonus * difficulty.speedMult * cursedSpeedMult
-        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.CURSED_BLOOD_BOUNTY) * 0.55f
+        val genericRelicGold = relics.sumOf { it.goldPct.toDouble() * it.stacks }.toFloat()
+        val goldBonus = RelicCatalog.totalStacks(relics, RelicId.CURSED_BLOOD_BOUNTY) * 0.55f + genericRelicGold
         val reward = if (isSummoned) {
             (BalanceFormulas.goldPerKill(wave, kind, goldBonus) * 0.45).roundToInt().coerceAtLeast(1)
         } else {
@@ -1924,8 +1939,9 @@ class GameEngine(
 
     private fun updateTowers(dt: Float, allowMonsters: Boolean) {
         val splashStacks = RelicCatalog.totalStacks(relics, RelicId.SPLASH_AMP)
-        val splashRadiusAmp = 1f + splashStacks * 0.24f
-        val splashDmgAmp = 1f + splashStacks * 0.22f
+        val genericSplash = relics.sumOf { it.splashPct.toDouble() * it.stacks }.toFloat()
+        val splashRadiusAmp = 1f + splashStacks * 0.24f + genericSplash
+        val splashDmgAmp = 1f + splashStacks * 0.22f + genericSplash
         val extraChain = RelicCatalog.totalStacks(relics, RelicId.CONDUCTIVE_CHAIN) * 2
 
         for (tower in towers) {
@@ -2986,7 +3002,8 @@ class GameEngine(
         val resist = if (MonsterAffix.HASTE_RESIST in monster.affixes) 0.55f else 1.0f
         val unstoppable = MonsterAffix.UNSTOPPABLE in monster.affixes
         val tailoredControl = tower.evolutions.filter { it.ownerType == tower.type }.sumOf { it.controlPct.toDouble() }.toFloat()
-        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f + tailoredControl
+        val genericControl = relics.sumOf { it.controlPct.toDouble() * it.stacks }.toFloat()
+        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f + tailoredControl + genericControl
 
         val vulnEvo = tower.evolutionStacks(TowerEvolution.VULN_CURSE)
         if (vulnEvo > 0) {
