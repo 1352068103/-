@@ -71,22 +71,22 @@ import com.example.game.CarrotOutfitGachaPool
 import com.example.game.CarrotOutfitTheme
 import com.example.game.CosmeticSalvage
 import com.example.game.TowerSkinRarity
-import com.example.ui.theme.ChocoInk
-import com.example.ui.theme.ChocoMuted
-import com.example.ui.theme.ChocoOutline
+import com.example.ui.theme.FantasyWardrobePalette.Ink
+import com.example.ui.theme.FantasyWardrobePalette.MutedInk
+import com.example.ui.theme.FantasyWardrobePalette.Border
 import com.example.ui.theme.CreamBorder
-import com.example.ui.theme.CreamCard
-import com.example.ui.theme.CreamPanel
-import com.example.ui.theme.JellyBlue
-import com.example.ui.theme.JellyBlueDark
+import com.example.ui.theme.FantasyWardrobePalette.Paper
+import com.example.ui.theme.FantasyWardrobePalette.Cream
+import com.example.ui.theme.FantasyWardrobePalette.Sky
+import com.example.ui.theme.FantasyWardrobePalette.SkyDeep
 import com.example.ui.theme.JellyGreen
 import com.example.ui.theme.JellyGreenDark
 import com.example.ui.theme.JellyOrange
 import com.example.ui.theme.JellyOrangeDark
-import com.example.ui.theme.JellyPink
-import com.example.ui.theme.JellyPinkDark
-import com.example.ui.theme.JellyPurple
-import com.example.ui.theme.JellyPurpleDark
+import com.example.ui.theme.FantasyWardrobePalette.Rose
+import com.example.ui.theme.FantasyWardrobePalette.RoseDeep
+import com.example.ui.theme.FantasyWardrobePalette.Lavender
+import com.example.ui.theme.FantasyWardrobePalette.Lavender
 import com.example.ui.theme.JellyRed
 import com.example.ui.theme.JellyRedDark
 import com.example.ui.theme.JellyYellow
@@ -206,7 +206,7 @@ fun CarrotOutfitGachaContent(
                                         Surface(
                                             color = outfit.rarity.color,
                                             shape = RoundedCornerShape(50),
-                                            border = BorderStroke(1.dp, ChocoOutline)
+                                            border = BorderStroke(1.dp, FantasyWardrobePalette.Border)
                                         ) {
                                             Text(
                                                 outfit.theme.label,
@@ -221,14 +221,14 @@ fun CarrotOutfitGachaContent(
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 "👒 头部发饰 · 👗 时尚华服 · 🪄 随身手持 · ✨ 气场光环 · 🎁 整套大奖！",
-                                color = ChocoInk,
+                                color = FantasyWardrobePalette.Ink,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 "衣服配件自由混搭 · 已收集 $totalPieces 件暖暖单品 · 出金 3.0%",
-                                color = ChocoMuted,
+                                color = FantasyWardrobePalette.MutedInk,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
                         }
@@ -238,7 +238,7 @@ fun CarrotOutfitGachaContent(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         LinearProgressIndicator(
                             progress = { (profile.outfitPityCounter / CarrotOutfitGachaPool.PITY_LIMIT.toFloat()).coerceIn(0f, 1f) },
-                            color = JellyPink,
+                            color = FantasyWardrobePalette.Rose,
                             trackColor = Color.White,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -252,8 +252,8 @@ fun CarrotOutfitGachaContent(
                         ) {
                             CarrotJellyButton(
                                 onClick = { onPullOutfitGacha(1) },
-                                topColor = JellyBlue,
-                                bottomColor = JellyBlueDark,
+                                topColor = FantasyWardrobePalette.Sky,
+                                bottomColor = FantasyWardrobePalette.SkyDeep,
                                 cornerRadius = 50.dp,
                                 modifier = Modifier
                                     .weight(1f)
@@ -271,8 +271,8 @@ fun CarrotOutfitGachaContent(
                             }
                             CarrotJellyButton(
                                 onClick = { onPullOutfitGacha(10) },
-                                topColor = JellyPink,
-                                bottomColor = JellyPinkDark,
+                                topColor = FantasyWardrobePalette.Rose,
+                                bottomColor = FantasyWardrobePalette.RoseDeep,
                                 cornerRadius = 50.dp,
                                 modifier = Modifier
                                     .weight(1.2f)
@@ -301,7 +301,7 @@ fun CarrotOutfitGachaContent(
                                 ) {
                                     Text(
                                         "🥕 去衣柜配装",
-                                        color = ChocoInk,
+                                        color = FantasyWardrobePalette.Ink,
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                         maxLines = 1
                                     )
@@ -317,7 +317,7 @@ fun CarrotOutfitGachaContent(
         Column(modifier = Modifier.weight(0.74f)) {
             Text(
                 "奇迹暖暖混搭配件库",
-                color = ChocoInk,
+                color = FantasyWardrobePalette.Ink,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
                 modifier = Modifier.padding(bottom = 6.dp)
             )
@@ -337,13 +337,13 @@ fun CarrotOutfitGachaContent(
                     val gotCount = catItems.count { CarrotApparelCatalog.isItemUnlocked(ownedIds, it.id) }
                     val total = catItems.size
                     item(key = cat.name) {
-                        CarrotCreamCard(
-                            containerColor = CreamCard,
+                        CarrotFantasyWardrobePalette.Paper(
+                            containerColor = FantasyWardrobePalette.Paper,
                             borderColor = when (cat) {
-                                ApparelCategory.HAT -> JellyPinkDark
-                                ApparelCategory.DRESS -> JellyBlueDark
+                                ApparelCategory.HAT -> FantasyWardrobePalette.RoseDeep
+                                ApparelCategory.DRESS -> FantasyWardrobePalette.SkyDeep
                                 ApparelCategory.PROP -> JellyOrangeDark
-                                ApparelCategory.AURA -> JellyPurpleDark
+                                ApparelCategory.AURA -> FantasyWardrobePalette.Lavender
                                 ApparelCategory.SET -> JellyGreenDark
                             },
                             borderWidth = 1.6.dp,
@@ -361,16 +361,16 @@ fun CarrotOutfitGachaContent(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         cat.label,
-                                        color = ChocoInk,
+                                        color = FantasyWardrobePalette.Ink,
                                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
                                     )
                                     LinearProgressIndicator(
                                         progress = { if (total > 0) gotCount / total.toFloat() else 0f },
                                         color = when (cat) {
-                                            ApparelCategory.HAT -> JellyPink
-                                            ApparelCategory.DRESS -> JellyBlue
+                                            ApparelCategory.HAT -> FantasyWardrobePalette.Rose
+                                            ApparelCategory.DRESS -> FantasyWardrobePalette.Sky
                                             ApparelCategory.PROP -> JellyOrange
-                                            ApparelCategory.AURA -> JellyPurple
+                                            ApparelCategory.AURA -> FantasyWardrobePalette.Lavender
                                             ApparelCategory.SET -> JellyGreen
                                         },
                                         trackColor = Color(0xFFEDE0C8),
@@ -384,7 +384,7 @@ fun CarrotOutfitGachaContent(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "$gotCount/$total",
-                                    color = if (gotCount > 0) JellyPinkDark else ChocoMuted,
+                                    color = if (gotCount > 0) FantasyWardrobePalette.RoseDeep else FantasyWardrobePalette.MutedInk,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black)
                                 )
                             }
@@ -488,7 +488,7 @@ fun CarrotWardrobeContent(
         // ==========================================
         // LEFT: Miracle Nikki Style Live Dressing Stage
         // ==========================================
-        CarrotCreamCard(
+        CarrotFantasyWardrobePalette.Paper(
             containerColor = FantasyWardrobePalette.Paper,
             borderColor = FantasyWardrobePalette.Border,
             borderWidth = 1.2.dp,
@@ -512,9 +512,9 @@ fun CarrotWardrobeContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = JellyPink,
+                        color = FantasyWardrobePalette.Rose,
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.2.dp, ChocoOutline)
+                        border = BorderStroke(1.2.dp, FantasyWardrobePalette.Border)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -532,7 +532,7 @@ fun CarrotWardrobeContent(
                     Surface(
                         color = previewOutfit.rarity.color,
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, ChocoOutline)
+                        border = BorderStroke(1.dp, FantasyWardrobePalette.Border)
                     ) {
                         Text(
                             previewOutfit.rarity.label,
@@ -574,7 +574,7 @@ fun CarrotWardrobeContent(
                             slot = "👒 头部",
                             name = currentHatItem.name,
                             active = selectedCategory == ApparelCategory.HAT,
-                            accentColor = JellyPink,
+                            accentColor = FantasyWardrobePalette.Rose,
                             modifier = Modifier.weight(1f)
                         ) { selectedCategory = ApparelCategory.HAT }
 
@@ -582,7 +582,7 @@ fun CarrotWardrobeContent(
                             slot = "👗 服装",
                             name = currentDressItem.name,
                             active = selectedCategory == ApparelCategory.DRESS,
-                            accentColor = JellyBlue,
+                            accentColor = FantasyWardrobePalette.Sky,
                             modifier = Modifier.weight(1f)
                         ) { selectedCategory = ApparelCategory.DRESS }
                     }
@@ -599,7 +599,7 @@ fun CarrotWardrobeContent(
                             slot = "✨ 特效",
                             name = currentAuraItem.name,
                             active = selectedCategory == ApparelCategory.AURA,
-                            accentColor = JellyPurple,
+                            accentColor = FantasyWardrobePalette.Lavender,
                             modifier = Modifier.weight(1f)
                         ) { selectedCategory = ApparelCategory.AURA }
                     }
@@ -616,8 +616,8 @@ fun CarrotWardrobeContent(
                             onEquipMix(currentHatId, currentDressId, currentPropId, currentAuraId)
                         },
                         enabled = !isEquipped,
-                        topColor = if (isEquipped) JellyGreen else JellyPink,
-                        bottomColor = if (isEquipped) JellyGreenDark else JellyPinkDark,
+                        topColor = if (isEquipped) JellyGreen else FantasyWardrobePalette.Rose,
+                        bottomColor = if (isEquipped) JellyGreenDark else FantasyWardrobePalette.RoseDeep,
                         cornerRadius = 14.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -659,9 +659,9 @@ fun CarrotWardrobeContent(
                                 .height(48.dp)
                                 .testTag("wardrobe_random_mix_button")
                         ) {
-                            Icon(Icons.Rounded.Casino, contentDescription = null, tint = ChocoInk, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Casino, contentDescription = null, tint = FantasyWardrobePalette.Ink, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(3.dp))
-                            Text("随机混搭", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                            Text("随机混搭", color = FantasyWardrobePalette.Ink, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
                         }
 
                         CarrotJellyButton(
@@ -672,7 +672,7 @@ fun CarrotWardrobeContent(
                                 currentAuraId = CarrotApparelCatalog.DEFAULT_AURA_ID
                                 onSelectCarrotOutfit(CarrotOutfitCatalog.DEFAULT_ID)
                             },
-                            topColor = CreamCard,
+                            topColor = FantasyWardrobePalette.Paper,
                             bottomColor = Color(0xFFDDD2BC),
                             cornerRadius = 12.dp,
                             modifier = Modifier
@@ -680,9 +680,9 @@ fun CarrotWardrobeContent(
                                 .height(48.dp)
                                 .testTag("wardrobe_reset_classic_button")
                         ) {
-                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = ChocoMuted, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.RestartAlt, contentDescription = null, tint = FantasyWardrobePalette.MutedInk, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(3.dp))
-                            Text("恢复经典", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
+                            Text("恢复经典", color = FantasyWardrobePalette.Ink, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
                         }
                     }
                 }
@@ -703,10 +703,10 @@ fun CarrotWardrobeContent(
                 ApparelCategory.entries.forEach { cat ->
                     val isSel = selectedCategory == cat
                     val tabColor = when (cat) {
-                        ApparelCategory.HAT -> JellyPink
-                        ApparelCategory.DRESS -> JellyBlue
+                        ApparelCategory.HAT -> FantasyWardrobePalette.Rose
+                        ApparelCategory.DRESS -> FantasyWardrobePalette.Sky
                         ApparelCategory.PROP -> JellyOrange
-                        ApparelCategory.AURA -> JellyPurple
+                        ApparelCategory.AURA -> FantasyWardrobePalette.Lavender
                         ApparelCategory.SET -> JellyGreen
                     }
                     val catItems = when (cat) {
@@ -719,9 +719,9 @@ fun CarrotWardrobeContent(
                     val unlockedCount = catItems.count { CarrotApparelCatalog.isItemUnlocked(ownedIds, it.id) }
                     Surface(
                         onClick = { selectedCategory = cat },
-                        color = if (isSel) tabColor else CreamCard,
+                        color = if (isSel) tabColor else FantasyWardrobePalette.Paper,
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(if (isSel) 2.dp else 1.3.dp, if (isSel) ChocoOutline else CreamBorder),
+                        border = BorderStroke(if (isSel) 2.dp else 1.3.dp, if (isSel) FantasyWardrobePalette.Border else CreamBorder),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -730,7 +730,7 @@ fun CarrotWardrobeContent(
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 2.dp)) {
                             Text(
                                 "${cat.emoji}${cat.label.take(2)}($unlockedCount)",
-                                color = if (isSel) Color.White else ChocoInk,
+                                color = if (isSel) Color.White else FantasyWardrobePalette.Ink,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -741,7 +741,7 @@ fun CarrotWardrobeContent(
             }
 
             // Top Workshop & Dismantle Status Bar
-            CarrotCreamCard(
+            CarrotFantasyWardrobePalette.Paper(
                 containerColor = Color(0xFFFFF4D9),
                 borderColor = if (totalDup > 0) JellyOrangeDark else CreamBorder,
                 borderWidth = if (totalDup > 0) 2.dp else 1.3.dp,
@@ -760,13 +760,13 @@ fun CarrotWardrobeContent(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "👗 衣服大混池单品库 · ${selectedCategory.label}",
-                            color = ChocoInk,
+                            color = FantasyWardrobePalette.Ink,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black),
                             maxLines = 1
                         )
                         Text(
                             if (totalDup > 0) "拥有 $totalDup 件重复配件，可分解为金晶与钻石！" else "点击任意配件即可实时替换左侧暖暖对应部位试穿！",
-                            color = ChocoMuted,
+                            color = FantasyWardrobePalette.MutedInk,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -810,7 +810,7 @@ fun CarrotWardrobeContent(
                 val allCount = currentCategoryItems.size
                 val ownedCount = currentCategoryItems.count { CarrotApparelCatalog.isItemUnlocked(ownedIds, it.id) }
                 val salvageCount = currentCategoryItems.count { CosmeticSalvage.isCarrotOutfitSalvageable(profile, it.id) }
-                OutfitFilterPill("全部($allCount)", filterKey == null, JellyPink) { filterKey = null }
+                OutfitFilterPill("全部($allCount)", filterKey == null, FantasyWardrobePalette.Rose) { filterKey = null }
                 OutfitFilterPill("已拥有($ownedCount)", filterKey == "OWNED", JellyGreen) { filterKey = "OWNED" }
                 OutfitFilterPill("✂️ 可拆分($salvageCount)", filterKey == "SALVAGE", JellyRed) { filterKey = "SALVAGE" }
                 CarrotOutfitTheme.entries.forEach { t ->
@@ -825,7 +825,7 @@ fun CarrotWardrobeContent(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         if (filterKey == "SALVAGE") "暂无可拆分的该部位配件" else "该分类下暂无配件，去大混池抽卡吧！",
-                        color = ChocoMuted,
+                        color = FantasyWardrobePalette.MutedInk,
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -851,7 +851,7 @@ fun CarrotWardrobeContent(
                         val canSalvage = CosmeticSalvage.isCarrotOutfitSalvageable(profile, item.id)
                         val previewOutfitForItem = remember(item) { CarrotApparelCatalog.previewOutfitForItem(item) }
 
-                        CarrotCreamCard(
+                        CarrotFantasyWardrobePalette.Paper(
                             onClick = {
                                 // Swap ONLY this slot in the dressing room!
                                 when (item.category) {
@@ -868,9 +868,9 @@ fun CarrotWardrobeContent(
                                     }
                                 }
                             },
-                            containerColor = if (isWearing) Color(0xFFFFEBF4) else CreamCard,
+                            containerColor = if (isWearing) Color(0xFFFFEBF4) else FantasyWardrobePalette.Paper,
                             borderColor = when {
-                                isWearing -> JellyPinkDark
+                                isWearing -> FantasyWardrobePalette.RoseDeep
                                 dupCount > 0 -> JellyOrangeDark
                                 isOwned -> item.rarity.color
                                 else -> CreamBorder
@@ -933,7 +933,7 @@ fun CarrotWardrobeContent(
                                     }
                                     Text(
                                         item.name,
-                                        color = ChocoInk,
+                                        color = FantasyWardrobePalette.Ink,
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -948,12 +948,12 @@ fun CarrotWardrobeContent(
                                 ) {
                                     Surface(
                                         color = when {
-                                            isWearing -> JellyPink
+                                            isWearing -> FantasyWardrobePalette.Rose
                                             isOwned -> JellyYellow
                                             else -> Color(0xFFEDE0C8)
                                         },
                                         shape = RoundedCornerShape(50),
-                                        border = BorderStroke(1.dp, ChocoOutline.copy(alpha = 0.5f))
+                                        border = BorderStroke(1.dp, FantasyWardrobePalette.Border.copy(alpha = 0.5f))
                                     ) {
                                         Text(
                                             when {
@@ -963,8 +963,8 @@ fun CarrotWardrobeContent(
                                             },
                                             color = when {
                                                 isWearing -> Color.White
-                                                isOwned -> ChocoInk
-                                                else -> ChocoMuted
+                                                isOwned -> FantasyWardrobePalette.Ink
+                                                else -> FantasyWardrobePalette.MutedInk
                                             },
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Black),
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -981,7 +981,7 @@ fun CarrotWardrobeContent(
                                             },
                                             color = if (dupCount > 0) JellyOrangeDark else JellyRed,
                                             shape = RoundedCornerShape(50),
-                                            border = BorderStroke(1.dp, ChocoOutline),
+                                            border = BorderStroke(1.dp, FantasyWardrobePalette.Border),
                                             modifier = Modifier
                                                 .minimumInteractiveComponentSize()
                                                 .testTag("apparel_salvage_${item.id}")
@@ -1007,18 +1007,18 @@ fun CarrotWardrobeContent(
     confirmSalvageItem?.let { target ->
         AlertDialog(
             onDismissRequest = { confirmSalvageItem = null },
-            containerColor = CreamPanel,
+            containerColor = FantasyWardrobePalette.Cream,
             title = {
                 Text(
                     "确认拆分【${target.name}】？",
-                    color = ChocoInk,
+                    color = FantasyWardrobePalette.Ink,
                     fontWeight = FontWeight.Black
                 )
             },
             text = {
                 Text(
                     "该配件目前仅此 1 件，拆分后将返还：+${target.rarity.salvageDust} 金晶、+${target.rarity.salvageDiamonds} 钻石。如当前正在穿戴，该部位将自动换回经典造型。",
-                    color = ChocoInk
+                    color = FantasyWardrobePalette.Ink
                 )
             },
             confirmButton = {
@@ -1044,7 +1044,7 @@ fun CarrotWardrobeContent(
                     onClick = { confirmSalvageItem = null },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("保留配件", color = ChocoMuted, fontWeight = FontWeight.Bold)
+                    Text("保留配件", color = FantasyWardrobePalette.MutedInk, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -1056,15 +1056,15 @@ fun CarrotWardrobeContent(
         val rarePreview = remember(profile) { CosmeticSalvage.salvageExcessCarrotOutfits(profile, TowerSkinRarity.RARE) }
         AlertDialog(
             onDismissRequest = { showBatchSalvageDialog = false },
-            containerColor = CreamPanel,
+            containerColor = FantasyWardrobePalette.Cream,
             title = {
-                Text("✂️ 暖暖外观批量拆分工坊", color = ChocoInk, fontWeight = FontWeight.Black)
+                Text("✂️ 暖暖外观批量拆分工坊", color = FantasyWardrobePalette.Ink, fontWeight = FontWeight.Black)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "自动保留经典初始造型与当前穿戴部件，将闲置配件拆分为金晶与钻石：",
-                        color = ChocoMuted,
+                        color = FantasyWardrobePalette.MutedInk,
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
                     )
                     CarrotJellyButton(
@@ -1084,7 +1084,7 @@ fun CarrotWardrobeContent(
                             } else {
                                 "暂无重复或闲置良品装扮"
                             },
-                            color = if (finePreview != null) Color.White else ChocoMuted,
+                            color = if (finePreview != null) Color.White else FantasyWardrobePalette.MutedInk,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1107,7 +1107,7 @@ fun CarrotWardrobeContent(
                             } else {
                                 "暂无重复或闲置稀有及以下装扮"
                             },
-                            color = if (rarePreview != null) Color.White else ChocoMuted,
+                            color = if (rarePreview != null) Color.White else FantasyWardrobePalette.MutedInk,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1120,7 +1120,7 @@ fun CarrotWardrobeContent(
                     onClick = { showBatchSalvageDialog = false },
                     modifier = Modifier.height(48.dp)
                 ) {
-                    Text("关闭", color = ChocoInk, fontWeight = FontWeight.Black)
+                    Text("关闭", color = FantasyWardrobePalette.Ink, fontWeight = FontWeight.Black)
                 }
             }
         )
@@ -1151,7 +1151,7 @@ private fun WardrobeSlotPill(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(slot, color = accentColor, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black))
-            Text(name, color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, color = FantasyWardrobePalette.Ink, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -1165,14 +1165,14 @@ private fun OutfitFilterPill(
 ) {
     Surface(
         onClick = onClick,
-        color = if (active) color else CreamCard,
+        color = if (active) color else FantasyWardrobePalette.Paper,
         shape = RoundedCornerShape(50),
-        border = BorderStroke(if (active) 2.dp else 1.4.dp, if (active) ChocoOutline else color.copy(alpha = 0.65f)),
+        border = BorderStroke(if (active) 2.dp else 1.4.dp, if (active) FantasyWardrobePalette.Border else color.copy(alpha = 0.65f)),
         modifier = Modifier.minimumInteractiveComponentSize()
     ) {
         Text(
             label,
-            color = if (active) Color.White else ChocoInk,
+            color = if (active) Color.White else FantasyWardrobePalette.Ink,
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
             maxLines = 1
