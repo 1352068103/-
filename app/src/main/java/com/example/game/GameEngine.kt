@@ -2290,10 +2290,10 @@ class GameEngine(
                 val targets = monsters
                     .filter { it.hp > 0.0 && hypot(it.x - tx, it.y - ty) <= stats.rangeTiles }
                     .sortedByDescending { it.progress }
-                    .take(tower.type.multiTargets)
+                    .take(tower.type.multiTargets + tailoredChain)
                 val singleFocus = targets.size == 1
                 val perArrowDmg = if (singleFocus) dmg * 0.68 else dmg
-                val arrowsToFire = tower.type.multiTargets
+                val arrowsToFire = tower.type.multiTargets + tailoredChain
                 for (i in 0 until arrowsToFire) {
                     val m = targets[i % targets.size]
                     projectiles.add(
@@ -2317,7 +2317,7 @@ class GameEngine(
                     TowerType.KUNAI, TowerType.ARMOR_BREAKER -> 14f
                     else -> 10.5f
                 }
-                val bounce = if (tower.type == TowerType.TALISMAN) 1 else 0
+                val bounce = (if (tower.type == TowerType.TALISMAN) 1 else 0) + tailoredChain
                 projectiles.add(
                     Projectile(
                         id = nextId(), towerId = tower.id, type = tower.type,
