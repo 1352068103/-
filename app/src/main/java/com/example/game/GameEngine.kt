@@ -3453,6 +3453,27 @@ class GameEngine(
             }
         }
 
+        // Zombie apocalypse: elite infected burst into a pair of fragile runners.
+        // Summons cannot split again, preventing an exponential spawn loop.
+        if (
+            difficulty == DifficultyMode.ZOMBIE &&
+            monster.kind == MonsterKind.ELITE &&
+            !monster.isSummoned &&
+            monster.wave >= 5
+        ) {
+            repeat(2) {
+                spawnMonster(
+                    kind = MonsterKind.SWARM,
+                    atProgress = monster.progress,
+                    isSummoned = true,
+                    hpScale = 0.42,
+                    pathIndex = monster.pathIndex
+                )
+            }
+            rings.add(RingEffect(nextId(), monster.x, monster.y, 2.0f, 0xFF65A30D, 0.38f, 0.38f))
+            spawnFloatingText(monster.x, monster.y - 0.45f, "☣ 尸爆裂变！", 0xFF84CC16, true)
+        }
+
         // TALISMAN (星星塔): refunds 40% cooldown on kill!
         if (killer != null && killer.type == TowerType.TALISMAN) {
             killer.cooldown *= 0.60f
