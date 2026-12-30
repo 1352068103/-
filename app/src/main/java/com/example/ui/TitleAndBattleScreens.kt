@@ -792,22 +792,22 @@ fun BattleScreen(
                 activeCarrotOutfit = profile.activeCarrotOutfit(),
                 resetSignal = resetSignal,
                 showMiniMap = showMiniMap,
-                onTileTap = onTileTap,
-                onSunTap = onSunTap,
-                onTileLongPress = { gx, gy ->
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onTileTap = { gx, gy ->
                     val tower = snapshot.towers.firstOrNull { it.gx == gx && it.gy == gy }
+                    onTileTap(gx, gy)
                     if (tower != null) {
                         inspectPlacedTower = tower
                         showBuildPicker = false
-                    } else if (selectedTower == null) {
+                    } else if (selectedTower == null && ui.selectedBuildType == null) {
+                        // A single tap on an empty tile opens the quick-build palette.
                         showBuildPicker = true
                     }
                 },
+                onSunTap = onSunTap,
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Contextual quick-build palette: long-press empty ground or tap the small plus.
+            // Contextual quick-build palette: tap an empty tile or the small plus.
             if (selectedTower == null) {
                 Surface(
                     onClick = { showBuildPicker = !showBuildPicker },
@@ -832,7 +832,7 @@ fun BattleScreen(
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("选择炮塔 · 金${BalanceFormulas.formatInt(snapshot.gold)}", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black))
-                                Text("长按空地呼出", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
+                                Text("点击空地呼出", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
                                 IconButton(onClick = { showBuildPicker = false }, modifier = Modifier.size(24.dp)) {
                                     Icon(Icons.Rounded.Close, contentDescription = "关闭建造菜单", tint = ChocoInk, modifier = Modifier.size(16.dp))
                                 }
