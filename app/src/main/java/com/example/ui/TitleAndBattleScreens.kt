@@ -744,190 +744,29 @@ fun BattleScreen(
             .fillMaxSize()
             .background(Color(0xFF7FD14C))
     ) {
-        // 1. Bright Sunny Carrot Fantasy Cream Top HUD Bar
-        Surface(
-            color = CreamPanel,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                    .height(48.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // Left: Wave & Core Resources (scrollable so right controls never clip)
-                Row(
-                    modifier = Modifier
-                        .weight(0.92f)
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Surface(
-                        color = JellyOrange,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.8.dp, ChocoOutline)
-                    ) {
-                        Text(
-                            "第${snapshot.wave}波",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
-                    Surface(
-                        color = Color(snapshot.difficulty.accentHex),
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.4.dp, ChocoOutline)
-                    ) {
-                        Text(
-                            snapshot.difficulty.label.take(2),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
+        // Compact command strip: resources stay readable; secondary tools live in a horizontal rail.
+        Surface(color = CreamPanel, modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Surface(color = JellyOrange, shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, ChocoOutline)) { Text("W${snapshot.wave}", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), maxLines = 1) }
                     HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
                     HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), Color(0xFFE08B00))
                     HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", JellyGreenDark)
                     HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", JellyOrangeDark)
-                    HudBadge(Icons.Rounded.AutoAwesome, "${profile.soulEssence}", JellyPurpleDark)
-                    Text(
-                        "×${String.format("%.1f", snapshot.monsterHpMultPreview)} 甲${BalanceFormulas.formatCompact(snapshot.monsterArmorPreview)}",
-                        color = ChocoMuted,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1
-                    )
                 }
-
-                // Middle-Right: Scrollable tactical tools + God Thunder + Synergies (never covers map tiles!)
-                val stormCharged = snapshot.stormCharge >= 100f
-                val stormReady = stormCharged && (snapshot.monsters.isNotEmpty() || snapshot.obstacles.any { it.kind == ObstacleKind.BOSS_BLOCK }) &&
-                    (snapshot.status == GameStatus.RUNNING || snapshot.status == GameStatus.PREPARING)
-                val activeSynCount = snapshot.activeSynergies.count { it.tier > 0 }
-                Row(
-                    modifier = Modifier
-                        .weight(1.08f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SmallActionPill(
-                        label = when {
-                            stormReady -> "⚡神雷!"
-                            stormCharged -> "⚡就绪"
-                            else -> "⚡${snapshot.stormCharge.toInt()}%"
-                        },
-                        color = if (stormCharged) Color(0xFFD97706) else Color(0xFF475569),
-                        onClick = onActivateStorm,
-                        testTag = "carrot_storm_button"
-                    )
-                    SmallActionPill(
-                        label = if (activeSynCount > 0) "羁绊$activeSynCount" else "羁绊",
-                        color = if (activeSynCount > 0) JellyOrangeDark else Color(0xFF8B6F4E),
-                        onClick = { showSynergySheet = true },
-                        testTag = "synergy_pill"
-                    )
-                    if (snapshot.relics.isNotEmpty()) {
-                        SmallActionPill(
-                            label = "祝福${snapshot.relics.sumOf { it.stacks }}",
-                            color = JellyPurple,
-                            onClick = { onToggleRelicSheet(true) },
-                            testTag = "relics_pill"
-                        )
-                    }
-                    SmallActionPill(
-                        label = "扭蛋",
-                        color = JellyPink,
-                        onClick = { onOpenHub(HubTab.GACHA) },
-                        testTag = "battle_gacha_pill"
-                    )
-                    SmallActionPill(
-                        label = "衣柜",
-                        color = JellyPinkDark,
-                        onClick = { onOpenHub(HubTab.WARDROBE) },
-                        testTag = "battle_wardrobe_pill"
-                    )
-                    SmallActionPill(
-                        label = "塔皮",
-                        color = JellyGreen,
-                        onClick = { onOpenHub(HubTab.SKINS) },
-                        testTag = "battle_skins_pill"
-                    )
-                    SmallActionPill(
-                        label = "图鉴",
-                        color = JellyBlue,
-                        onClick = { onToggleCodexSheet(true) },
-                        testTag = "codex_pill"
-                    )
-                    SmallActionPill(
-                        label = if (showMiniMap) "收图" else "小图",
-                        color = if (showMiniMap) JellyOrange else Color(0xFF6B8E5B),
-                        onClick = { showMiniMap = !showMiniMap },
-                        testTag = "minimap_toggle_pill"
-                    )
-                    SmallActionPill(
-                        label = "视角",
-                        color = Color(0xFF66B856),
-                        onClick = { resetSignal++ },
-                        testTag = "reset_zoom_pill"
-                    )
-                    SmallActionPill(
-                        label = "${snapshot.speedMultiplier}x",
-                        color = if (snapshot.speedMultiplier > 1) JellyOrange else Color(0xFF66B856),
-                        onClick = onCycleSpeed,
-                        testTag = "speed_toggle_button"
-                    )
-                    IconButton(
-                        onClick = onToggleBgm,
-                        modifier = Modifier.size(48.dp).testTag("bgm_toggle_button")
-                    ) {
-                        Icon(
-                            if (ui.bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                            contentDescription = "背景音乐",
-                            tint = if (ui.bgmEnabled) JellyGreenDark else Color(0xFF9C8B76),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleSfx,
-                        modifier = Modifier.size(48.dp).testTag("sfx_toggle_button")
-                    ) {
-                        Icon(
-                            if (ui.sfxEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                            contentDescription = "音效",
-                            tint = if (ui.sfxEnabled) JellyOrangeDark else Color(0xFF9C8B76),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    SmallActionPill(label = if (snapshot.stormCharge >= 100f) "⚡神雷" else "⚡${snapshot.stormCharge.toInt()}%", color = if (snapshot.stormCharge >= 100f) Color(0xFFD97706) else Color(0xFF64748B), onClick = onActivateStorm, testTag = "carrot_storm_button")
+                    SmallActionPill(label = "羁绊${snapshot.activeSynergies.count { it.tier > 0 }}", color = JellyOrangeDark, onClick = { showSynergySheet = true }, testTag = "synergy_pill")
+                    if (snapshot.relics.isNotEmpty()) SmallActionPill(label = "祝福${snapshot.relics.sumOf { it.stacks }}", color = JellyPurple, onClick = { onToggleRelicSheet(true) }, testTag = "relics_pill")
+                    SmallActionPill(label = "图鉴", color = JellyBlue, onClick = { onToggleCodexSheet(true) }, testTag = "codex_pill")
+                    SmallActionPill(label = if (showMiniMap) "收图" else "小图", color = if (showMiniMap) JellyOrange else Color(0xFF6B8E5B), onClick = { showMiniMap = !showMiniMap }, testTag = "minimap_toggle_pill")
+                    SmallActionPill(label = "${snapshot.speedMultiplier}x", color = if (snapshot.speedMultiplier > 1) JellyOrange else Color(0xFF66B856), onClick = onCycleSpeed, testTag = "speed_toggle_button")
+                    IconButton(onClick = onToggleBgm, modifier = Modifier.size(36.dp).testTag("bgm_toggle_button")) { Icon(if (ui.bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, contentDescription = "背景音乐", tint = if (ui.bgmEnabled) JellyGreenDark else ChocoMuted, modifier = Modifier.size(17.dp)) }
+                    SmallActionPill(label = "退出", color = JellyRed, onClick = onExitToTitle, testTag = "exit_battle_pill")
                 }
-
-                // Pinned Far-Right Pause & Exit (ALWAYS visible without scrolling!)
-                IconButton(
-                    onClick = onTogglePause,
-                    modifier = Modifier.size(48.dp).testTag("pause_button")
-                ) {
-                    Icon(
-                        if (snapshot.status == GameStatus.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                        contentDescription = "暂停或继续",
-                        tint = ChocoInk,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-                SmallActionPill(
-                    label = "退出",
-                    color = JellyRed,
-                    onClick = onExitToTitle,
-                    testTag = "exit_battle_pill"
-                )
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(2.5.dp).background(ChocoOutline))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ChocoOutline))
 
         // 2. Unobstructed Center Playfield Viewport (left & right edges 100% clear for building!)
         Box(
