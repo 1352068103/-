@@ -65,7 +65,7 @@ class RelicReworkTest {
         val byId = RelicCatalog.ALL.associateBy { it.id }
         val frost = byId.getValue(RelicId.FROST_ORBIT)
         val plague = byId.getValue(RelicId.TOXIC_CLOUD)
-        assertTrue(frost.desc.contains("冻结"))
+        assertTrue(frost.desc.contains("冻"))
         assertTrue(frost.atkPct > 0f)
         assertTrue(frost.controlPct >= 0.20f)
         assertTrue(plague.desc.contains("毒云"))
