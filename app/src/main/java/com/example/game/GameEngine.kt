@@ -19,6 +19,33 @@ class GameEngine(
     private val onTreasureBunnyDefeated: () -> Unit = {}
 ) {
     private var idSeq = 1L
+    var zombieEvolutionPoints: Int = 0
+        private set
+
+    fun purchaseZombieTech(id: String): Boolean {
+        if (difficulty != DifficultyMode.ZOMBIE) return false
+        val cost = when (id) {
+            "infection" -> 2
+            "horde" -> 2
+            "fortification" -> 3
+            else -> return false
+        }
+        val alreadyOwned = when (id) {
+            "infection" -> zombieInfectionStudy
+            "horde" -> zombieHordeStudy
+            else -> zombieFortificationStudy
+        }
+        if (alreadyOwned || zombieEvolutionPoints < cost) return false
+        zombieEvolutionPoints -= cost
+        when (id) {
+            "infection" -> zombieInfectionStudy = true
+            "horde" -> zombieHordeStudy = true
+            "fortification" -> zombieFortificationStudy = true
+        }
+        spawnFloatingText(0.5f, 0.5f, "🧬 科技解锁！", 0xFF67E8F9, true)
+        onSfx(GameSfx.SHOOT_BOOM)
+        return true
+    }
     private fun nextId(): Long = idSeq++
 
     var map: GameMapDef = initialMap
@@ -85,6 +112,9 @@ class GameEngine(
     private var comboTimer: Float = 0f
     private val comboMaxTimer: Float = 3.5f
     private var stormCharge: Float = 0f
+    private var zombieInfectionStudy = false
+    private var zombieHordeStudy = false
+    private var zombieFortificationStudy = false
 
     private val spawnQueue = ArrayDeque<MonsterKind>()
     private val bossTypeQueue = ArrayDeque<BossType>()
@@ -110,6 +140,10 @@ class GameEngine(
         val bonusCoreHp = (perms[PermBuffId.PERM_CORE_HP] ?: 0) * 2
         map = newMap
         difficulty = newDifficulty
+        zombieEvolutionPoints = 0
+        zombieInfectionStudy = false
+        zombieHordeStudy = false
+        zombieFortificationStudy = false
         wave = 1
         gold = 140 + bonusStartGold
         coreHp = 20 + bonusCoreHp
@@ -1516,17 +1550,17 @@ class GameEngine(
                             it.id != m.id && it.hp > 0.0 && it.isZombieInfected &&
                                 it.pathIndex == m.pathIndex &&
                                 it.frenzyTimer < 1.35f &&
-                                hypot(it.x - m.x, it.y - m.y) <= 3.25f
+                                hypot(it.x - m.x, it.y - m.y) <= if (zombieHordeStudy) 4.0f else 3.25f
                         }
                         .sortedBy { hypot(it.x - m.x, it.y - m.y) }
-                        .take(5)
+                        .take(if (zombieHordeStudy) 7 else 5)
                     var corrosionRallied = 0
                     rallied.forEach { ally ->
                         val standingInCorrosion = groundZones.any { zone ->
                             zone.kind == GroundZoneKind.CORROSION &&
                                 hypot(ally.x - zone.x, ally.y - zone.y) <= zone.radius
                         }
-                        ally.frenzyTimer = maxOf(ally.frenzyTimer, if (standingInCorrosion) 1.65f else 1.35f)
+                        ally.frenzyTimer = maxOf(ally.frenzyTimer, if (standingInCorrosion) 2.0f else if (zombieHordeStudy) 1.7f else 1.35f)
                         if (standingInCorrosion) corrosionRallied++
                         // The scream synchronizes nearby plague carriers, hastening their next heal pulse.
                         if (ally.kind == MonsterKind.SHIELDED) {
@@ -1552,7 +1586,7 @@ class GameEngine(
             if (difficulty == DifficultyMode.ZOMBIE && m.kind == MonsterKind.SHIELDED) {
                 m.zombieAuraCooldown -= dt
                 if (m.zombieAuraCooldown <= 0f) {
-                    m.zombieAuraCooldown = 4.8f
+                    m.zombieAuraCooldown = if (zombieInfectionStudy) 4.0f else 4.8f
                     val healed = monsters
                         .filter {
                             it.id != m.id && it.hp > 0.0 &&
@@ -1561,11 +1595,11 @@ class GameEngine(
                                 it.hp < it.maxHp
                         }
                         .sortedBy { it.hp / it.maxHp }
-                        .take(3)
+                        .take(if (zombieInfectionStudy) 4 else 3)
                     healed.forEach { ally ->
-                        ally.hp = (ally.hp + ally.maxHp * 0.035).coerceAtMost(ally.maxHp)
+                        ally.hp = (ally.hp + ally.maxHp * if (zombieInfectionStudy) 0.05 else 0.035).coerceAtMost(ally.maxHp)
                         // Plague carriers also reinforce nearby infected with a small dual shield.
-                        val guardShield = ally.maxHp * 0.025
+                        val guardShield = ally.maxHp * if (zombieInfectionStudy) 0.04 else 0.025
                         ally.physShield = (ally.physShield + guardShield).coerceAtMost(ally.maxHp * 0.18)
                         ally.maxPhysShield = maxOf(ally.maxPhysShield, ally.physShield)
                         ally.magicShield = (ally.magicShield + guardShield).coerceAtMost(ally.maxHp * 0.18)
@@ -1820,7 +1854,10 @@ class GameEngine(
                     continue
                 }
                 val extraSoul = if (MonsterAffix.SOUL_STEAL in m.affixes) 1 else 0
-                val dmg = (boss?.coreDamage ?: m.kind.coreDamage) + extraSoul
+                val rawDamage = (boss?.coreDamage ?: m.kind.coreDamage) + extraSoul
+                val dmg = if (difficulty == DifficultyMode.ZOMBIE && zombieFortificationStudy) {
+                    (rawDamage * 0.80f).toInt().coerceAtLeast(1)
+                } else rawDamage
                 coreHp = (coreHp - dmg).coerceAtLeast(0)
                 onSfx(GameSfx.CORE_HIT)
                 spawnFloatingText(end.first + 0.5f, end.second + 0.2f, "-$dmg", 0xFFFF3B30, true)
@@ -3569,7 +3606,21 @@ class GameEngine(
             spawnFloatingText(monster.x, monster.y - 0.65f, "${kills}杀! 免费5抽!", 0xFFFFD83B, true)
         }
 
-        // Mutated infected yield research samples when eliminated.\n        if (difficulty == DifficultyMode.ZOMBIE && !monster.isSummoned) {\n            val samples = when {\n                monster.isRottingBrute -> 2\n                monster.isZombieScreamer -> 1\n                else -> 0\n            }\n            if (samples > 0) {\n                zombieEvolutionPoints += samples\n                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.15f, 0xFF67E8F9, 0.36f, 0.36f))\n                spawnFloatingText(monster.x, monster.y - 0.55f, "🧬 研究样本 +$samples", 0xFF67E8F9, true)\n            }\n        }\n\n        // Zombie apocalypse: nearby undead briefly feed on fallen corpses.
+        // Mutated infected yield research samples when eliminated.
+        if (difficulty == DifficultyMode.ZOMBIE && !monster.isSummoned) {
+            val samples = when {
+                monster.isRottingBrute -> 2
+                monster.isZombieScreamer -> 1
+                else -> 0
+            }
+            if (samples > 0) {
+                zombieEvolutionPoints += samples
+                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.15f, 0xFF67E8F9, 0.36f, 0.36f))
+                spawnFloatingText(monster.x, monster.y - 0.55f, "🧬 研究样本 +$samples", 0xFF67E8F9, true)
+            }
+        }
+
+        // Zombie apocalypse: nearby undead briefly feed on fallen corpses.
         if (difficulty == DifficultyMode.ZOMBIE) {
             val feeders = monsters
                 .filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 1.65f }
@@ -3998,6 +4049,11 @@ class GameEngine(
             stormCharge = stormCharge,
             activeWaveEvent = activeWaveEvent,
             activeSynergies = computeActiveSynergies(),
+            zombieEvolutionPoints = zombieEvolutionPoints,
+            zombieLastStandBonus = if (difficulty == DifficultyMode.ZOMBIE && maxCoreHp > 0) ((1.0 - coreHp.toDouble() / maxCoreHp.toDouble()).coerceIn(0.0, 1.0) * 0.75).toFloat() else 0f,
+            zombieInfectionStudy = zombieInfectionStudy,
+            zombieHordeStudy = zombieHordeStudy,
+            zombieFortificationStudy = zombieFortificationStudy,
             frameVersion = frameVersion
         )
     }

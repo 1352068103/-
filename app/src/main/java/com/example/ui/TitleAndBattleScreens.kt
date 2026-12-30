@@ -746,11 +746,49 @@ fun BattleScreen(
     var showBuildPicker by remember { mutableStateOf(false) }
     var buildMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     var showBattleTools by remember { mutableStateOf(false) }
+    var showZombieResearch by remember { mutableStateOf(false) }
     var inspectPlacedTower by remember { mutableStateOf<TowerInstance?>(null) }
     val haptic = LocalHapticFeedback.current
     val selectedTower = snapshot.towers.firstOrNull { it.id == ui.selectedTowerId }
 
     BackHandler { showExitConfirm = true }
+
+    if (showZombieResearch && snapshot.difficulty == DifficultyMode.ZOMBIE) {
+        AlertDialog(
+            onDismissRequest = { showZombieResearch = false },
+            title = { Text("🧬 丧尸进化研究") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("研究样本：${snapshot.zombieEvolutionPoints}  |  每局重置")
+                    Text("☣ 感染学 · 2样本", style = MaterialTheme.typography.titleSmall)
+                    Text("治疗冷却缩短，治疗量提升，护盾更厚。")
+                    TextButton(
+                        onClick = { engine.purchaseZombieTech("infection") },
+                        enabled = !snapshot.zombieInfectionStudy && snapshot.zombieEvolutionPoints >= 2,
+                        modifier = Modifier.fillMaxWidth().testTag("zombie_tech_infection")
+                    ) { Text(if (snapshot.zombieInfectionStudy) "已解锁 ✓" else "研究解锁 · 2 🧬") }
+                    Text("📢 群体行为 · 2样本", style = MaterialTheme.typography.titleSmall)
+                    Text("尖啸号令范围扩大，最多影响7只感染者，冲刺更久。")
+                    TextButton(
+                        onClick = { engine.purchaseZombieTech("horde") },
+                        enabled = !snapshot.zombieHordeStudy && snapshot.zombieEvolutionPoints >= 2,
+                        modifier = Modifier.fillMaxWidth().testTag("zombie_tech_horde")
+                    ) { Text(if (snapshot.zombieHordeStudy) "已解锁 ✓" else "研究解锁 · 2 🧬") }
+                    Text("🛡️ 末日工事 · 3样本", style = MaterialTheme.typography.titleSmall)
+                    Text("核心受到的丧尸伤害降低20%，每次至少受到1点伤害。")
+                    TextButton(
+                        onClick = { engine.purchaseZombieTech("fortification") },
+                        enabled = !snapshot.zombieFortificationStudy && snapshot.zombieEvolutionPoints >= 3,
+                        modifier = Modifier.fillMaxWidth().testTag("zombie_tech_fortification")
+                    ) { Text(if (snapshot.zombieFortificationStudy) "已解锁 ✓" else "研究解锁 · 3 🧬") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showZombieResearch = false }) { Text("完成") }
+            },
+            modifier = Modifier.testTag("zombie_research_dialog")
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -798,6 +836,7 @@ fun BattleScreen(
                     }
                     DropdownMenu(expanded = showBattleTools, onDismissRequest = { showBattleTools = false }) {
                         DropdownMenuItem(text = { Text(if (snapshot.stormCharge >= 100f) "⚡ 神雷" else "⚡ 神雷充能 ${snapshot.stormCharge.toInt()}%") }, onClick = { showBattleTools = false; onActivateStorm() })
+                        if (snapshot.difficulty == DifficultyMode.ZOMBIE) DropdownMenuItem(text = { Text("🧬 丧尸进化研究 · ${snapshot.zombieEvolutionPoints}") }, onClick = { showBattleTools = false; showZombieResearch = true })
                         DropdownMenuItem(text = { Text("羁绊 ${snapshot.activeSynergies.count { it.tier > 0 }}") }, onClick = { showBattleTools = false; showSynergySheet = true })
                         if (snapshot.relics.isNotEmpty()) DropdownMenuItem(text = { Text("祝福 ${snapshot.relics.sumOf { it.stacks }}") }, onClick = { showBattleTools = false; onToggleRelicSheet(true) })
                         DropdownMenuItem(text = { Text("扭蛋") }, onClick = { showBattleTools = false; onOpenHub(HubTab.GACHA) })
