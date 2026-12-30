@@ -102,8 +102,11 @@ object StoryCatalog {
         )
     )
 
+    fun findForMap(mapId: String): StoryChapter? =
+        CHAPTERS.firstOrNull { it.mapId == mapId }
+
     fun forMap(mapId: String): StoryChapter =
-        CHAPTERS.firstOrNull { it.mapId == mapId } ?: CHAPTERS.first()
+        findForMap(mapId) ?: CHAPTERS.first()
 
     fun allTiers(): List<StoryRewardTier> = CHAPTERS.flatMap { it.rewardTiers }
 }
