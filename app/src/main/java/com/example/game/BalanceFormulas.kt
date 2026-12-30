@@ -42,6 +42,13 @@ object BalanceFormulas {
         return (28.0 + w * 4.2 + sqrt(w) * 12.0 + highScale) * difficulty.armorMult
     }
 
+    /** Prevents high-level control builds from multiplying slow/freeze duration without bound. */
+    fun controlDurationScale(evolutionStacks: Int, tailoredControl: Float, genericControl: Float): Float {
+        val raw = 1f + evolutionStacks.coerceAtLeast(0) * 0.38f +
+            tailoredControl.coerceAtLeast(0f) + genericControl.coerceAtLeast(0f)
+        return raw.coerceIn(1f, 1.55f)
+    }
+
     /** True-damage burst ratio awarded when a kill streak reaches a major combo milestone. */
     fun comboFinisherDamageRatio(comboCount: Int): Double = when {
         comboCount >= 100 -> 0.18
