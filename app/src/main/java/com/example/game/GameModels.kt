@@ -154,8 +154,8 @@ enum class TowerType(
     FROST_ORB(
         4, "便便塔", "慢", TowerCategory.CONTROL, 55,
         26.0, 0.50f, 2.8f, 0xFF8B5E3C, 0xFFFFDFB0,
-        "黏黏泥潭：落点留下3.5秒减速泥浆并持续蹭血；每第4次命中把普通怪往回推0.7格",
-        splashRadiusTiles = 1.45f, slowPercent = 0.45f, slowDuration = 2.5f, damageType = DamageType.PHYSICAL
+        "黏黏泥潭：落点留下3秒减速泥浆并持续蹭血；减速幅度适中但泥浆持续造成额外伤害，每第4次命中把普通怪往回推0.7格",
+        splashRadiusTiles = 1.45f, slowPercent = 0.36f, slowDuration = 1.8f, damageType = DamageType.PHYSICAL
     ),
     POISON_LANTERN(
         5, "毒针塔", "毒", TowerCategory.CONTROL, 75,
