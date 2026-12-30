@@ -144,9 +144,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::attack, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB94E3D))) { Text("攻击") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(Modifier.weight(1f), onClick = ::scavenge) { Text("🎒 搜刮") }
-                Button(Modifier.weight(1f), onClick = ::buildWall) { Text("🪵 建木墙") }
-                Button(Modifier.weight(1f), onClick = ::buildTurret) { Text("🔫 建炮塔") }
+                Button(onClick = ::scavenge, modifier = Modifier.weight(1f)) { Text("🎒 搜刮") }
+                Button(onClick = ::buildWall, modifier = Modifier.weight(1f)) { Text("🪵 建木墙") }
+                Button(onClick = ::buildTurret, modifier = Modifier.weight(1f)) { Text("🔫 建炮塔") }
             }
             if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretCount = 0; elapsed = 0; px = 0.5f; py = 0.55f; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
