@@ -22,6 +22,7 @@ import com.example.game.BossType
 import com.example.game.MapObstacle
 import com.example.game.Monster
 import com.example.game.MonsterKind
+import com.example.game.MapTheme
 import com.example.game.ObstacleKind
 import com.example.game.SunOrb
 import com.example.game.TowerInstance
@@ -128,8 +129,22 @@ private inline fun DrawScope.atUnitOrigin(cx: Float, cy: Float, scale: Float, bl
     }, block)
 }
 
-internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, gx: Int, gy: Int) {
+internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, gx: Int, gy: Int, theme: MapTheme) {
     val hash = (gx * 73 + gy * 151) and 0xFF
+    val tuftColor = when (theme) {
+        MapTheme.ORCHARD -> Color(0xFF6BB240)
+        MapTheme.DESERT -> Color(0xFFC58A43)
+        MapTheme.SNOW -> Color(0xFF8CCDDD)
+        MapTheme.SAKURA -> Color(0xFF78AFA0)
+        MapTheme.VOLCANO -> Color(0xFFB96A45)
+    }
+    val petalColor = when (theme) {
+        MapTheme.ORCHARD -> Color(0xFFFFB5C8)
+        MapTheme.DESERT -> Color(0xFFFFD27A)
+        MapTheme.SNOW -> Color(0xFFEAFBFF)
+        MapTheme.SAKURA -> Color(0xFFFFA9C8)
+        MapTheme.VOLCANO -> Color(0xFFFFA05A)
+    }
     when {
         hash % 17 == 0 -> {
             val fx = left + tilePx * 0.28f
@@ -149,7 +164,6 @@ internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, 
             val tx = left + tilePx * 0.68f
             val ty = top + tilePx * 0.74f
             val sw = (tilePx * 0.045f).coerceAtLeast(1.4f)
-            val tuftColor = Color(0xFF6BB240)
             drawLine(tuftColor, Offset(tx, ty), Offset(tx - tilePx * 0.06f, ty - tilePx * 0.14f), sw, StrokeCap.Round)
             drawLine(tuftColor, Offset(tx, ty), Offset(tx, ty - tilePx * 0.17f), sw, StrokeCap.Round)
             drawLine(tuftColor, Offset(tx, ty), Offset(tx + tilePx * 0.07f, ty - tilePx * 0.12f), sw, StrokeCap.Round)
@@ -161,7 +175,7 @@ internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, 
             for (i in 0 until 4) {
                 val a = i * (PI.toFloat() / 2f)
                 drawCircle(
-                    color = Color(0xFFFFB5C8),
+                    color = petalColor,
                     radius = pr,
                     center = Offset(fx + cos(a) * pr, fy + sin(a) * pr)
                 )
@@ -171,9 +185,30 @@ internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, 
     }
 }
 
-internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, tick: Long) {
+internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, tick: Long, theme: MapTheme) {
     val sway = sin(tick * 0.04 + cx * 0.02).toFloat() * tilePx * 0.025f
     val canopyY = cy - tilePx * 0.08f
+    val canopyDark = when (theme) {
+        MapTheme.ORCHARD -> Color(0xFF258A43)
+        MapTheme.DESERT -> Color(0xFF8E9B55)
+        MapTheme.SNOW -> Color(0xFF4D8FA0)
+        MapTheme.SAKURA -> Color(0xFFD875A0)
+        MapTheme.VOLCANO -> Color(0xFF557C48)
+    }
+    val canopyLight = when (theme) {
+        MapTheme.ORCHARD -> Color(0xFF7DD66A)
+        MapTheme.DESERT -> Color(0xFFC2B96B)
+        MapTheme.SNOW -> Color(0xFFB6EAF0)
+        MapTheme.SAKURA -> Color(0xFFFFC4D8)
+        MapTheme.VOLCANO -> Color(0xFF9BC66A)
+    }
+    val fruitColors = when (theme) {
+        MapTheme.ORCHARD -> listOf(Color(0xFFE94355), Color(0xFFF05258), Color(0xFFFFC43D), Color(0xFFFFC43D))
+        MapTheme.DESERT -> listOf(Color(0xFFFFC45C), Color(0xFFE9A64C), Color(0xFFFFD77A), Color(0xFFE9A64C))
+        MapTheme.SNOW -> listOf(Color(0xFF8DE5F2), Color(0xFFB7F4FA), Color(0xFF70CBE8), Color(0xFFD9FBFF))
+        MapTheme.SAKURA -> listOf(Color(0xFFFF8FB8), Color(0xFFFFB7CC), Color(0xFFFFD5E2), Color(0xFFFF8FB8))
+        MapTheme.VOLCANO -> listOf(Color(0xFFFF824D), Color(0xFFE85B42), Color(0xFFFFC05A), Color(0xFFE85B42))
+    }
 
     // Soft layered ground shadow and a little grass skirt anchor the tree to the terrain.
     drawOval(
@@ -185,7 +220,7 @@ internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, 
         topLeft = Offset(cx - tilePx * 0.48f, cy - tilePx * 0.12f),
         size = Size(tilePx * 0.96f, tilePx * 0.62f)
     )
-    val grassColor = Color(0xFF5FAD4B)
+    val grassColor = when (theme) { MapTheme.ORCHARD -> Color(0xFF5FAD4B); MapTheme.DESERT -> Color(0xFFC49B58); MapTheme.SNOW -> Color(0xFFB7EAF2); MapTheme.SAKURA -> Color(0xFF78B59D); MapTheme.VOLCANO -> Color(0xFF9B7549) }
     for (i in 0 until 5) {
         val dx = (i - 2) * tilePx * 0.13f
         val lean = if (i % 2 == 0) -1f else 1f
@@ -223,31 +258,31 @@ internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, 
     )
 
     // Three overlapping foliage tiers create a round, toy-like crown with clear light direction.
-    drawEmojiSphere(cx - tilePx * 0.20f + sway, canopyY + tilePx * 0.04f, tilePx * 0.225f, Color(0xFF258A43), Color(0xFF7DD66A), glossAlpha = 0.42f)
-    drawEmojiSphere(cx + tilePx * 0.20f + sway, canopyY + tilePx * 0.04f, tilePx * 0.225f, Color(0xFF258A43), Color(0xFF7DD66A), glossAlpha = 0.42f)
-    drawEmojiSphere(cx + sway, canopyY - tilePx * 0.08f, tilePx * 0.36f, Color(0xFF319F4D), Color(0xFFB1F28A), glossAlpha = 0.68f)
-    drawEmojiSphere(cx - tilePx * 0.07f + sway, canopyY - tilePx * 0.23f, tilePx * 0.19f, Color(0xFF4DBB5B), Color(0xFFC7F5A0), glossAlpha = 0.72f)
+    drawEmojiSphere(cx - tilePx * 0.20f + sway, canopyY + tilePx * 0.04f, tilePx * 0.225f, canopyDark, canopyLight, glossAlpha = 0.42f)
+    drawEmojiSphere(cx + tilePx * 0.20f + sway, canopyY + tilePx * 0.04f, tilePx * 0.225f, canopyDark, canopyLight, glossAlpha = 0.42f)
+    drawEmojiSphere(cx + sway, canopyY - tilePx * 0.08f, tilePx * 0.36f, lerp(canopyDark, canopyLight, 0.22f), lerp(canopyLight, Color.White, 0.16f), glossAlpha = 0.68f)
+    drawEmojiSphere(cx - tilePx * 0.07f + sway, canopyY - tilePx * 0.23f, tilePx * 0.19f, canopyLight, lerp(canopyLight, Color.White, 0.35f), glossAlpha = 0.72f)
 
     // Small leaf tips and glossy fruit make the orchard read as an orchard, not generic broccoli.
     drawLine(
-        color = Color(0xFF267B3B),
+        color = canopyDark,
         start = Offset(cx + sway, canopyY - tilePx * 0.36f),
         end = Offset(cx + sway + tilePx * 0.07f, canopyY - tilePx * 0.47f),
         strokeWidth = (tilePx * 0.035f).coerceAtLeast(1.2f),
         cap = StrokeCap.Round
     )
     drawOval(
-        color = Color(0xFF70C95B),
+        color = canopyLight,
         topLeft = Offset(cx + sway + tilePx * 0.035f, canopyY - tilePx * 0.49f),
         size = Size(tilePx * 0.12f, tilePx * 0.065f)
     )
-    val apples = listOf(
-        Triple(-0.19f, -0.035f, Color(0xFFE94355)),
-        Triple(0.18f, -0.12f, Color(0xFFF05258)),
-        Triple(0.045f, 0.095f, Color(0xFFFFC43D)),
-        Triple(-0.055f, -0.22f, Color(0xFFFFC43D))
+    val fruit = listOf(
+        Triple(-0.19f, -0.035f, fruitColors[0]),
+        Triple(0.18f, -0.12f, fruitColors[1]),
+        Triple(0.045f, 0.095f, fruitColors[2]),
+        Triple(-0.055f, -0.22f, fruitColors[3])
     )
-    apples.forEachIndexed { index, (ox, oy, col) ->
+    fruit.forEachIndexed { index, (ox, oy, col) ->
         val ax = cx + tilePx * ox + sway
         val ay = cy + tilePx * oy
         drawEmojiSphere(

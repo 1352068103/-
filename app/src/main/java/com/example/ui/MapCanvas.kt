@@ -360,7 +360,7 @@ fun GameMapCanvas(
                         if (terrain == null && (gx to gy) !in occupiedTiles) {
                             // Tiny deterministic grass accents add hand-painted life without
                             // covering roads, obstacles, towers, or changing build legality.
-                            drawGrassDetails(left, top, tilePx, gx, gy)
+                            drawGrassDetails(left, top, tilePx, gx, gy, theme)
                         }
                         if (terrain != null) {
                             val padX = tileW * 0.06f
@@ -579,7 +579,7 @@ fun GameMapCanvas(
             map.decorTrees.forEach { (tx, ty) ->
                 val cx = originX + (tx + 0.5f) * tileW
                 val cy = originY + (ty + 0.5f) * tileH
-                drawGardenTreeFancy(cx, cy, tilePx, frameTick)
+                drawGardenTreeFancy(cx, cy, tilePx, frameTick, theme)
             }
 
             // 4. Monster Entrance Portals at EVERY spawn point!
