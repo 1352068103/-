@@ -21,15 +21,27 @@ data class StoryChapter(
     val rewardTiers: List<StoryRewardTier>
 )
 
+/**
+ * Main-story premise:
+ * The Dawn Seed keeps the floating Toy Kingdom bright and alive. A cracked violet
+ * crystal has begun calling monsters toward its five ancient seals. Each chapter
+ * restores one seal and reveals that the final enemy is a corrupted former guardian.
+ */
 object StoryCatalog {
+    const val PROLOGUE =
+        "玩具王国的晨曦种子维系着整片云上乐园。紫晶碎片突然苏醒，五道古老封印接连失光；萝卜守卫团必须沿着碎片留下的线索，找回失落的晨光。"
+
+    const val FINALE_REVEAL =
+        "紫晶魔王曾是晨曦种子的守护者。真正操纵怪潮的，是寄生在王冠中的暗晶回声。"
+
     val CHAPTERS: List<StoryChapter> = listOf(
         StoryChapter(
             chapterNumber = 1,
             mapId = "sakura_garden",
-            title = "第一章 · 晨曦果园",
+            title = "第一章 · 晨光失窃",
             mapName = "阳光果园",
-            introLine = "刚晒完早安太阳的金色萝卜，突然听见南北两扇木门嘎吱作响——粉泥怪和闪电兔悄悄结盟来偷菜啦！",
-            climaxLine = "守住双路汇合的果园小径，别让贪吃的怪兽碰掉一片嫩叶！",
+            introLine = "晨曦种子的一缕光从果园喷泉中消失，地上只留下发紫的晶屑。粉泥怪和闪电兔并非来偷菜，它们正被一阵陌生的呼唤牵引。",
+            climaxLine = "守住南北两条果园小径，击退第一波怪潮，并找回喷泉底部的紫晶碎片。",
             accentHex = 0xFF52C77E,
             rewardTiers = listOf(
                 StoryRewardTier("orchard_w10", "sakura_garden", "通关 10 波", 10, 120, 80, MitamaRarity.EPIC),
@@ -39,10 +51,10 @@ object StoryCatalog {
         StoryChapter(
             chapterNumber = 2,
             mapId = "golden_desert",
-            title = "第二章 · 绿洲谜影",
+            title = "第二章 · 绿洲断流",
             mapName = "黄金沙洲",
-            introLine = "追着怪兽脚印闯入炽热沙洲，东西两座沙门同时开启，厚壳铁甲龟正从左右两侧夹击最后的清泉！",
-            climaxLine = "在中央绿洲架起光环阵列，一套火力同时照顾两条战线！",
+            introLine = "晶屑指向沙海深处。绿洲泉眼被紫光封住，铁甲龟群堵在东西沙门之间；泉水每暗一分，远方的晶体呼唤就更响一分。",
+            climaxLine = "守住东西两路并夺回泉眼，让绿洲重新流动，追踪下一道封印的光。",
             accentHex = 0xFFF4A261,
             rewardTiers = listOf(
                 StoryRewardTier("desert_w10", "golden_desert", "通关 10 波", 10, 160, 100, MitamaRarity.EPIC),
@@ -52,10 +64,10 @@ object StoryCatalog {
         StoryChapter(
             chapterNumber = 3,
             mapId = "frost_valley",
-            title = "第三章 · 寒晶三重",
+            title = "第三章 · 雪谷回声",
             mapName = "冰晶雪谷",
-            introLine = "暴雪吹开冰谷封印，三道霜晶通道同时涌出泡泡怪与雪兔群，寒风吹得萝卜叶片沙沙作响。",
-            climaxLine = "冰火交织封锁三路星芒交汇点，冻住每一个偷袭者！",
+            introLine = "第三枚封印藏在雪谷冰层下。紫晶回声借暴风雪扩散，三道霜晶通道同时亮起，泡泡怪与雪兔群循着回声向山谷中心聚集。",
+            climaxLine = "守住三条冰谷通道，击碎共鸣冰核，阻止回声传向最后两处遗迹。",
             accentHex = 0xFF72D5FF,
             rewardTiers = listOf(
                 StoryRewardTier("snow_w10", "frost_valley", "通关 10 波", 10, 200, 130, MitamaRarity.MYTHIC),
@@ -65,10 +77,10 @@ object StoryCatalog {
         StoryChapter(
             chapterNumber = 4,
             mapId = "sakura_sanctuary",
-            title = "第四章 · 落英结界",
+            title = "第四章 · 樱灯旧约",
             mapName = "樱花秘境",
-            introLine = "穿过雪谷来到飘满粉樱的双环长廊，古老石灯笼重新亮起，小飞鼠群和尖角王正沿花瓣环道逼近。",
-            climaxLine = "趁超长盘旋路线叠满光环与减速，让樱花雨变成怪兽终点！",
+            introLine = "古老石灯笼映出一段被遗忘的约定：紫晶王冠原本用于守护晨曦种子。如今灯火被暗晶污染，飞鼠与尖角王沿双环花径逼近。",
+            climaxLine = "守住双环长廊并重新点亮祭坛石灯，找到通往王座的封印钥匙。",
             accentHex = 0xFFFF8FAB,
             rewardTiers = listOf(
                 StoryRewardTier("sakura_w10", "sakura_sanctuary", "通关 10 波", 10, 240, 160, MitamaRarity.MYTHIC),
@@ -78,10 +90,10 @@ object StoryCatalog {
         StoryChapter(
             chapterNumber = 5,
             mapId = "volcano_fortress",
-            title = "第五章 · 魔王王座",
+            title = "第五章 · 王冠之下",
             mapName = "熔岩堡垒",
-            introLine = "终局警报拉响！四面火山闸门轰然打开，戴着金冠的紫晶魔王率领精锐军团围攻中央萝卜王座！",
-            climaxLine = "四方守卫全线开火，击败魔王就能赢下整片阳光果园的和平！",
+            introLine = "封印钥匙打开火山王座。紫晶魔王现身后，萝卜守卫团终于看清真相：他曾是晨曦种子的守护者，如今却被王冠中的暗晶回声吞噬。",
+            climaxLine = "守住四方闸门，击碎暗晶核心而非摧毁守护者；让晨曦种子重新照亮玩具王国！",
             accentHex = 0xFFFF6B35,
             rewardTiers = listOf(
                 StoryRewardTier("volcano_w10", "volcano_fortress", "通关 10 波", 10, 320, 240, MitamaRarity.MYTHIC),
