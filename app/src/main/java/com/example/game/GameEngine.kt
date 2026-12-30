@@ -2880,7 +2880,8 @@ class GameEngine(
         val zombieLastStandBonus = if (difficulty == DifficultyMode.ZOMBIE && maxCoreHp > 0) {
             ((1.0 - coreHp.toDouble() / maxCoreHp.toDouble()).coerceIn(0.0, 1.0) * 0.75)
         } else 0.0
-        finalDmg *= (1.0 + zombieLastStandBonus)\n        val (remainingDmg, hitShield) = absorbByShield(monster, finalDmg, dmgType)
+        finalDmg *= (1.0 + zombieLastStandBonus)
+        val (remainingDmg, hitShield) = absorbByShield(monster, finalDmg, dmgType)
         finalDmg = if (remainingDmg.isFinite() && remainingDmg > 0.0) remainingDmg else 0.0
         // Cataclysm monsters are durable, but tower hits must remain visibly meaningful.
         if (difficulty == DifficultyMode.SIEGE) finalDmg *= 1.65
