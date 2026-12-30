@@ -173,43 +173,96 @@ internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, 
 
 internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, tick: Long) {
     val sway = sin(tick * 0.04 + cx * 0.02).toFloat() * tilePx * 0.025f
+    val canopyY = cy - tilePx * 0.08f
+
+    // Soft layered ground shadow and a little grass skirt anchor the tree to the terrain.
     drawOval(
-        color = SoftShadow,
-        topLeft = Offset(cx - tilePx * 0.36f, cy + tilePx * 0.14f),
-        size = Size(tilePx * 0.76f, tilePx * 0.30f)
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0x553C542C), Color(0x223C542C), Color.Transparent),
+            center = Offset(cx, cy + tilePx * 0.20f),
+            radius = tilePx * 0.58f
+        ),
+        topLeft = Offset(cx - tilePx * 0.48f, cy - tilePx * 0.12f),
+        size = Size(tilePx * 0.96f, tilePx * 0.62f)
     )
-    // 3D Wooden trunk
+    val grassColor = Color(0xFF5FAD4B)
+    for (i in 0 until 5) {
+        val dx = (i - 2) * tilePx * 0.13f
+        val lean = if (i % 2 == 0) -1f else 1f
+        drawLine(
+            color = grassColor.copy(alpha = 0.82f),
+            start = Offset(cx + dx, cy + tilePx * 0.22f),
+            end = Offset(cx + dx + lean * tilePx * 0.035f, cy + tilePx * (0.12f + (i % 3) * 0.025f)),
+            strokeWidth = (tilePx * 0.035f).coerceAtLeast(1.2f),
+            cap = StrokeCap.Round
+        )
+    }
+
+    // Slightly tapered-looking trunk with bark grooves and a warm lit edge.
     drawEmojiCapsule(
-        topLeft = Offset(cx - tilePx * 0.10f, cy + tilePx * 0.02f),
-        size = Size(tilePx * 0.20f, tilePx * 0.32f),
+        topLeft = Offset(cx - tilePx * 0.105f, cy + tilePx * 0.015f),
+        size = Size(tilePx * 0.21f, tilePx * 0.34f),
         cornerR = tilePx * 0.08f,
-        baseColor = Color(0xFF9C6644),
-        lightColor = Color(0xFFD4A373),
+        baseColor = Color(0xFF895333),
+        lightColor = Color(0xFFD9A36C),
         rimTint = Color(0xFF5C361E)
     )
-    // Fluffy 3D broccoli-emoji canopy puffs
-    drawEmojiSphere(cx - tilePx * 0.19f + sway, cy - tilePx * 0.02f, tilePx * 0.21f, Color(0xFF33A34A), Color(0xFF8CEB7B), glossAlpha = 0.45f)
-    drawEmojiSphere(cx + tilePx * 0.19f + sway, cy - tilePx * 0.02f, tilePx * 0.21f, Color(0xFF33A34A), Color(0xFF8CEB7B), glossAlpha = 0.45f)
-    drawEmojiSphere(cx + sway, cy - tilePx * 0.09f, tilePx * 0.35f, Color(0xFF3DB856), Color(0xFFA7F386), glossAlpha = 0.65f)
-
-    // Glossy 3D emoji apples
-    val apples = listOf(
-        Triple(-0.15f, -0.03f, Color(0xFFFF4D5E)),
-        Triple(0.15f, -0.11f, Color(0xFFFF4D5E)),
-        Triple(0.05f, 0.07f, Color(0xFFFFC93C))
+    drawLine(
+        color = Color(0xFF704329).copy(alpha = 0.62f),
+        start = Offset(cx + tilePx * 0.015f, cy + tilePx * 0.10f),
+        end = Offset(cx + tilePx * 0.015f, cy + tilePx * 0.28f),
+        strokeWidth = (tilePx * 0.022f).coerceAtLeast(1f),
+        cap = StrokeCap.Round
     )
-    apples.forEach { (ox, oy, col) ->
+    drawLine(
+        color = Color(0xFFFFD7A0).copy(alpha = 0.72f),
+        start = Offset(cx - tilePx * 0.055f, cy + tilePx * 0.08f),
+        end = Offset(cx - tilePx * 0.055f, cy + tilePx * 0.24f),
+        strokeWidth = (tilePx * 0.018f).coerceAtLeast(1f),
+        cap = StrokeCap.Round
+    )
+
+    // Three overlapping foliage tiers create a round, toy-like crown with clear light direction.
+    drawEmojiSphere(cx - tilePx * 0.20f + sway, canopyY + tilePx * 0.04f, tilePx * 0.225f, Color(0xFF258A43), Color(0xFF7DD66A), glossAlpha = 0.42f)
+    drawEmojiSphere(cx + tilePx * 0.20f + sway, canopyY + tilePx * 0.04f, tilePx * 0.225f, Color(0xFF258A43), Color(0xFF7DD66A), glossAlpha = 0.42f)
+    drawEmojiSphere(cx + sway, canopyY - tilePx * 0.08f, tilePx * 0.36f, Color(0xFF319F4D), Color(0xFFB1F28A), glossAlpha = 0.68f)
+    drawEmojiSphere(cx - tilePx * 0.07f + sway, canopyY - tilePx * 0.23f, tilePx * 0.19f, Color(0xFF4DBB5B), Color(0xFFC7F5A0), glossAlpha = 0.72f)
+
+    // Small leaf tips and glossy fruit make the orchard read as an orchard, not generic broccoli.
+    drawLine(
+        color = Color(0xFF267B3B),
+        start = Offset(cx + sway, canopyY - tilePx * 0.36f),
+        end = Offset(cx + sway + tilePx * 0.07f, canopyY - tilePx * 0.47f),
+        strokeWidth = (tilePx * 0.035f).coerceAtLeast(1.2f),
+        cap = StrokeCap.Round
+    )
+    drawOval(
+        color = Color(0xFF70C95B),
+        topLeft = Offset(cx + sway + tilePx * 0.035f, canopyY - tilePx * 0.49f),
+        size = Size(tilePx * 0.12f, tilePx * 0.065f)
+    )
+    val apples = listOf(
+        Triple(-0.19f, -0.035f, Color(0xFFE94355)),
+        Triple(0.18f, -0.12f, Color(0xFFF05258)),
+        Triple(0.045f, 0.095f, Color(0xFFFFC43D)),
+        Triple(-0.055f, -0.22f, Color(0xFFFFC43D))
+    )
+    apples.forEachIndexed { index, (ox, oy, col) ->
+        val ax = cx + tilePx * ox + sway
+        val ay = cy + tilePx * oy
         drawEmojiSphere(
-            cx + tilePx * ox + sway,
-            cy + tilePx * oy,
-            tilePx * 0.074f,
-            col,
-            lerp(col, Color.White, 0.60f),
-            glossAlpha = 0.90f
+            ax, ay, tilePx * if (index == 3) 0.060f else 0.073f,
+            col, lerp(col, Color.White, 0.62f), glossAlpha = 0.92f
+        )
+        drawLine(
+            color = Color(0xFF477B36),
+            start = Offset(ax, ay - tilePx * 0.065f),
+            end = Offset(ax + tilePx * 0.025f, ay - tilePx * 0.105f),
+            strokeWidth = (tilePx * 0.018f).coerceAtLeast(0.9f),
+            cap = StrokeCap.Round
         )
     }
 }
-
 internal fun DrawScope.drawGardenPortalFancy(
     cx: Float,
     cy: Float,

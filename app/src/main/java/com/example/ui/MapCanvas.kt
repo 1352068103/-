@@ -368,11 +368,26 @@ fun GameMapCanvas(
                             val tFill = Color(terrain.colorHex)
                             val tBorder = Color(terrain.borderHex)
                             val pulse = (sin(frameTick * 0.09 + gx * 1.1 + gy) * 0.5 + 0.5).toFloat()
+                            // Soft contact shadow gives tactical ground tiles a little painted thickness.
+                            drawRoundRect(
+                                color = Color(0xFF493B2C).copy(alpha = 0.20f),
+                                topLeft = Offset(left + padX, top + padY + tilePx * 0.055f),
+                                size = Size(tileW - padX * 2f, tileH - padY * 2f),
+                                cornerRadius = CornerRadius(tilePx * 0.18f, tilePx * 0.18f)
+                            )
                             drawRoundRect(
                                 color = tFill.copy(alpha = 0.24f + 0.08f * pulse),
                                 topLeft = Offset(left + padX, top + padY),
                                 size = Size(tileW - padX * 2f, tileH - padY * 2f),
                                 cornerRadius = CornerRadius(tilePx * 0.18f, tilePx * 0.18f)
+                            )
+                            // Upper-left sheen follows the shared light direction without hiding the terrain marker.
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.22f),
+                                start = Offset(left + padX + tilePx * 0.10f, top + padY + tilePx * 0.045f),
+                                end = Offset(left + tileW - padX - tilePx * 0.10f, top + padY + tilePx * 0.045f),
+                                strokeWidth = (tilePx * 0.035f).coerceAtLeast(1f),
+                                cap = StrokeCap.Round
                             )
                             drawRoundRect(
                                 color = tBorder.copy(alpha = 0.88f),
@@ -437,6 +452,15 @@ fun GameMapCanvas(
             }
             pathStrokes.forEach { ps ->
                 drawPath(ps, color = Color(theme.pathFillHex), style = Stroke(width = tilePx * 0.68f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+            // A restrained warm inner sheen makes the road read as a raised, softly lit surface.
+            // Keep it narrow so moving enemies and the route silhouette remain fully legible.
+            pathStrokes.forEach { ps ->
+                drawPath(
+                    ps,
+                    color = Color(theme.pathDashHex).copy(alpha = 0.20f),
+                    style = Stroke(width = (tilePx * 0.045f).coerceAtLeast(1.2f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
             }
             pathStrokes.forEach { ps ->
                 drawPath(
