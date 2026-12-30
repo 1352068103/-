@@ -795,14 +795,83 @@ fun BattleScreen(
                 onTileTap = onTileTap,
                 onSunTap = onSunTap,
                 onTileLongPress = { gx, gy ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val tower = snapshot.towers.firstOrNull { it.gx == gx && it.gy == gy }
                     if (tower != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         inspectPlacedTower = tower
+                        showBuildPicker = false
+                    } else if (selectedTower == null) {
+                        showBuildPicker = true
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             )
+
+            // Contextual quick-build palette: long-press empty ground or tap the small plus.
+            if (selectedTower == null) {
+                Surface(
+                    onClick = { showBuildPicker = !showBuildPicker },
+                    color = CreamPanel,
+                    shape = CircleShape,
+                    border = BorderStroke(2.dp, ChocoOutline),
+                    shadowElevation = 5.dp,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp).size(46.dp).testTag("open_build_picker")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("＋", color = JellyOrangeDark, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black))
+                    }
+                }
+                if (showBuildPicker) {
+                    Surface(
+                        color = CreamPanel.copy(alpha = 0.97f),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(2.dp, ChocoOutline),
+                        shadowElevation = 9.dp,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 62.dp, end = 8.dp, bottom = 8.dp).height(94.dp).testTag("quick_build_palette")
+                    ) {
+                        Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("选择炮塔 · 金${BalanceFormulas.formatInt(snapshot.gold)}", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black))
+                                Text("长按空地呼出", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
+                                IconButton(onClick = { showBuildPicker = false }, modifier = Modifier.size(24.dp)) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "关闭建造菜单", tint = ChocoInk, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(horizontal = 1.dp)) {
+                                items(TowerType.BUILDABLE, key = { it.id }) { type ->
+                                    val affordable = snapshot.gold >= type.cost
+                                    Surface(
+                                        onClick = { if (affordable) { onSelectBuildType(type); showBuildPicker = false } },
+                                        color = if (affordable) CreamCard else Color(0xFFE8DED0),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(if (ui.selectedBuildType == type) 2.dp else 1.dp, if (ui.selectedBuildType == type) JellyOrangeDark else Color(type.accentHex)),
+                                        modifier = Modifier.width(62.dp).height(54.dp).testTag("tower_build_${type.name}")
+                                    ) {
+                                        Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                            TowerArtBadge(type = type, size = 29.dp)
+                                            Text(type.displayName, color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${type.cost}金", color = if (affordable) JellyOrangeDark else JellyRedDark, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (snapshot.status == GameStatus.PREPARING && snapshot.wave == 1) {
+                    CarrotJellyButton(
+                        onClick = onStartNextWave,
+                        topColor = JellyGreen,
+                        bottomColor = JellyGreenDark,
+                        cornerRadius = 14.dp,
+                        borderWidth = 1.5.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).height(42.dp).testTag("next_wave_button")
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                        Text("出怪", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black))
+                    }
+                }
+            }
 
             // Boss status is docked to the upper edge, away from the center firing lanes.
             if (snapshot.activeBoss != null) {
@@ -959,72 +1028,13 @@ fun BattleScreen(
             }
         }
 
-        // Contextual dock: keep the battlefield clear until a tower is selected or build is requested.
+        // Only show the inspector for an actually selected tower. No permanent build placeholder.
         if (selectedTower != null) {
             Surface(color = CreamPanel, modifier = Modifier.fillMaxWidth()) {
                 TowerInspectorCard(tower = selectedTower, engine = engine, equippedSouls = equippedSoulsForSelected, gold = snapshot.gold, plantFood = snapshot.plantFood, onUpgrade = onUpgradeTower, onUsePlantFood = onUsePlantFood, onSell = onSellTower, onCycleTarget = onCycleTarget, onOpenShrine = { onOpenShrineForTower(selectedTower.id) }, onAutoEquip = { onAutoEquipTower(selectedTower.id) }, onOpenEvolution = { onOpenEvolution(selectedTower.id) }, onClose = onClearPlacement)
             }
-        } else {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(onClick = { showBuildPicker = !showBuildPicker }, color = if (showBuildPicker) JellyOrange else CreamPanel, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ChocoOutline), modifier = Modifier.height(42.dp).weight(1f).testTag("open_build_picker")) {
-                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = if (showBuildPicker) Color.White else ChocoInk)
-                        Spacer(Modifier.width(5.dp))
-                        Text(if (showBuildPicker) "收起建造列表" else "建造炮塔", color = if (showBuildPicker) Color.White else ChocoInk, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
-                        Spacer(Modifier.width(6.dp))
-                        Text("金${BalanceFormulas.formatInt(snapshot.gold)}", color = if (showBuildPicker) Color.White else JellyOrangeDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                    }
-                }
-                if (snapshot.status == GameStatus.PREPARING && snapshot.wave == 1) {
-                    CarrotJellyButton(onClick = onStartNextWave, topColor = JellyGreen, bottomColor = JellyGreenDark, cornerRadius = 14.dp, borderWidth = 1.5.dp, contentPadding = PaddingValues(horizontal = 16.dp), modifier = Modifier.height(42.dp).testTag("next_wave_button")) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-                        Text("出怪", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black))
-                    }
-                } else {
-                    Surface(color = Color(0xFFFFF3C7), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, ChocoOutline), modifier = Modifier.height(42.dp)) {
-                        Column(Modifier.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(if (snapshot.status == GameStatus.PREPARING) "下波 ${String.format("%.1f", snapshot.nextWaveTimer.coerceAtLeast(0f))}s" else "剩余 ${snapshot.monsters.size + snapshot.remainingToSpawn}", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1)
-                            Text("王W${snapshot.nextBossWave}", color = JellyOrangeDark, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), maxLines = 1)
-                        }
-                    }
-                }
-            }
         }
-        if (showBuildPicker && selectedTower == null) {
-            Dialog(onDismissRequest = { showBuildPicker = false }) {
-                Surface(color = CreamPanel, shape = RoundedCornerShape(20.dp), border = BorderStroke(2.dp, ChocoOutline), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("选择要建造的炮塔", color = ChocoInk, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black))
-                            IconButton(onClick = { showBuildPicker = false }, modifier = Modifier.size(34.dp)) { Icon(Icons.Rounded.Close, contentDescription = "关闭建造列表", tint = ChocoInk) }
-                        }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            TowerCategory.entries.forEach { cat ->
-                                val active = ui.selectedCategory == cat
-                                Surface(onClick = { onSelectCategory(cat) }, color = if (active) JellyOrange else CreamCard, shape = RoundedCornerShape(11.dp), border = BorderStroke(1.dp, if (active) ChocoOutline else CreamBorder), modifier = Modifier.height(36.dp).testTag("cat_${cat.name}")) {
-                                    Box(Modifier.padding(horizontal = 11.dp), contentAlignment = Alignment.Center) { Text(cat.label, color = if (active) Color.White else ChocoInk, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1) }
-                                }
-                            }
-                        }
-                        val towersInCat = remember(ui.selectedCategory) { TowerType.BUILDABLE.filter { it.category == ui.selectedCategory } }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(vertical = 3.dp)) {
-                            items(towersInCat, key = { it.id }) { type ->
-                                val affordable = snapshot.gold >= type.cost
-                                Surface(onClick = { if (affordable) { onSelectBuildType(type); showBuildPicker = false } }, color = if (affordable) CreamCard else Color(0xFFE8DED0), shape = RoundedCornerShape(13.dp), border = BorderStroke(if (ui.selectedBuildType == type) 2.dp else 1.dp, if (ui.selectedBuildType == type) JellyOrangeDark else Color(type.accentHex)), modifier = Modifier.width(92.dp).height(92.dp).testTag("tower_build_${type.name}")) {
-                                    Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        TowerArtBadge(type = type, size = 38.dp)
-                                        Text(type.displayName, color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${type.cost}金", color = if (affordable) JellyOrangeDark else JellyRedDark, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
-                                    }
-                                }
-                            }
-                        }
-                        Text("选择炮塔后，点击地图上的合法位置即可建造。", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-        }
-// Synergy Sheet Dialog (opened from Top Bar '羁绊' pill)
+        // Synergy Sheet Dialog (opened from Top Bar '羁绊' pill)
         if (showSynergySheet) {
             SynergySheetDialog(
                 synergies = snapshot.activeSynergies,
