@@ -160,8 +160,8 @@ enum class TowerType(
     POISON_LANTERN(
         5, "毒针塔", "毒", TowerCategory.CONTROL, 75,
         24.0, 0.52f, 2.9f, 0xFF558B2F, 0xFFC5E1A5,
-        "毒泡泡连锁：叠满5层爆出当前生命3.5%的毒伤并禁疗；中毒怪倒下时把毒层传给附近敌人",
-        splashRadiusTiles = 1.30f, poisonDpsRatio = 0.035f, basePierce = 0.08f, damageType = DamageType.MAGIC
+        "毒泡泡连锁：叠满5层爆出当前生命2%的毒伤并禁疗；中毒怪倒下时把毒层传给附近敌人",
+        splashRadiusTiles = 1.30f, poisonDpsRatio = 0.02f, basePierce = 0.08f, damageType = DamageType.MAGIC
     ),
     ARMOR_BREAKER(
         6, "鱼刺塔", "刺", TowerCategory.CONTROL, 95,

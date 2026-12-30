@@ -1417,7 +1417,6 @@ class GameEngine(
 
         // Enemies can stop beside a tower and batter it down in the siege expedition.
         towers.toList().forEach { tower ->
-            tower.siegeHitCooldown = (tower.siegeHitCooldown - dt).coerceAtLeast(0f)
             val underAttack = monsters.any {
                 it.hp > 0.0 && hypot(it.x - (tower.gx + 0.5f), it.y - (tower.gy + 0.5f)) <= 1.18f
             }
@@ -1504,7 +1503,7 @@ class GameEngine(
                 m.poisonTickTimer -= dt
                 if (m.poisonTickTimer <= 0f) {
                     m.poisonTickTimer = 1.0f
-                    var rawPoison = m.hp * 0.007 * m.poisonStacks
+                    var rawPoison = m.hp * 0.004 * m.poisonStacks
                     val poisonCrit = Random.nextFloat() < m.poisonCritRate
                     if (poisonCrit) {
                         val critMult = if (MonsterAffix.CRIT_GUARD in m.affixes) m.poisonCritDmg * 0.70 else m.poisonCritDmg.toDouble()
@@ -1606,23 +1605,20 @@ class GameEngine(
                         val siegeAttackRate = 1f - m.slowAmount.coerceIn(0f, 0.72f) * 0.65f
                         m.siegeAttackCooldown -= dt * siegeAttackRate
                         if (m.siegeAttackCooldown <= 0f) {
-                            // A tower can only receive one siege hit every 0.85s, even when surrounded.
-                            // This caps visible hit spam while allowing several attackers to share pressure.
-                            if (siegeTarget.siegeHitCooldown <= 0f) {
-                                val siegeDamage = ((m.kind.coreDamage) * 8.0 + wave * 1.25)
-                                    .coerceAtLeast(10.0)
-                                siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
-                                siegeTarget.siegeRecoveryDelay = 4.5f
-                                siegeTarget.siegeHitCooldown = 0.85f
-                                spawnFloatingText(
-                                    siegeTarget.gx + 0.5f,
-                                    siegeTarget.gy + 0.1f,
-                                    "-${siegeDamage.toInt()} 耐久",
-                                    0xFFFF595E,
-                                    true
-                                )
-                                rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
-                            }
+                            // Each monster owns its siegeAttackCooldown, so every attacker
+                            // contributes its own hit. Never gate all attackers behind one tower cooldown.
+                            val siegeDamage = (m.kind.coreDamage * 8.0 + wave * 1.25)
+                                .coerceAtLeast(10.0)
+                            siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
+                            siegeTarget.siegeRecoveryDelay = 4.5f
+                            spawnFloatingText(
+                                siegeTarget.gx + 0.5f,
+                                siegeTarget.gy + 0.1f,
+                                "-${siegeDamage.toInt()} 耐久",
+                                0xFFFF595E,
+                                true
+                            )
+                            rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
                             m.siegeAttackCooldown = when (m.kind) {
                                 MonsterKind.SWARM, MonsterKind.FAST -> 1.8f
                                 MonsterKind.BOSS, MonsterKind.ELITE -> 3.0f
@@ -1831,12 +1827,17 @@ class GameEngine(
             }
 
             BossType.YUKI_ONNA -> {
+                // Refresh the blizzard shields, but never let repeated casts stack them forever.
+                // The boss already starts with typed shields, so cap the combined pools at
+                // 28% max HP (magic) and 18% max HP (true) respectively.
                 val gainMagic = m.maxHp * 0.12
                 val gainTrue = m.maxHp * 0.08
-                m.magicShield += gainMagic
-                m.maxMagicShield = maxOf(m.maxMagicShield, m.magicShield)
-                m.trueShield += gainTrue
-                m.maxTrueShield = maxOf(m.maxTrueShield, m.trueShield)
+                val magicShieldCap = m.maxHp * 0.28
+                val trueShieldCap = m.maxHp * 0.18
+                m.magicShield = (m.magicShield + gainMagic).coerceAtMost(magicShieldCap)
+                m.maxMagicShield = maxOf(m.maxMagicShield, magicShieldCap)
+                m.trueShield = (m.trueShield + gainTrue).coerceAtMost(trueShieldCap)
+                m.maxTrueShield = maxOf(m.maxTrueShield, trueShieldCap)
                 val sorted = towers.sortedBy { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) }
                 sorted.take(2).forEach { t ->
                     t.sealTimer = maxOf(t.sealTimer, 2.0f)
@@ -2028,6 +2029,8 @@ class GameEngine(
                         .filter { hypot((it.gx - tower.gx).toFloat(), (it.gy - tower.gy).toFloat()) <= radius }
                         .sortedBy { it.durability / it.maxDurability.coerceAtLeast(1.0) }
                         .forEach { ally ->
+                            // Full Healer Bell repair is preserved; independent monster siege attacks
+                            // now provide the counter-pressure against barricade stall strategies.
                             val heal = (16.0 + tower.level * 2.0) * dt
                             ally.durability = (ally.durability + heal).coerceAtMost(ally.maxDurability)
                         }
