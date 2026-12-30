@@ -968,7 +968,8 @@ internal fun DrawScope.drawMonsterFancy(
     tilePx: Float,
     m: Monster,
     tick: Long,
-    @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null
+    @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null,
+    mutantSprite: ImageBitmap? = null
 ) {
     val boss = m.bossType
     val r = tilePx * (if (boss != null) 0.60f else m.kind.radiusRatio * 1.18f)
@@ -1014,7 +1015,25 @@ internal fun DrawScope.drawMonsterFancy(
             m.kind == MonsterKind.SWARM -> 5
             else -> 6
         }
-        if (monsterSprite != null && m.isZombieInfected && boss == null) {
+        val mutantColumn = when {
+            m.isZombieExploder -> 0
+            m.isZombieBroodmother -> 1
+            m.isZombieArmoredKing -> 2
+            else -> -1
+        }
+        if (mutantSprite != null && mutantColumn >= 0 && m.isZombieInfected && boss == null) {
+            // 3x3 atlas: columns are mutant types, rows are idle/walk animation frames.
+            val frame = ((tick / 8L) % 3L).toInt()
+            val drawW = r * 2.75f
+            val drawH = r * 3.65f
+            drawImage(
+                image = mutantSprite,
+                srcOffset = IntOffset(mutantColumn * 32, frame * 32),
+                srcSize = IntSize(32, 32),
+                dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.57f).toInt()),
+                dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
+            )
+        } else if (monsterSprite != null && m.isZombieInfected && boss == null) {
             val cellW = monsterSprite.width / 4
             val cellH = monsterSprite.height / 2
             val col = zombieIndex % 4
@@ -1066,6 +1085,53 @@ internal fun DrawScope.drawMonsterFancy(
             val ang = tick * 0.25f + i * (2f * PI.toFloat() / 3f)
             drawEmojiSphere(cx + cos(ang) * r * 0.62f, cyHop - r * 0.92f + sin(ang) * r * 0.18f, r * 0.14f, Color(0xFFFFD84D), Color.White)
         }
+    }
+
+    // Zombie elite telegraphs: each mutation has a distinct readable battlefield tell.
+    if (m.isZombieExploder && boss == null) {
+        val pulse = (sin(tick * 0.30) * 0.5 + 0.5).toFloat()
+        val danger = Color(0xFFFF7043)
+        drawCircle(color = danger.copy(alpha = 0.10f + pulse * 0.12f), radius = r * (1.42f + pulse * 0.10f), center = Offset(cx, cyHop))
+        drawCircle(color = danger.copy(alpha = 0.55f + pulse * 0.35f), radius = r * (1.42f + pulse * 0.10f), center = Offset(cx, cyHop), style = Stroke(width = (2.0f + pulse * 1.8f).coerceAtLeast(1.5f)))
+        towerBadgePaint.color = android.graphics.Color.rgb(255, 224, 180)
+        towerBadgePaint.textSize = (r * 0.72f).coerceIn(16f, 30f)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
+        drawContext.canvas.nativeCanvas.drawText("!", cx, cyHop - r * 1.30f, towerBadgePaint)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
+    }
+    if (m.isZombieBroodmother && boss == null) {
+        val pulse = (sin(tick * 0.18) * 0.5 + 0.5).toFloat()
+        drawCircle(color = Color(0xFFD8A4E8).copy(alpha = 0.10f + pulse * 0.10f), radius = r * 1.32f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFD8A4E8).copy(alpha = 0.45f + pulse * 0.30f), radius = r * 1.32f, center = Offset(cx, cyHop), style = Stroke(width = 2.4f))
+        towerBadgePaint.color = android.graphics.Color.WHITE
+        towerBadgePaint.textSize = (r * 0.52f).coerceIn(12f, 22f)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
+        val hatchStatus = when {
+            m.stunTimer > 0f || m.freezeTimer > 0f -> "打断中"
+            m.zombieBroodHatches >= 3 -> "已孵化"
+            else -> "孵化 " + String.format(java.util.Locale.ROOT, "%.1f", m.zombieBroodCooldown.coerceAtLeast(0f)) + "s"
+        }
+        drawContext.canvas.nativeCanvas.drawText("卵 " + m.zombieBroodHatches + "/3 · " + hatchStatus, cx, cyHop - r * 1.28f, towerBadgePaint)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
+    }
+    // The king's purple guard aura is also shown on every ally currently protected by it.
+    if (m.damageReductionTimer > 0f && m.bossType == null && !m.isZombieArmoredKing) {
+        val pulse = (sin(tick * 0.22) * 0.5 + 0.5).toFloat()
+        val guardColor = Color(0xFFB8A6FF)
+        drawCircle(color = guardColor.copy(alpha = 0.08f + pulse * 0.07f), radius = r * 1.22f, center = Offset(cx, cyHop))
+        drawCircle(color = guardColor.copy(alpha = 0.38f + pulse * 0.25f), radius = r * 1.22f, center = Offset(cx, cyHop), style = Stroke(width = 2.0f))
+    }
+    if (m.isZombieArmoredKing && boss == null) {
+        val kingColor = Color(0xFFB8A6FF)
+        val active = m.damageReductionTimer > 0f
+        val pulse = (sin(tick * 0.20) * 0.5 + 0.5).toFloat()
+        drawCircle(color = kingColor.copy(alpha = if (active) 0.12f + pulse * 0.10f else 0.06f), radius = r * (if (active) 1.72f else 1.38f), center = Offset(cx, cyHop))
+        drawCircle(color = kingColor.copy(alpha = if (active) 0.78f else 0.42f), radius = r * (if (active) 1.72f else 1.38f), center = Offset(cx, cyHop), style = Stroke(width = if (active) 4.0f else 2.0f))
+        towerBadgePaint.color = android.graphics.Color.rgb(225, 215, 255)
+        towerBadgePaint.textSize = (r * 0.62f).coerceIn(14f, 26f)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
+        drawContext.canvas.nativeCanvas.drawText(if (active) "♛" else "👑", cx, cyHop - r * 1.34f, towerBadgePaint)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
     }
 
     // One clear shield outline only; the stacked bars below carry the exact shield types.

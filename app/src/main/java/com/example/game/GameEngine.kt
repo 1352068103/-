@@ -261,22 +261,10 @@ class GameEngine(
         val isBossWave = wave % 10 == 0
         activeWaveEvent = if (!isBossWave && difficulty == DifficultyMode.ZOMBIE) {
             val shouldEvent = wave == 3 || (wave >= 4 && Random.nextFloat() < 0.72f)
-            if (shouldEvent) listOf(
-                WaveEvent.ZOMBIE_HORDE_SURGE,
-                WaveEvent.ZOMBIE_NIGHT_RUSH,
-                WaveEvent.ZOMBIE_INFESTATION,
-                WaveEvent.ZOMBIE_SUPPLY_CACHE,
-                WaveEvent.ZOMBIE_BLOOD_MOON
-            ).random() else WaveEvent.NONE
+            if (shouldEvent) listOf(WaveEvent.ZOMBIE_HORDE_SURGE, WaveEvent.ZOMBIE_NIGHT_RUSH, WaveEvent.ZOMBIE_INFESTATION, WaveEvent.ZOMBIE_SUPPLY_CACHE, WaveEvent.ZOMBIE_BLOOD_MOON).random() else WaveEvent.NONE
         } else if (!isBossWave) {
             val shouldEvent = wave == 3 || (wave >= 4 && Random.nextFloat() < 0.62f)
-            if (shouldEvent) WaveEvent.entries.filter {
-                it != WaveEvent.NONE && it !in setOf(
-                    WaveEvent.ZOMBIE_HORDE_SURGE, WaveEvent.ZOMBIE_NIGHT_RUSH,
-                    WaveEvent.ZOMBIE_INFESTATION, WaveEvent.ZOMBIE_SUPPLY_CACHE,
-                    WaveEvent.ZOMBIE_BLOOD_MOON
-                )
-            }.random() else WaveEvent.NONE
+            if (shouldEvent) WaveEvent.entries.filter { it != WaveEvent.NONE && it !in setOf(WaveEvent.ZOMBIE_HORDE_SURGE, WaveEvent.ZOMBIE_NIGHT_RUSH, WaveEvent.ZOMBIE_INFESTATION, WaveEvent.ZOMBIE_SUPPLY_CACHE, WaveEvent.ZOMBIE_BLOOD_MOON) }.random() else WaveEvent.NONE
         } else WaveEvent.NONE
         val baseCount = BalanceFormulas.monsterCountForWave(wave)
         val count = when (difficulty) {
@@ -400,18 +388,10 @@ class GameEngine(
                         if (plantFood < 5) plantFood++
                         spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "📦 幸存者补给 +90金币 · 能量豆+1", 0xFF4ADE80, true)
                     }
-                    WaveEvent.ZOMBIE_HORDE_SURGE -> {
-                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🧟 多路尸潮正在逼近！", 0xFF84CC16, true)
-                    }
-                    WaveEvent.ZOMBIE_NIGHT_RUSH -> {
-                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🌑 快尸暴走！减速与范围控制就位！", 0xFF94A3B8, true)
-                    }
-                    WaveEvent.ZOMBIE_INFESTATION -> {
-                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "☣️ 尸体将吸引更多感染者啃食！", 0xFF84CC16, true)
-                    }
-                    WaveEvent.ZOMBIE_BLOOD_MOON -> {
-                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🩸 变异体活动增强！优先击杀特殊感染者！", 0xFFEF4444, true)
-                    }
+                    WaveEvent.ZOMBIE_HORDE_SURGE -> spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🧟 多路尸潮正在逼近！", 0xFF84CC16, true)
+                    WaveEvent.ZOMBIE_NIGHT_RUSH -> spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🌑 快尸暴走！减速与范围控制就位！", 0xFF94A3B8, true)
+                    WaveEvent.ZOMBIE_INFESTATION -> spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "☣️ 尸体将吸引更多感染者啃食！", 0xFF84CC16, true)
+                    WaveEvent.ZOMBIE_BLOOD_MOON -> spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🩸 变异体活动增强！优先击杀特殊感染者！", 0xFFEF4444, true)
                     else -> {
                         val mainSpawn = spawns.first()
                         spawnFloatingText(mainSpawn.first + 0.5f, mainSpawn.second + 0.1f, "${activeWaveEvent.emoji} ${activeWaveEvent.displayName}!", activeWaveEvent.colorHex, true)
@@ -1394,6 +1374,15 @@ class GameEngine(
         val isZombieScreamer = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.FAST && !isSummoned && wave >= 6 &&
             Random.nextFloat() < if (activeWaveEvent == WaveEvent.ZOMBIE_BLOOD_MOON) 0.28f else 0.18f
+        val isZombieExploder = difficulty == DifficultyMode.ZOMBIE &&
+            kind == MonsterKind.FAST && !isSummoned && wave >= 7 &&
+            !isZombieScreamer && Random.nextFloat() < 0.12f
+        val isZombieBroodmother = difficulty == DifficultyMode.ZOMBIE &&
+            kind == MonsterKind.ELITE && !isSummoned && wave >= 10 &&
+            !isRottingBrute && Random.nextFloat() < 0.12f
+        val isZombieArmoredKing = difficulty == DifficultyMode.ZOMBIE &&
+            kind == MonsterKind.ARMORED && !isSummoned && wave >= 15 &&
+            Random.nextFloat() < 0.10f
         if (isZombieScreamer) {
             hpMult *= 1.85
             armorMult *= 1.12
@@ -1403,6 +1392,23 @@ class GameEngine(
             hpMult *= 3.2
             armorMult *= 1.30
             speedMult *= 0.52f
+        }
+        if (isZombieExploder) {
+            hpMult *= 1.25
+            speedMult *= 1.08f
+            goldMult *= 1.25f
+        }
+        if (isZombieBroodmother) {
+            hpMult *= 1.85
+            armorMult *= 1.10
+            speedMult *= 0.78f
+            goldMult *= 1.55f
+        }
+        if (isZombieArmoredKing) {
+            hpMult *= 2.30
+            armorMult *= 1.75
+            speedMult *= 0.62f
+            goldMult *= 1.80f
         }
 
         val typedMinWave = typedShieldMinWave(difficulty)
@@ -1517,13 +1523,20 @@ class GameEngine(
                 isZombieInfected = difficulty == DifficultyMode.ZOMBIE,
                 isRottingBrute = isRottingBrute,
                 isZombieScreamer = isZombieScreamer,
-                zombieScreamCooldown = 3.2f + Random.nextFloat() * 1.2f
+                isZombieExploder = isZombieExploder,
+                isZombieBroodmother = isZombieBroodmother,
+                isZombieArmoredKing = isZombieArmoredKing,
+                zombieScreamCooldown = 3.2f + Random.nextFloat() * 1.2f,
+                zombieBroodCooldown = 5.5f + Random.nextFloat() * 1.5f
             )
         )
         if (isRottingBrute) {
             rings.add(RingEffect(nextId(), sx, sy, 1.65f, 0xFF9BC53D, 0.65f, 0.65f))
             spawnFloatingText(sx, sy - 0.65f, "☣ 腐烂巨尸！", 0xFFB7D94B, true)
         }
+        if (isZombieExploder) spawnFloatingText(sx, sy - 0.52f, "💣 爆裂感染者", 0xFFFF8A65, true)
+        if (isZombieBroodmother) spawnFloatingText(sx, sy - 0.52f, "🪱 寄生母体", 0xFFD8A4E8, true)
+        if (isZombieArmoredKing) spawnFloatingText(sx, sy - 0.52f, "👑 装甲尸王", 0xFFB8A6FF, true)
     }
 
     private fun absorbByShield(monster: Monster, rawDmg: Double, type: DamageType): Pair<Double, Boolean> {
@@ -1595,6 +1608,25 @@ class GameEngine(
                 continue
             }
             m.spawnAge += dt
+
+            // Broodmothers hatch at most three fragile runners. Summons never reproduce.
+            if (difficulty == DifficultyMode.ZOMBIE && m.isZombieBroodmother && m.zombieBroodHatches < 3 &&
+                m.stunTimer <= 0f && m.freezeTimer <= 0f) {
+                m.zombieBroodCooldown -= dt
+                if (m.zombieBroodCooldown <= 0f) {
+                    m.zombieBroodHatches++
+                    m.zombieBroodCooldown = 6.8f
+                    spawnMonster(
+                        kind = MonsterKind.SWARM,
+                        atProgress = m.progress,
+                        isSummoned = true,
+                        hpScale = 0.30,
+                        pathIndex = m.pathIndex
+                    )
+                    rings.add(RingEffect(nextId(), m.x, m.y, 1.55f, 0xFFB65FCF, 0.38f, 0.38f))
+                    spawnFloatingText(m.x, m.y - 0.48f, "🪱 寄生孵化 ${m.zombieBroodHatches}/3", 0xFFD8A4E8, true)
+                }
+            }
 
             // Zombie-only screamer: briefly accelerates a capped group of nearby infected.
             if (difficulty == DifficultyMode.ZOMBIE && m.isZombieScreamer) {
@@ -1954,7 +1986,7 @@ class GameEngine(
         if (m.isSummoned || m.hp <= 0.0) return
         val nearby = monsters.filter {
             it.id != m.id && it.hp > 0.0 && it.bossType == null && it.pathIndex == m.pathIndex &&
-                hypot(it.x - m.x, it.y - m.y) <= 2.2f
+                hypot(it.x - m.x, it.y - m.y) <= if (difficulty == DifficultyMode.ZOMBIE && m.isZombieArmoredKing) 3.0f else 2.2f
         }
         when (m.kind) {
             MonsterKind.FAST -> {
@@ -1963,10 +1995,13 @@ class GameEngine(
                 spawnFloatingText(m.x, m.y - 0.42f, "蹦蹦冲刺!", m.kind.accentHex, true)
             }
             MonsterKind.ARMORED -> {
-                m.damageReductionTimer = maxOf(m.damageReductionTimer, 1.35f)
-                nearby.forEach { it.damageReductionTimer = maxOf(it.damageReductionTimer, 1.0f) }
-                rings.add(RingEffect(nextId(), m.x, m.y, 2.2f, m.kind.accentHex, 0.48f, 0.48f))
-                spawnFloatingText(m.x, m.y - 0.42f, "龟壳护阵!", m.kind.accentHex, true)
+                val king = difficulty == DifficultyMode.ZOMBIE && m.isZombieArmoredKing
+                m.damageReductionTimer = maxOf(m.damageReductionTimer, if (king) 1.8f else 1.35f)
+                nearby.filter {
+                    !king || hypot(it.x - m.x, it.y - m.y) <= 3.0f
+                }.forEach { it.damageReductionTimer = maxOf(it.damageReductionTimer, if (king) 1.45f else 1.0f) }
+                rings.add(RingEffect(nextId(), m.x, m.y, if (king) 3.0f else 2.2f, if (king) 0xFFB8A6FF else m.kind.accentHex, 0.48f, 0.48f))
+                spawnFloatingText(m.x, m.y - 0.42f, if (king) "👑 尸王铁壁！" else "龟壳护阵!", if (king) 0xFFB8A6FF else m.kind.accentHex, true)
             }
             MonsterKind.SHIELDED -> {
                 val recipients = nearby + m
@@ -3670,7 +3705,8 @@ class GameEngine(
         if (difficulty == DifficultyMode.ZOMBIE && !monster.isSummoned) {
             val samples = when {
                 monster.isRottingBrute -> 2
-                monster.isZombieScreamer -> 1
+                monster.isZombieScreamer || monster.isZombieExploder -> 1
+                monster.isZombieBroodmother || monster.isZombieArmoredKing -> 2
                 else -> 0
             }
             if (samples > 0) {
@@ -3697,6 +3733,22 @@ class GameEngine(
             }
         }
 
+        // Exploders leave a brief corrosive blast that disables nearby tower attacks.
+        if (monster.isZombieExploder && difficulty == DifficultyMode.ZOMBIE) {
+            spawnGroundZone(
+                x = monster.x,
+                y = monster.y,
+                radius = 1.85f,
+                kind = GroundZoneKind.CORROSION,
+                dps = 0.0,
+                slowAmount = 0f,
+                life = 4.2f,
+                ownerTowerId = ""
+            )
+            rings.add(RingEffect(nextId(), monster.x, monster.y, 1.85f, 0xFFFF7043, 0.52f, 0.52f))
+            spawnFloatingText(monster.x, monster.y - 0.48f, "💥 爆裂感染！炮塔短暂瘫痪", 0xFFFF8A65, true)
+        }
+
         // Zombie apocalypse: elite infected burst into a pair of fragile runners.
         // Summons cannot split again, preventing an exponential spawn loop.
         if (monster.isRottingBrute && difficulty == DifficultyMode.ZOMBIE) {
@@ -3718,6 +3770,7 @@ class GameEngine(
             difficulty == DifficultyMode.ZOMBIE &&
             monster.kind == MonsterKind.ELITE &&
             !monster.isRottingBrute &&
+            !monster.isZombieBroodmother &&
             !monster.isSummoned &&
             monster.wave >= 5
         ) {
