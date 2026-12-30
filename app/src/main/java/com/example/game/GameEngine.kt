@@ -413,9 +413,8 @@ class GameEngine(
         rings.add(RingEffect(nextId(), tower.gx + 0.5f, tower.gy + 0.5f, 1.5f, 0xFFF5C542, 0.42f, 0.42f))
         spawnFloatingText(tower.gx + 0.5f, tower.gy + 0.1f, "Lv.${tower.level}", 0xFFF5C542, true)
         onSfx(GameSfx.UPGRADE)
-        if (tower.level == 4 || tower.level == 8) {
-            val tag = if (tower.level == 4) "可进阶进化!" else "可二次觉醒!"
-            spawnFloatingText(tower.gx + 0.5f, tower.gy - 0.15f, "★ $tag", 0xFFFF7A00, true)
+        if (tower.level % 10 == 0) {
+            spawnFloatingText(tower.gx + 0.5f, tower.gy - 0.15f, "★ Lv.${tower.level} 专属进化解锁!", 0xFFFF7A00, true)
             rings.add(RingEffect(nextId(), tower.gx + 0.5f, tower.gy + 0.5f, 2.0f, 0xFFFF7A00, 0.55f, 0.55f))
         }
         frameVersion++
@@ -426,6 +425,8 @@ class GameEngine(
         val tower = towers.firstOrNull { it.id == towerId } ?: return false
         if (!tower.canEvolveNow()) return false
         if (evo !in TowerEvolution.forTower(tower.type)) return false
+        val chosenPath = tower.chosenEvolution()
+        if (chosenPath != null && chosenPath != evo) return false
         tower.evolutions = tower.evolutions + evo
         tower.pulseAnim = 1.2f
         val stacks = tower.evolutionStacks(evo)
