@@ -1142,6 +1142,21 @@ private fun DrawScope.drawMonsterKind3dEmoji(
         isFrozen -> lerp(base, Color(0xFF72D5FF), 0.55f)
         else -> base
     }
+    // Tiny jelly arms and rounded feet give every little enemy a readable toy silhouette.
+    val limbBase = when (kind) {
+        MonsterKind.NORMAL -> Color(0xFFFF6699)
+        MonsterKind.FAST -> Color(0xFF2EC47A)
+        MonsterKind.ARMORED -> Color(0xFF475569)
+        MonsterKind.SHIELDED -> Color(0xFF0EA5E9)
+        MonsterKind.SWARM -> Color(0xFFFF595E)
+        MonsterKind.ELITE -> Color(0xFFEF233C)
+        MonsterKind.BOSS -> Color(kind.bodyHex)
+    }
+    val limbLight = lerp(limbBase, Color.White, 0.58f)
+    drawEmojiOval(cx - r * 0.86f, cy + r * 0.28f, r * 0.25f, r * 0.17f, tint(limbBase), limbLight)
+    drawEmojiOval(cx + r * 0.86f, cy + r * 0.28f, r * 0.25f, r * 0.17f, tint(limbBase), limbLight)
+    drawEmojiOval(cx - r * 0.38f, cy + r * 0.78f, r * 0.23f, r * 0.16f, tint(limbBase), limbLight)
+    drawEmojiOval(cx + r * 0.38f, cy + r * 0.78f, r * 0.23f, r * 0.16f, tint(limbBase), limbLight)
     when (kind) {
         MonsterKind.NORMAL -> { // 🍡粉泥怪: Strawberry mochi dome emoji
             drawEmojiOval(cx, cy + r * 0.06f, r * 1.04f, r * 0.94f, tint(Color(0xFFFF6699)), Color(0xFFFFD6E5), Color(0xFFC92A63))
@@ -1195,6 +1210,17 @@ private fun DrawScope.drawMonsterKind3dEmoji(
             drawEmojiSphere(cx, cy, r, tint(Color(kind.bodyHex)), Color(0xFFD8B4FE))
         }
     }
+    // Soft candy belly patch catches light and makes the round body feel extra squishy.
+    val belly = when (kind) {
+        MonsterKind.NORMAL -> Color(0xFFFFD6E5)
+        MonsterKind.FAST -> Color(0xFFA7F3D0)
+        MonsterKind.ARMORED -> Color(0xFFDCFCE7)
+        MonsterKind.SHIELDED -> Color(0xFFBAE6FD)
+        MonsterKind.SWARM -> Color(0xFFFFCAD4)
+        MonsterKind.ELITE -> Color(0xFFFF9EBB)
+        MonsterKind.BOSS -> Color(0xFFD8B4FE)
+    }
+    drawEmojiOval(cx, cy + r * 0.47f, r * 0.34f, r * 0.17f, belly.copy(alpha = 0.78f), Color.White.copy(alpha = 0.84f), glossAlpha = 0.42f)
 }
 
 private fun DrawScope.drawBoss3dEmoji(
