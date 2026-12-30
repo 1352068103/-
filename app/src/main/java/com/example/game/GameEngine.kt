@@ -1827,12 +1827,17 @@ class GameEngine(
             }
 
             BossType.YUKI_ONNA -> {
+                // Refresh the blizzard shields, but never let repeated casts stack them forever.
+                // The boss already starts with typed shields, so cap the combined pools at
+                // 28% max HP (magic) and 18% max HP (true) respectively.
                 val gainMagic = m.maxHp * 0.12
                 val gainTrue = m.maxHp * 0.08
-                m.magicShield += gainMagic
-                m.maxMagicShield = maxOf(m.maxMagicShield, m.magicShield)
-                m.trueShield += gainTrue
-                m.maxTrueShield = maxOf(m.maxTrueShield, m.trueShield)
+                val magicShieldCap = m.maxHp * 0.28
+                val trueShieldCap = m.maxHp * 0.18
+                m.magicShield = (m.magicShield + gainMagic).coerceAtMost(magicShieldCap)
+                m.maxMagicShield = maxOf(m.maxMagicShield, magicShieldCap)
+                m.trueShield = (m.trueShield + gainTrue).coerceAtMost(trueShieldCap)
+                m.maxTrueShield = maxOf(m.maxTrueShield, trueShieldCap)
                 val sorted = towers.sortedBy { hypot(it.gx + 0.5f - m.x, it.gy + 0.5f - m.y) }
                 sorted.take(2).forEach { t ->
                     t.sealTimer = maxOf(t.sealTimer, 2.0f)
