@@ -1520,8 +1520,14 @@ class GameEngine(
                         }
                         .sortedBy { hypot(it.x - m.x, it.y - m.y) }
                         .take(5)
+                    var corrosionRallied = 0
                     rallied.forEach { ally ->
-                        ally.frenzyTimer = maxOf(ally.frenzyTimer, 1.35f)
+                        val standingInCorrosion = groundZones.any { zone ->
+                            zone.kind == GroundZoneKind.CORROSION &&
+                                hypot(ally.x - zone.x, ally.y - zone.y) <= zone.radius
+                        }
+                        ally.frenzyTimer = maxOf(ally.frenzyTimer, if (standingInCorrosion) 1.65f else 1.35f)
+                        if (standingInCorrosion) corrosionRallied++
                         // The scream synchronizes nearby plague carriers, hastening their next heal pulse.
                         if (ally.kind == MonsterKind.SHIELDED) {
                             ally.zombieAuraCooldown = (ally.zombieAuraCooldown - 2.0f).coerceAtLeast(0.25f)
@@ -1530,11 +1536,13 @@ class GameEngine(
                     if (rallied.isNotEmpty()) {
                         rings.add(RingEffect(nextId(), m.x, m.y, 3.25f, 0xFFFF4D6D, 0.52f, 0.52f))
                         val syncedCarriers = rallied.count { it.kind == MonsterKind.SHIELDED }
-                        spawnFloatingText(
-                            m.x, m.y - 0.55f,
-                            if (syncedCarriers > 0) "📢 尖啸共振！尸群冲刺·瘟疫加速" else "📢 尖啸号令！尸群冲刺",
-                            0xFFFF8296, true
-                        )
+                        val callout = when {
+                            corrosionRallied > 0 && syncedCarriers > 0 -> "📢 腐蚀共振！尸群狂奔·瘟疫加速"
+                            corrosionRallied > 0 -> "📢 腐蚀共振！感染者冲刺"
+                            syncedCarriers > 0 -> "📢 尖啸共振！尸群冲刺·瘟疫加速"
+                            else -> "📢 尖啸号令！尸群冲刺"
+                        }
+                        spawnFloatingText(m.x, m.y - 0.55f, callout, 0xFFFF8296, true)
                     }
                 }
             }
