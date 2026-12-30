@@ -130,57 +130,118 @@ private inline fun DrawScope.atUnitOrigin(cx: Float, cy: Float, scale: Float, bl
 }
 
 internal fun DrawScope.drawGrassDetails(left: Float, top: Float, tilePx: Float, gx: Int, gy: Int, theme: MapTheme) {
+    // Stable tile hash: details never flicker or move when the battle frame advances.
     val hash = (gx * 73 + gy * 151) and 0xFF
-    val tuftColor = when (theme) {
-        MapTheme.ORCHARD -> Color(0xFF6BB240)
-        MapTheme.DESERT -> Color(0xFFC58A43)
-        MapTheme.SNOW -> Color(0xFF8CCDDD)
-        MapTheme.SAKURA -> Color(0xFF78AFA0)
-        MapTheme.VOLCANO -> Color(0xFFB96A45)
-    }
-    val petalColor = when (theme) {
-        MapTheme.ORCHARD -> Color(0xFFFFB5C8)
-        MapTheme.DESERT -> Color(0xFFFFD27A)
-        MapTheme.SNOW -> Color(0xFFEAFBFF)
-        MapTheme.SAKURA -> Color(0xFFFFA9C8)
-        MapTheme.VOLCANO -> Color(0xFFFFA05A)
-    }
-    when {
-        hash % 17 == 0 -> {
-            val fx = left + tilePx * 0.28f
-            val fy = top + tilePx * 0.32f
-            val pr = tilePx * 0.055f
-            for (i in 0 until 5) {
-                val a = i * (2f * PI.toFloat() / 5f)
-                drawCircle(
-                    color = Color(0xFFFFFDF7),
-                    radius = pr,
-                    center = Offset(fx + cos(a) * pr * 1.1f, fy + sin(a) * pr * 1.1f)
-                )
+    val x = left + tilePx * (0.22f + (hash % 5) * 0.12f)
+    val y = top + tilePx * (0.24f + (hash % 7) * 0.085f)
+    val thin = (tilePx * 0.025f).coerceAtLeast(1f)
+    when (theme) {
+        MapTheme.ORCHARD -> when {
+            hash % 17 == 0 -> {
+                val r = tilePx * 0.045f
+                for (i in 0 until 5) {
+                    val angle = i * (2f * PI.toFloat() / 5f)
+                    drawCircle(Color(0xFFFFFDF7), r, Offset(x + cos(angle) * r * 1.1f, y + sin(angle) * r * 1.1f))
+                }
+                drawCircle(Color(0xFFFFC93C), r * 0.72f, Offset(x, y))
             }
-            drawCircle(color = Color(0xFFFFC93C), radius = pr * 0.78f, center = Offset(fx, fy))
-        }
-        hash % 13 == 0 -> {
-            val tx = left + tilePx * 0.68f
-            val ty = top + tilePx * 0.74f
-            val sw = (tilePx * 0.045f).coerceAtLeast(1.4f)
-            drawLine(tuftColor, Offset(tx, ty), Offset(tx - tilePx * 0.06f, ty - tilePx * 0.14f), sw, StrokeCap.Round)
-            drawLine(tuftColor, Offset(tx, ty), Offset(tx, ty - tilePx * 0.17f), sw, StrokeCap.Round)
-            drawLine(tuftColor, Offset(tx, ty), Offset(tx + tilePx * 0.07f, ty - tilePx * 0.12f), sw, StrokeCap.Round)
-        }
-        hash % 23 == 0 -> {
-            val fx = left + tilePx * 0.70f
-            val fy = top + tilePx * 0.28f
-            val pr = tilePx * 0.048f
-            for (i in 0 until 4) {
-                val a = i * (PI.toFloat() / 2f)
-                drawCircle(
-                    color = petalColor,
-                    radius = pr,
-                    center = Offset(fx + cos(a) * pr, fy + sin(a) * pr)
-                )
+            hash % 13 == 0 -> {
+                val tx = left + tilePx * 0.68f
+                val ty = top + tilePx * 0.76f
+                drawLine(Color(0xFF6BB240), Offset(tx, ty), Offset(tx - tilePx * 0.06f, ty - tilePx * 0.14f), thin * 1.8f, StrokeCap.Round)
+                drawLine(Color(0xFF6BB240), Offset(tx, ty), Offset(tx, ty - tilePx * 0.17f), thin * 1.8f, StrokeCap.Round)
+                drawLine(Color(0xFF6BB240), Offset(tx, ty), Offset(tx + tilePx * 0.07f, ty - tilePx * 0.12f), thin * 1.8f, StrokeCap.Round)
             }
-            drawCircle(color = Color(0xFFFFE169), radius = pr * 0.65f, center = Offset(fx, fy))
+            hash % 23 == 0 -> {
+                drawCircle(Color(0xFFE94355), tilePx * 0.045f, Offset(x, y))
+                drawLine(Color(0xFF477B36), Offset(x, y - tilePx * 0.04f), Offset(x + tilePx * 0.035f, y - tilePx * 0.09f), thin, StrokeCap.Round)
+            }
+        }
+        MapTheme.DESERT -> when {
+            hash % 5 == 0 -> {
+                // Wind-carved sand ripples.
+                for (i in 0 until 2) {
+                    val yy = top + tilePx * (0.34f + i * 0.12f)
+                    drawLine(Color(0xFFD9A85F).copy(alpha = 0.70f), Offset(left + tilePx * 0.16f, yy), Offset(left + tilePx * 0.48f, yy - tilePx * 0.035f), thin, StrokeCap.Round)
+                }
+            }
+            hash % 7 == 0 -> {
+                // Tiny three-armed desert succulent.
+                val bx = left + tilePx * 0.70f
+                val by = top + tilePx * 0.76f
+                val c = Color(0xFF77934C)
+                drawLine(c, Offset(bx, by), Offset(bx, by - tilePx * 0.19f), thin * 2f, StrokeCap.Round)
+                drawLine(c, Offset(bx, by - tilePx * 0.07f), Offset(bx - tilePx * 0.09f, by - tilePx * 0.15f), thin * 1.6f, StrokeCap.Round)
+                drawLine(c, Offset(bx, by - tilePx * 0.11f), Offset(bx + tilePx * 0.09f, by - tilePx * 0.19f), thin * 1.6f, StrokeCap.Round)
+            }
+            hash % 11 == 0 -> {
+                drawCircle(Color(0xFFB77D43), tilePx * 0.045f, Offset(x, y))
+                drawCircle(Color(0xFFE6BD7C), tilePx * 0.025f, Offset(x - tilePx * 0.012f, y - tilePx * 0.012f))
+            }
+        }
+        MapTheme.SNOW -> when {
+            hash % 5 == 0 -> {
+                // Four-point ice glint.
+                val r = tilePx * 0.105f
+                drawLine(Color(0xFFEAFBFF).copy(alpha = 0.9f), Offset(x - r, y), Offset(x + r, y), thin * 1.5f, StrokeCap.Round)
+                drawLine(Color(0xFFEAFBFF).copy(alpha = 0.9f), Offset(x, y - r), Offset(x, y + r), thin * 1.5f, StrokeCap.Round)
+                drawCircle(Color.White, thin * 1.8f, Offset(x, y))
+            }
+            hash % 7 == 0 -> {
+                // Small faceted crystal.
+                val cx = left + tilePx * 0.70f
+                val cy = top + tilePx * 0.66f
+                val tip = Offset(cx, cy - tilePx * 0.15f)
+                val bottom = Offset(cx, cy + tilePx * 0.11f)
+                drawLine(Color(0xFF75C9E5), tip, bottom, thin * 1.5f, StrokeCap.Round)
+                drawLine(Color(0xFFBDF3FF), Offset(cx, cy), Offset(cx - tilePx * 0.09f, cy - tilePx * 0.045f), thin * 1.5f, StrokeCap.Round)
+                drawLine(Color(0xFFBDF3FF), Offset(cx, cy), Offset(cx + tilePx * 0.09f, cy - tilePx * 0.045f), thin * 1.5f, StrokeCap.Round)
+            }
+            hash % 11 == 0 -> {
+                drawOval(Color(0xFFEAFBFF).copy(alpha = 0.72f), Offset(x - tilePx * 0.12f, y), Size(tilePx * 0.24f, tilePx * 0.07f))
+            }
+        }
+        MapTheme.SAKURA -> when {
+            hash % 5 == 0 -> {
+                // Fallen petals in a small drifting cluster.
+                for (i in 0 until 3) {
+                    val px = x + (i - 1) * tilePx * 0.075f
+                    val py = y + (i % 2) * tilePx * 0.045f
+                    drawOval(Color(0xFFFFA9C8), Offset(px, py), Size(tilePx * 0.09f, tilePx * 0.045f))
+                }
+            }
+            hash % 7 == 0 -> {
+                val r = tilePx * 0.038f
+                for (i in 0 until 4) {
+                    val angle = i * PI.toFloat() / 2f
+                    drawCircle(Color(0xFFFFC4D8), r, Offset(x + cos(angle) * r * 1.35f, y + sin(angle) * r * 1.35f))
+                }
+                drawCircle(Color(0xFFFFE7A6), r * 0.55f, Offset(x, y))
+            }
+            hash % 11 == 0 -> {
+                drawLine(Color(0xFF78AFA0), Offset(x, y + tilePx * 0.08f), Offset(x - tilePx * 0.04f, y - tilePx * 0.06f), thin * 1.5f, StrokeCap.Round)
+                drawLine(Color(0xFF78AFA0), Offset(x, y + tilePx * 0.08f), Offset(x + tilePx * 0.06f, y - tilePx * 0.02f), thin * 1.5f, StrokeCap.Round)
+            }
+        }
+        MapTheme.VOLCANO -> when {
+            hash % 5 == 0 -> {
+                // Hairline lava seam with a subdued hot core.
+                val sx = left + tilePx * 0.22f
+                val sy = top + tilePx * 0.70f
+                val ex = left + tilePx * 0.48f
+                val ey = top + tilePx * 0.54f
+                drawLine(Color(0xFF4C3028), Offset(sx, sy), Offset(ex, ey), thin * 3f, StrokeCap.Round)
+                drawLine(Color(0xFFFF9855).copy(alpha = 0.86f), Offset(sx, sy), Offset(ex, ey), thin, StrokeCap.Round)
+            }
+            hash % 7 == 0 -> {
+                // Rounded basalt chips.
+                drawRoundRect(Color(0xFF66504A), Offset(x, y), Size(tilePx * 0.13f, tilePx * 0.075f), CornerRadius(tilePx * 0.025f))
+                drawLine(Color(0xFF9A6A50), Offset(x + tilePx * 0.025f, y + tilePx * 0.012f), Offset(x + tilePx * 0.09f, y + tilePx * 0.012f), thin, StrokeCap.Round)
+            }
+            hash % 11 == 0 -> {
+                drawCircle(Color(0xFFFF7A42).copy(alpha = 0.38f), tilePx * 0.09f, Offset(x, y))
+                drawCircle(Color(0xFFFFC16B), tilePx * 0.035f, Offset(x, y))
+            }
         }
     }
 }
@@ -296,6 +357,35 @@ internal fun DrawScope.drawGardenTreeFancy(cx: Float, cy: Float, tilePx: Float, 
             strokeWidth = (tilePx * 0.018f).coerceAtLeast(0.9f),
             cap = StrokeCap.Round
         )
+    }
+
+    // Signature canopy details make the same decorative tree read differently in each region.
+    when (theme) {
+        MapTheme.ORCHARD -> Unit // The glossy apples above are the orchard signature.
+        MapTheme.DESERT -> {
+            for (i in 0 until 3) {
+                val dx = (i - 1) * tilePx * 0.13f
+                drawEmojiSphere(cx + dx + sway, canopyY + tilePx * 0.17f, tilePx * 0.045f, Color(0xFFFFD477), Color(0xFFFFF0B5), glossAlpha = 0.7f)
+            }
+        }
+        MapTheme.SNOW -> {
+            drawOval(Color(0xFFEAFBFF), Offset(cx - tilePx * 0.29f + sway, canopyY - tilePx * 0.13f), Size(tilePx * 0.24f, tilePx * 0.075f))
+            drawOval(Color(0xFFF8FFFF), Offset(cx + tilePx * 0.08f + sway, canopyY - tilePx * 0.28f), Size(tilePx * 0.22f, tilePx * 0.07f))
+            drawCircle(Color.White, tilePx * 0.035f, Offset(cx + tilePx * 0.27f + sway, canopyY + tilePx * 0.04f))
+        }
+        MapTheme.SAKURA -> {
+            val blossoms = listOf(Offset(-0.27f, -0.08f), Offset(0.22f, -0.20f), Offset(0.02f, 0.10f), Offset(-0.08f, -0.30f))
+            blossoms.forEach { p ->
+                drawEmojiSphere(cx + tilePx * p.x + sway, canopyY + tilePx * p.y, tilePx * 0.065f, Color(0xFFFFD5E2), Color.White, glossAlpha = 0.9f)
+            }
+        }
+        MapTheme.VOLCANO -> {
+            listOf(Offset(-0.24f, 0.02f), Offset(0.19f, -0.12f), Offset(0.02f, 0.16f)).forEachIndexed { i, p ->
+                val glow = if ((tick / 8L + i) % 2L == 0L) 0.95f else 0.55f
+                drawCircle(Color(0xFFFF6B35).copy(alpha = 0.18f * glow), tilePx * 0.105f, Offset(cx + tilePx * p.x + sway, canopyY + tilePx * p.y))
+                drawCircle(Color(0xFFFFC16B).copy(alpha = glow), tilePx * 0.035f, Offset(cx + tilePx * p.x + sway, canopyY + tilePx * p.y))
+            }
+        }
     }
 }
 internal fun DrawScope.drawGardenPortalFancy(
