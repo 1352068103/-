@@ -971,7 +971,7 @@ internal fun DrawScope.drawMonsterFancy(
     @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null
 ) {
     val boss = m.bossType
-    val r = tilePx * (if (boss != null) 0.54f else m.kind.radiusRatio * 1.06f)
+    val r = tilePx * (if (boss != null) 0.60f else m.kind.radiusRatio * 1.18f)
     val bounceWave = sin(tick * 0.18 + m.id * 1.7).toFloat()
     val airArc = abs(bounceWave)
     val hop = airArc * tilePx * (if (boss != null) 0.08f else 0.16f)
@@ -1002,7 +1002,7 @@ internal fun DrawScope.drawMonsterFancy(
     val isFrozen = m.freezeTimer > 0f
     val isStunned = m.stunTimer > 0f
 
-    scale(scaleX = jellySquash, scaleY = 1f / jellySquash, pivot = Offset(cx, cyHop + r * 0.62f)) {
+    scale(scaleX = jellySquash * 1.035f, scaleY = (1f / jellySquash) * 1.035f, pivot = Offset(cx, cyHop + r * 0.62f)) {
         if (boss != null) {
             drawBoss3dEmoji(cx, cyHop, r, boss, tick, isHit, isFrozen)
         } else {
