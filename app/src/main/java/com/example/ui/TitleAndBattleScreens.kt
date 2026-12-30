@@ -954,7 +954,7 @@ fun BattleScreen(
                     snapshot = snapshot,
                     onRestart = onRestart,
                     onOpenShrine = { onOpenShrineForTower("") },
-                    onExit = onExitToTitle
+                    onExit = { onExitToTitle(false) }
                 )
             }
         }
