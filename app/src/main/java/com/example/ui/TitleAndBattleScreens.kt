@@ -16,6 +16,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -84,6 +85,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -736,6 +740,7 @@ fun BattleScreen(
     var showSynergySheet by remember { mutableStateOf(false) }
     var inspectBuildType by remember { mutableStateOf<TowerType?>(null) }
     var showBuildPicker by remember { mutableStateOf(false) }
+    var buildMenuAnchor by remember { mutableStateOf(Offset.Zero) }
     var inspectPlacedTower by remember { mutableStateOf<TowerInstance?>(null) }
     val haptic = LocalHapticFeedback.current
     val selectedTower = snapshot.towers.firstOrNull { it.id == ui.selectedTowerId }
@@ -775,12 +780,17 @@ fun BattleScreen(
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ChocoOutline))
 
         // 2. Unobstructed Center Playfield Viewport (left & right edges 100% clear for building!)
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .background(Color(0xFF2B4A23))
         ) {
+            val density = LocalDensity.current
+            val viewportWidthPx = with(density) { maxWidth.roundToPx() }
+            val viewportHeightPx = with(density) { maxHeight.roundToPx() }
+            val paletteWidthPx = minOf((viewportWidthPx * 0.92f).toInt(), with(density) { 420.dp.roundToPx() })
+            val paletteHeightPx = with(density) { 94.dp.roundToPx() }
             GameMapCanvas(
                 snapshot = snapshot,
                 engine = engine,
@@ -792,14 +802,15 @@ fun BattleScreen(
                 activeCarrotOutfit = profile.activeCarrotOutfit(),
                 resetSignal = resetSignal,
                 showMiniMap = showMiniMap,
-                onTileTap = { gx, gy ->
+                onTileTap = { gx, gy, tapOffset ->
                     val tower = snapshot.towers.firstOrNull { it.gx == gx && it.gy == gy }
                     onTileTap(gx, gy)
                     if (tower != null) {
                         inspectPlacedTower = tower
                         showBuildPicker = false
                     } else if (selectedTower == null && ui.selectedBuildType == null) {
-                        // A single tap on an empty tile opens the quick-build palette.
+                        // Anchor the quick-build palette to the exact tile the player tapped.
+                        buildMenuAnchor = tapOffset
                         showBuildPicker = true
                     }
                 },
@@ -827,7 +838,20 @@ fun BattleScreen(
                         shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(2.dp, ChocoOutline),
                         shadowElevation = 9.dp,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 62.dp, end = 8.dp, bottom = 8.dp).height(94.dp).testTag("quick_build_palette")
+                        modifier = Modifier
+                            .offset {
+                                val x = (buildMenuAnchor.x - paletteWidthPx / 2f)
+                                    .toInt().coerceIn(8, (viewportWidthPx - paletteWidthPx - 8).coerceAtLeast(8))
+                                val aboveY = (buildMenuAnchor.y - paletteHeightPx - with(density) { 10.dp.roundToPx() }).toInt()
+                                val y = if (aboveY >= 8) aboveY else
+                                    (buildMenuAnchor.y + with(density) { 12.dp.roundToPx() }).toInt()
+                                        .coerceIn(8, (viewportHeightPx - paletteHeightPx - 8).coerceAtLeast(8))
+                                IntOffset(x, y)
+                            }
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth(0.92f)
+                            .height(94.dp)
+                            .testTag("quick_build_palette")
                     ) {
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
