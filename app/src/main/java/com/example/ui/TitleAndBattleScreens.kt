@@ -829,8 +829,8 @@ fun BattleScreen(
                         inspectPlacedTower = tower
                         showBuildPicker = false
                     } else if (selectedTower == null && ui.selectedBuildType == null) {
-                        // A single tap on an empty tile opens the quick-build palette.
-                        showBuildPicker = true
+                        // First tap opens the palette; a tap elsewhere dismisses it.
+                        showBuildPicker = !showBuildPicker
                     }
                 },
                 onSunTap = onSunTap,
@@ -862,8 +862,8 @@ fun BattleScreen(
                     ) {
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("选择炮塔 · 金${BalanceFormulas.formatInt(snapshot.gold)}", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black))
-                                Text("点空格子打开 · 再点炮塔建造", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
+                                Text("建造 · ${BalanceFormulas.formatInt(snapshot.gold)} 金", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black))
+                                Text("左右滑动选择", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
                                 IconButton(onClick = { showBuildPicker = false }, modifier = Modifier.size(24.dp)) {
                                     Icon(Icons.Rounded.Close, contentDescription = "关闭建造菜单", tint = ChocoInk, modifier = Modifier.size(16.dp))
                                 }
@@ -872,8 +872,8 @@ fun BattleScreen(
                                 items(TowerType.BUILDABLE, key = { it.id }) { type ->
                                     val affordable = snapshot.gold >= type.cost
                                     Surface(
-                                        onClick = { if (affordable) { onSelectBuildType(type); showBuildPicker = false } },
-                                        color = if (affordable) CreamCard else Color(0xFFE8DED0),
+                                        onClick = { if (affordable) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelectBuildType(type); showBuildPicker = false } },
+                                        color = if (affordable) CreamCard else Color(0xFFE8DED0).copy(alpha = 0.72f),
                                         shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(if (ui.selectedBuildType == type) 2.dp else 1.dp, if (ui.selectedBuildType == type) JellyOrangeDark else Color(type.accentHex)),
                                         modifier = Modifier.width(70.dp).height(52.dp).testTag("tower_build_${type.name}")
@@ -881,7 +881,11 @@ fun BattleScreen(
                                         Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                             TowerArtBadge(type = type, size = 25.dp)
                                             Text(type.displayName, color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${type.cost}金", color = if (affordable) JellyOrangeDark else JellyRedDark, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold))
+                                            Text(
+                                                if (affordable) "${type.cost}金" else "差${type.cost - snapshot.gold}金",
+                                                color = if (affordable) JellyOrangeDark else JellyRedDark,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                            )
                                         }
                                     }
                                 }
