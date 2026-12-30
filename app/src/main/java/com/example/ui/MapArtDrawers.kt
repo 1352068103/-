@@ -1003,7 +1003,31 @@ internal fun DrawScope.drawMonsterFancy(
     val isStunned = m.stunTimer > 0f
 
     scale(scaleX = jellySquash * 1.035f, scaleY = (1f / jellySquash) * 1.035f, pivot = Offset(cx, cyHop + r * 0.62f)) {
-        if (boss != null) {
+        val zombieIndex = when {
+            m.isRottingBrute -> 7
+            m.kind == MonsterKind.NORMAL -> 0
+            m.kind == MonsterKind.FAST -> 1
+            m.kind == MonsterKind.SHIELDED -> 2
+            m.kind == MonsterKind.ELITE -> 3
+            m.kind == MonsterKind.ARMORED -> 4
+            m.kind == MonsterKind.SWARM -> 5
+            else -> 6
+        }
+        if (monsterSprite != null && m.isZombieInfected && boss == null) {
+            val cellW = monsterSprite.width / 4
+            val cellH = monsterSprite.height / 2
+            val col = zombieIndex % 4
+            val row = zombieIndex / 4
+            val drawW = r * 2.75f
+            val drawH = r * 3.65f
+            drawImage(
+                image = monsterSprite,
+                srcOffset = IntOffset(col * cellW, row * cellH),
+                srcSize = IntSize(cellW, cellH),
+                dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.57f).toInt()),
+                dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
+            )
+        } else if (boss != null) {
             drawBoss3dEmoji(cx, cyHop, r, boss, tick, isHit, isFrozen)
         } else {
             drawMonsterKind3dEmoji(cx, cyHop, r, m.kind, tick, isHit, isFrozen)
@@ -1028,9 +1052,11 @@ internal fun DrawScope.drawMonsterFancy(
                 MonsterKind.BOSS -> EmojiMood.FIERCE_CUTE
             }
         }
-        val faceY = if (m.kind == MonsterKind.ARMORED && boss == null) cyHop + r * 0.10f else cyHop - r * 0.04f
-        val faceScale = if (m.kind == MonsterKind.ARMORED && boss == null) r * 2.0f else r * 2.55f
-        drawEmojiFace(cx, faceY, faceScale, mood, tick + m.id * 11L, hasWhiteEyeSclera = (boss != null || m.kind == MonsterKind.SHIELDED || m.kind == MonsterKind.ELITE))
+        if (monsterSprite == null || !m.isZombieInfected || boss != null) {
+            val faceY = if (m.kind == MonsterKind.ARMORED && boss == null) cyHop + r * 0.10f else cyHop - r * 0.04f
+            val faceScale = if (m.kind == MonsterKind.ARMORED && boss == null) r * 2.0f else r * 2.55f
+            drawEmojiFace(cx, faceY, faceScale, mood, tick + m.id * 11L, hasWhiteEyeSclera = (boss != null || m.kind == MonsterKind.SHIELDED || m.kind == MonsterKind.ELITE))
+        }
     }
 
     // Stunned spinning stars
