@@ -185,16 +185,21 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `tower evolutions unlock earlier at lv4 and lv8`() {
-        val tower = TowerInstance(id = "t1", type = TowerType.KUNAI, gx = 1, gy = 1, level = 3)
+    fun `tower evolutions unlock every ten levels`() {
+        val tower = TowerInstance(id = "t1", type = TowerType.KUNAI, gx = 1, gy = 1, level = 9)
         assertEquals(0, tower.unlockedEvolutionCount())
         assertFalse(tower.canEvolveNow())
 
-        tower.level = 4
+        tower.level = 10
         assertEquals(1, tower.unlockedEvolutionCount())
         assertTrue(tower.canEvolveNow())
 
-        tower.level = 8
+        tower.evolutions = listOf(TowerEvolution.DOUBLE_SHOT)
+        tower.level = 19
+        assertEquals(1, tower.unlockedEvolutionCount())
+        assertFalse(tower.canEvolveNow())
+
+        tower.level = 20
         assertEquals(2, tower.unlockedEvolutionCount())
         assertTrue(tower.canEvolveNow())
     }
