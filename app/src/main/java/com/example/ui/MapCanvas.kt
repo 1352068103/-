@@ -132,6 +132,11 @@ fun GameMapCanvas(
             bitmap.asImageBitmap()
         }.getOrNull()
     }
+    val zombieMutantAtlas = remember(context) {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.zombie_mutants_atlas)?.asImageBitmap()
+        }.getOrNull()
+    }
     val baseTile = remember(canvasSize, map.cols, map.rows) {
         if (canvasSize.width == 0 || canvasSize.height == 0) 48f
         else max(canvasSize.height.toFloat() / map.rows, canvasSize.width.toFloat() / map.cols)
@@ -867,7 +872,8 @@ fun GameMapCanvas(
                 }
                 drawMonsterFancy(
                     cx, cy, tilePx, m, frameTick,
-                    monsterSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieSpriteSheet else null
+                    monsterSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieSpriteSheet else null,
+                    mutantSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieMutantAtlas else null
                 )
             }
 
