@@ -344,6 +344,12 @@ class GameEngine(
                 }
             }
         }
+        if (difficulty == DifficultyMode.ZOMBIE && wave >= 5 && wave % 5 == 0 && !isBossWave) {
+            showBossBanner("🧟 尸潮狂涌！感染者正在加速集结！", 3.4f)
+            map.spawnPoints.forEach { sp ->
+                rings.add(RingEffect(nextId(), sp.first + 0.5f, sp.second + 0.5f, 1.35f, 0xFF8BC34A, 0.55f, 0.55f))
+            }
+        }
         frameVersion++
     }
 
@@ -1135,7 +1141,11 @@ class GameEngine(
                     DifficultyMode.ZOMBIE -> 0.72f
                     else -> 1f
                 }
-                spawnTimer = baseInterval * multiScale * modeInterval
+                val zombieSurgeScale = if (
+                    difficulty == DifficultyMode.ZOMBIE && wave >= 5 &&
+                    wave % 5 == 0 && wave % 10 != 0
+                ) 0.76f else 1f
+                spawnTimer = baseInterval * multiScale * modeInterval * zombieSurgeScale
             }
         }
 
