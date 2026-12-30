@@ -583,6 +583,27 @@ fun GameMapCanvas(
                             style = Stroke(width = (tilePx * 0.05f).coerceAtLeast(1.8f))
                         )
                     }
+                    GroundZoneKind.CORROSION -> {
+                        drawOval(
+                            color = Color(0xFF6B8E23).copy(alpha = (0.24f + 0.12f * pulse) * lifeAlpha),
+                            topLeft = Offset(cx - rx, cy - ry),
+                            size = Size(rx * 2f, ry * 2f)
+                        )
+                        drawOval(
+                            color = Color(0xFFB7D94B).copy(alpha = (0.55f + 0.25f * pulse) * lifeAlpha),
+                            topLeft = Offset(cx - rx * 0.72f, cy - ry * 0.72f),
+                            size = Size(rx * 1.44f, ry * 1.44f),
+                            style = Stroke(width = (tilePx * 0.075f).coerceAtLeast(2.5f))
+                        )
+                        repeat(5) { index ->
+                            val angle = frameTick * 0.035f + index * (Math.PI.toFloat() * 2f / 5f)
+                            drawCircle(
+                                color = Color(0xFFD9F99D).copy(alpha = 0.62f * lifeAlpha),
+                                radius = tilePx * 0.055f,
+                                center = Offset(cx + cos(angle) * rx * 0.58f, cy + sin(angle) * ry * 0.58f)
+                            )
+                        }
+                    }
                 }
             }
 
