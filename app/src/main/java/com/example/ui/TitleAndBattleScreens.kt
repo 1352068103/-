@@ -1013,17 +1013,22 @@ fun BattleScreen(
                 exit = fadeOut(),
                 modifier = Modifier.fillMaxSize()
             ) {
-                val chapter = StoryCatalog.forMap(snapshot.map.id)
-                StoryCutsceneOverlay(
-                    chapter = chapter,
-                    spawnCount = snapshot.map.spawnPoints.size,
-                    isReplay = false,
-                    onStartBattle = {
-                        onDismissStoryIntro()
-                        onStartNextWave()
-                    },
-                    onDismiss = onDismissStoryIntro
-                )
+                val chapter = StoryCatalog.findForMap(snapshot.map.id)
+                if (chapter != null) {
+                    StoryCutsceneOverlay(
+                        chapter = chapter,
+                        spawnCount = snapshot.map.spawnPoints.size,
+                        isReplay = false,
+                        onStartBattle = {
+                            onDismissStoryIntro()
+                            onStartNextWave()
+                        },
+                        onDismiss = onDismissStoryIntro
+                    )
+                } else {
+                    // Non-campaign maps must never fall back to Chapter 1.
+                    onDismissStoryIntro()
+                }
             }
 
             // Roguelike 3-Choose-1 Relic Dialog (Wave 1 opener + every 3 waves)
