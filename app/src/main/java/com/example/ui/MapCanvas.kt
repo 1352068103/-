@@ -357,6 +357,11 @@ fun GameMapCanvas(
                         }
                         // Tactical terrain tile (High Ground / Mana Nexus / Gold Vein / Volcano Forge)
                         val terrain = snapshot.revealedTerrainTiles[gx to gy] ?: map.terrainTiles[gx to gy]
+                        if (terrain == null && (gx to gy) !in occupiedTiles) {
+                            // Tiny deterministic grass accents add hand-painted life without
+                            // covering roads, obstacles, towers, or changing build legality.
+                            drawGrassDetails(left, top, tilePx, gx, gy)
+                        }
                         if (terrain != null) {
                             val padX = tileW * 0.06f
                             val padY = tileH * 0.06f
