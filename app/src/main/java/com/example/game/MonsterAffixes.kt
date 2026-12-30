@@ -46,6 +46,7 @@ enum class MonsterAffix(
                 DifficultyMode.CHALLENGE -> wave + 3
                 DifficultyMode.INFERNO -> wave + 6
                 DifficultyMode.SIEGE -> wave + 10
+                DifficultyMode.ZOMBIE -> wave + 2
             }
             val base = when {
                 effWave < 3 -> 0
@@ -71,12 +72,14 @@ enum class MonsterAffix(
                 DifficultyMode.CHALLENGE -> wave + 3
                 DifficultyMode.INFERNO -> wave + 6
                 DifficultyMode.SIEGE -> wave + 10
+                DifficultyMode.ZOMBIE -> wave + 2
             }
             val shieldedMinWave = when (difficulty) {
                 DifficultyMode.STANDARD -> MonsterAffix.SHIELDED.minWave
                 DifficultyMode.CHALLENGE -> 10
                 DifficultyMode.INFERNO -> 13
                 DifficultyMode.SIEGE -> 11
+                DifficultyMode.ZOMBIE -> 9
             }
             val pool = unlockedForWave(effWave).filter {
                 it != MonsterAffix.SHIELDED || wave >= shieldedMinWave
@@ -91,6 +94,7 @@ enum class MonsterAffix(
                 DifficultyMode.CHALLENGE -> 0.14f
                 DifficultyMode.INFERNO -> 0.25f
                 DifficultyMode.SIEGE -> 0.38f
+                DifficultyMode.ZOMBIE -> 0.10f
             }
             val chance = when {
                 isBoss || isElite -> 1f

@@ -285,7 +285,7 @@ fun TitleScreen(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CarrotResourcePill(
