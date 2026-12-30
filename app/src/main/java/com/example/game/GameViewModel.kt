@@ -130,12 +130,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             } else 0
             viewModelScope.launch {
                 repository.updateProfile { p ->
-                    val mapWaves = p.mapBestWaves().toMutableMap()
-                    mapWaves[activeMapId] = maxOf(mapWaves[activeMapId] ?: 0, wave)
                     p.copy(
-                        bestWave = maxOf(p.bestWave, wave),
                         totalKills = maxOf(p.totalKills, kills),
-                        mapBestWavesSerialized = serializeMapBestWaves(mapWaves),
                         rechargeVoucherBalance = p.rechargeVoucherBalance + voucherReward
                     )
                 }
@@ -310,6 +306,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissStoryIntro() {
         _ui.update { it.copy(showStoryIntro = false) }
+    }
+
+    fun exitToTitle(saveWaveRecord: Boolean) {
+        if (saveWaveRecord && engine.wave > 0) {
+            val wave = engine.wave
+            val activeMapId = engine.map.id
+            viewModelScope.launch {
+                repository.updateProfile { profile ->
+                    val mapWaves = profile.mapBestWaves().toMutableMap()
+                    mapWaves[activeMapId] = maxOf(mapWaves[activeMapId] ?: 0, wave)
+                    profile.copy(
+                        bestWave = maxOf(profile.bestWave, wave),
+                        mapBestWavesSerialized = serializeMapBestWaves(mapWaves)
+                    )
+                }
+            }
+        }
+        goToTitle()
     }
 
     fun goToTitle() {

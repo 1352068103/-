@@ -29,6 +29,26 @@ class TowerEvolutionSpecializationTest {
     }
 
     @Test
+    fun `evolution unlocks once every ten levels and locks the chosen branch`() {
+        val tower = TowerInstance(id = "test", type = TowerType.KUNAI, gx = 0, gy = 0)
+        assertFalse(tower.canEvolveNow())
+        tower.level = 9
+        assertFalse(tower.canEvolveNow())
+        tower.level = 10
+        assertTrue(tower.canEvolveNow())
+        val first = TowerEvolution.forTower(TowerType.KUNAI).first()
+        val other = TowerEvolution.forTower(TowerType.KUNAI).last()
+        tower.evolutions = listOf(first)
+        assertEquals(20, tower.nextEvolutionLevel())
+        assertFalse(tower.canEvolveNow())
+        tower.level = 20
+        assertTrue(tower.canEvolveNow())
+        assertEquals(first, tower.chosenEvolution())
+        assertFalse(other == tower.chosenEvolution())
+        assertEquals(2, tower.unlockedEvolutionCount())
+    }
+
+    @Test
     fun `legacy evolution enum values remain available for saved runs`() {
         assertNotNull(TowerEvolution.DOUBLE_SHOT)
         assertNotNull(TowerEvolution.CRIT_CANNON)

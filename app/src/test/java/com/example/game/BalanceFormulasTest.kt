@@ -96,6 +96,22 @@ class BalanceFormulasTest {
         assertEquals(baseRate * 2.6f, rates.last(), 0.0001f)
     }
 
+
+    @Test
+    fun `gold income supports ten-level tower progression`() {
+        val normalBase = BalanceFormulas.goldPerKill(10, MonsterKind.NORMAL, 0f)
+        val eliteBase = BalanceFormulas.goldPerKill(10, MonsterKind.ELITE, 0f)
+        val bossBase = BalanceFormulas.goldPerKill(10, MonsterKind.BOSS, 0f)
+        assertTrue(normalBase > 0)
+        assertTrue(eliteBase > normalBase)
+        assertTrue(bossBase > eliteBase)
+
+        assertTrue(BalanceFormulas.waveClearGold(10) > BalanceFormulas.waveClearGold(9))
+        assertEquals(0, BalanceFormulas.evolutionMilestoneGold(9))
+        assertEquals(75, BalanceFormulas.evolutionMilestoneGold(10))
+        assertEquals(125, BalanceFormulas.evolutionMilestoneGold(20))
+    }
+
     @Test
     fun `compact number formatting keeps magnitude suffixes`() {
         assertEquals("999", BalanceFormulas.formatCompact(999.0))

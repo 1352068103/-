@@ -119,7 +119,7 @@ object RelicCatalog {
         // ─── 新增 50 款肉鸽天赋与禁忌契约 ───
         RoguelikeRelic(RelicId.VOID_BATTERY, "虚空电池", "每波开始获得 +25 能量点，能量充能速度 +35%", 0xFF8B5CF6, RelicRarity.EPIC, "🔋"),
         RoguelikeRelic(RelicId.BLOOD_PACT, "鲜血契约", "【禁忌】每次击杀怪物回血 +1｜代价：塔攻击速度降低 15%", 0xFFEF4444, RelicRarity.CURSED, "🩸"),
-        RoguelikeRelic(RelicId.FROST_ORBIT, "冰霜星轨", "全体塔附加 12% 几率【冰冻】敌人 0.8 秒", 0xFF06B6D4, RelicRarity.RARE, "❄️"),
+        RoguelikeRelic(RelicId.FROST_ORBIT, "冰霜星轨", "全体攻击有 14% 几率冻结敌人 0.8 秒；重复获取提高触发率，首领只冻结 0.25 秒", 0xFF06B6D4, RelicRarity.RARE, "❄️"),
         RoguelikeRelic(RelicId.THUNDER_PRISM, "雷霆棱镜", "闪电攻击伤害 +45%，并额外弹射 1 个目标", 0xFF00B4D8, RelicRarity.RARE, "⚡"),
         RoguelikeRelic(RelicId.GOLDEN_TOUCH, "聚宝金蟾", "击杀获得金币 +30%，每波固定额外 +45 金币", 0xFFE09F3E, RelicRarity.COMMON, "🐸"),
         RoguelikeRelic(RelicId.BERSERK_CORE, "狂战士核心", "萝卜核心血量越低塔攻击越高（最多 +80%）", 0xFFD90429, RelicRarity.EPIC, "🔥"),
@@ -141,7 +141,7 @@ object RelicCatalog {
         RoguelikeRelic(RelicId.ABYSSAL_GAZE, "深渊凝视", "屏幕内怪物护甲与法抗降低 20%", 0xFF581C87, RelicRarity.EPIC, "👁️"),
         RoguelikeRelic(RelicId.BLAZE_WALK, "烈焰足迹", "敌人经过的路径会留下持续燃烧的烈焰地带", 0xFFEA580C, RelicRarity.RARE, "🔥"),
         RoguelikeRelic(RelicId.CHRONO_WEAVER, "时空织者", "游戏整体流逝速度减缓 10%（操作更从容）", 0xFF2563EB, RelicRarity.EPIC, "⏳"),
-        RoguelikeRelic(RelicId.TOXIC_CLOUD, "毒雾发生器", "击杀敌人时在原地释放一团毒云", 0xFF65A30D, RelicRarity.RARE, "🟢"),
+        RoguelikeRelic(RelicId.TOXIC_CLOUD, "毒雾发生器", "击杀敌人时释放毒云，使周围敌人中毒、叠层并受到重伤", 0xFF65A30D, RelicRarity.RARE, "🟢"),
         RoguelikeRelic(RelicId.THUNDER_LORD, "雷神降临", "每次暴击有 15% 几率召唤雷击劈向随机敌怪", 0xFF0284C7, RelicRarity.EPIC, "⚡"),
         RoguelikeRelic(RelicId.NIGHTMARE_PACT, "噩梦契约", "【禁忌】所有塔攻击翻倍｜代价：怪物生命值翻倍", 0xFF7F1D1D, RelicRarity.CURSED, "💀"),
         RoguelikeRelic(RelicId.FROST_HEART, "冰心护体", "首次受到致命伤害时免疫并冰冻全屏 2 秒（每局 1 次）", 0xFF0891B2, RelicRarity.COMMON, "🧊"),
@@ -202,7 +202,7 @@ object RelicCatalog {
     private val combatProfiles = mapOf(
         RelicId.VOID_BATTERY to floatArrayOf(0.06f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         RelicId.BLOOD_PACT to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
-        RelicId.FROST_ORBIT to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.14f),
+        RelicId.FROST_ORBIT to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.20f),
         RelicId.THUNDER_PRISM to floatArrayOf(0.18f, 0f, 0.08f, 0f, 0f, 0.04f, 0f, 0f, 0f, 0f),
         RelicId.GOLDEN_TOUCH to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.18f, 0f, 0f, 0f),
         RelicId.BERSERK_CORE to floatArrayOf(0.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
@@ -224,7 +224,7 @@ object RelicCatalog {
         RelicId.ABYSSAL_GAZE to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0.12f, 0f, 0f, 0f, 0f),
         RelicId.BLAZE_WALK to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0.08f),
         RelicId.CHRONO_WEAVER to floatArrayOf(0f, 0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.08f),
-        RelicId.TOXIC_CLOUD to floatArrayOf(0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.10f, 0.10f),
+        RelicId.TOXIC_CLOUD to floatArrayOf(0.16f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.18f, 0.18f),
         RelicId.THUNDER_LORD to floatArrayOf(0.08f, 0f, 0f, 0.06f, 0f, 0f, 0f, 0f, 0f, 0f),
         RelicId.NIGHTMARE_PACT to floatArrayOf(0.50f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         RelicId.FROST_HEART to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.12f),
@@ -246,12 +246,12 @@ object RelicCatalog {
         RelicId.SACRED_HALO to floatArrayOf(0f, 0f, 0.08f, 0f, 0f, 0f, 0f, 0.08f, 0f, 0f),
         RelicId.VOID_WALKER to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0.10f, 0f, 0f, 0f, 0.08f),
         RelicId.METEOR_CORE to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.25f, 0f),
-        RelicId.FROST_BITE to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.16f),
+        RelicId.FROST_BITE to floatArrayOf(0.06f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.24f),
         RelicId.BLOOD_HARVEST to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         RelicId.AURA_MASTER to floatArrayOf(0f, 0f, 0.08f, 0f, 0f, 0f, 0f, 0.22f, 0f, 0f),
         RelicId.INFINITE_GROWTH to floatArrayOf(0.12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         RelicId.EMBER_BATTERY to floatArrayOf(0.08f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.08f, 0f),
-        RelicId.FROZEN_FRACTURE to floatArrayOf(0.28f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.20f, 0f),
+        RelicId.FROZEN_FRACTURE to floatArrayOf(0.34f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.26f, 0f),
         RelicId.STATIC_HIVE to floatArrayOf(0.30f, 0f, 0.10f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
         RelicId.PLAGUE_CROWN to floatArrayOf(0.18f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.25f),
         RelicId.BOUNTY_COMPASS to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0.12f, 0f, 0f, 0f),
@@ -294,7 +294,7 @@ object RelicCatalog {
         if (p[7] != 0f) parts.add("光环 " + (p[7] * 100).toInt() + "%")
         if (p[8] != 0f) parts.add("范围 " + (p[8] * 100).toInt() + "%")
         if (p[9] != 0f) parts.add("控制 " + (p[9] * 100).toInt() + "%")
-        val legacyDormant = relic.id !in setOf(RelicId.SHATTER_ICE_NOVA, RelicId.CONDUCTIVE_CHAIN, RelicId.PLAGUE_SPREAD, RelicId.LONE_WOLF, RelicId.ELITE_SQUAD, RelicId.EXECUTIONER, RelicId.SHIELD_BREAKER, RelicId.KNOCKBACK_GALE, RelicId.ECHO_CAST, RelicId.ARCANE_OVERLOAD, RelicId.CHEAP_UPGRADE, RelicId.WAVE_INTEREST, RelicId.BOSS_SLAYER, RelicId.SPLASH_AMP, RelicId.AURA_OVERDRIVE, RelicId.FAST_LEVELING, RelicId.RADISH_AEGIS, RelicId.CHRONO_RIFT, RelicId.CURSED_GLASS_CANNON, RelicId.CURSED_BLOOD_BOUNTY, RelicId.CURSED_IRON_TRIAL)
+        val legacyDormant = relic.id !in setOf(RelicId.SHATTER_ICE_NOVA, RelicId.CONDUCTIVE_CHAIN, RelicId.PLAGUE_SPREAD, RelicId.LONE_WOLF, RelicId.ELITE_SQUAD, RelicId.EXECUTIONER, RelicId.SHIELD_BREAKER, RelicId.KNOCKBACK_GALE, RelicId.ECHO_CAST, RelicId.ARCANE_OVERLOAD, RelicId.CHEAP_UPGRADE, RelicId.WAVE_INTEREST, RelicId.BOSS_SLAYER, RelicId.SPLASH_AMP, RelicId.AURA_OVERDRIVE, RelicId.FAST_LEVELING, RelicId.RADISH_AEGIS, RelicId.CHRONO_RIFT, RelicId.FROST_ORBIT, RelicId.TOXIC_CLOUD, RelicId.CURSED_GLASS_CANNON, RelicId.CURSED_BLOOD_BOUNTY, RelicId.CURSED_IRON_TRIAL)
         val nextDesc = when {
             relic.id == RelicId.DEBT_TO_POWER -> "禁忌：全塔伤害 +35%，萝卜生命上限 -20%。"
             legacyDormant -> "重制效果（永久属性）：" + parts.joinToString("、")

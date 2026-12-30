@@ -61,6 +61,20 @@ class RelicReworkTest {
     }
 
     @Test
+    fun `frost and plague relics expose their actual combat mechanics`() {
+        val byId = RelicCatalog.ALL.associateBy { it.id }
+        val frost = byId.getValue(RelicId.FROST_ORBIT)
+        val plague = byId.getValue(RelicId.TOXIC_CLOUD)
+        assertTrue(frost.desc.contains("冻"))
+        assertTrue(frost.atkPct > 0f)
+        assertTrue(frost.controlPct >= 0.20f)
+        assertTrue(plague.desc.contains("毒云"))
+        assertTrue(plague.atkPct >= 0.16f)
+        assertTrue(plague.splashPct >= 0.18f)
+        assertTrue(plague.controlPct >= 0.18f)
+    }
+
+    @Test
     fun `draft offers three different relics and never repeats a cursed relic`() {
         repeat(30) {
             val early = RelicCatalog.pickThree(wave = 1)

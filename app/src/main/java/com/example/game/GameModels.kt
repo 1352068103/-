@@ -893,9 +893,11 @@ data class TowerInstance(
     /** Shared per-tower gate prevents a crowd of monsters from stacking hit events every frame. */
     var siegeHitCooldown: Float = 0f
 ) {
-    /** Tower unlocks evolutions earlier at Lv.4 and Lv.8! */
-    fun unlockedEvolutionCount(): Int = (if (level >= 4) 1 else 0) + (if (level >= 8) 1 else 0)
-    fun canEvolveNow(): Boolean = evolutions.size < unlockedEvolutionCount()
+    /** One meaningful evolution milestone every ten tower levels. Legacy saved evolutions remain valid. */
+    fun unlockedEvolutionCount(): Int = maxOf(level / 10, evolutions.size.coerceAtMost(2))
+    fun nextEvolutionLevel(): Int = (evolutions.size + 1) * 10
+    fun canEvolveNow(): Boolean = level >= nextEvolutionLevel()
+    fun chosenEvolution(): TowerEvolution? = evolutions.firstOrNull()
     fun evolutionStacks(evo: TowerEvolution): Int = evolutions.count { it == evo }
 }
 

@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Upgrade
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,6 +72,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -720,7 +722,7 @@ fun BattleScreen(
     onToggleCodexSheet: (Boolean) -> Unit,
     onOpenHub: (HubTab) -> Unit,
     onRestart: () -> Unit,
-    onExitToTitle: () -> Unit,
+    onExitToTitle: (Boolean) -> Unit,
     onDismissStoryIntro: () -> Unit = {},
     onConfirmBuild: () -> Unit = {},
     onClearPlacement: () -> Unit = {},
@@ -730,6 +732,7 @@ fun BattleScreen(
 ) {
     var resetSignal by remember { mutableIntStateOf(0) }
     var showMiniMap by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     var showSynergySheet by remember { mutableStateOf(false) }
     var inspectBuildType by remember { mutableStateOf<TowerType?>(null) }
     var showBuildPicker by remember { mutableStateOf(false) }
@@ -737,7 +740,7 @@ fun BattleScreen(
     val haptic = LocalHapticFeedback.current
     val selectedTower = snapshot.towers.firstOrNull { it.id == ui.selectedTowerId }
 
-    BackHandler { onExitToTitle() }
+    BackHandler { showExitConfirm = true }
 
     Column(
         modifier = Modifier
@@ -765,7 +768,7 @@ fun BattleScreen(
                     SmallActionPill(label = if (showMiniMap) "收图" else "小图", color = if (showMiniMap) JellyOrange else Color(0xFF6B8E5B), onClick = { showMiniMap = !showMiniMap }, testTag = "minimap_toggle_pill")
                     SmallActionPill(label = "${snapshot.speedMultiplier}x", color = if (snapshot.speedMultiplier > 1) JellyOrange else Color(0xFF66B856), onClick = onCycleSpeed, testTag = "speed_toggle_button")
                     IconButton(onClick = onToggleBgm, modifier = Modifier.size(36.dp).testTag("bgm_toggle_button")) { Icon(if (ui.bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, contentDescription = "背景音乐", tint = if (ui.bgmEnabled) JellyGreenDark else ChocoMuted, modifier = Modifier.size(17.dp)) }
-                    SmallActionPill(label = "退出", color = JellyRed, onClick = onExitToTitle, testTag = "exit_battle_pill")
+                    SmallActionPill(label = "退出", color = JellyRed, onClick = { showExitConfirm = true }, testTag = "exit_battle_pill")
                 }
             }
         }
@@ -935,7 +938,7 @@ fun BattleScreen(
                 )
             }
 
-            // Tower-specific evolution choice (unlocked at Lv.4 & Lv.8)
+            // Tower-specific evolution choice (one milestone every ten levels)
             val evoTower = ui.evolutionDialogTowerId?.let { tid -> snapshot.towers.firstOrNull { it.id == tid } }
             if (evoTower != null && evoTower.canEvolveNow()) {
                 TowerEvolutionDialog(
@@ -951,7 +954,7 @@ fun BattleScreen(
                     snapshot = snapshot,
                     onRestart = onRestart,
                     onOpenShrine = { onOpenShrineForTower("") },
-                    onExit = onExitToTitle
+                    onExit = { onExitToTitle(false) }
                 )
             }
         }
@@ -1055,6 +1058,34 @@ fun BattleScreen(
             )
         }
     }
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("要结束这局吗？", fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("当前已到第 ${snapshot.wave} 波。要不要把它记入历史最佳？")
+                    Text("保留只记录本局波数，不会保存战场中的塔和怪物状态。", color = ChocoMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showExitConfirm = false; onExitToTitle(true) }) {
+                    Text("保留波数并退出", color = JellyGreenDark, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showExitConfirm = false; onExitToTitle(false) }) {
+                        Text("不保留", color = JellyRedDark)
+                    }
+                    TextButton(onClick = { showExitConfirm = false }) { Text("继续游戏", color = ChocoInk) }
+                }
+            },
+            containerColor = CreamPanel,
+            shape = RoundedCornerShape(22.dp)
+        )
+    }
+
 }
 
 @Composable
@@ -1478,8 +1509,13 @@ private fun TowerEvolutionDialog(
     onPick: (TowerEvolution) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val choices = remember(tower.type) { TowerEvolution.forTower(tower.type) }
-    val isSecondPick = tower.evolutions.isNotEmpty()
+    val chosenPath = tower.chosenEvolution()
+    val choices = remember(tower.type, chosenPath) {
+        TowerEvolution.forTower(tower.type).filter { chosenPath == null || it == chosenPath }
+    }
+    val nextRank = tower.evolutionStacks(chosenPath ?: choices.first()) + 1
+    val milestoneLevel = tower.nextEvolutionLevel()
+    val isSecondPick = chosenPath != null
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CarrotCreamCard(
@@ -1509,12 +1545,12 @@ private fun TowerEvolutionDialog(
                         TowerArtBadge(type = tower.type, size = 38.dp)
                         Column {
                             Text(
-                                if (isSecondPick) "★★ ${tower.type.displayName} 二次觉醒（专精强化）" else "★ ${tower.type.displayName} 专属进化（双路线）",
+                                if (isSecondPick) "★★ ${tower.type.displayName} 专精升阶 · Rank ${nextRank}" else "★ ${tower.type.displayName} 专属进化 · Lv.${milestoneLevel}",
                                 color = ChocoInk,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                             )
                             Text(
-                                if (isSecondPick) "可强化已选路线，也可组合另一条路线！" else "两条专属路线，选择适合当前战局的打法！",
+                                if (isSecondPick) "路线已锁定！每到下一个十级里程碑，强化一次专属机制。" else "选择一条专属流派。之后每十级强化该路线，不能中途改道。",
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
@@ -1568,7 +1604,7 @@ private fun TowerEvolutionDialog(
                                 if (ownedStacks > 0) {
                                     Surface(color = JellyYellow, shape = RoundedCornerShape(50)) {
                                         Text(
-                                            "升至 Lv.${ownedStacks + 1} MAX",
+                                            "本次升至 Rank ${ownedStacks + 1}",
                                             color = ChocoInk,
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
@@ -1589,7 +1625,7 @@ private fun TowerEvolutionDialog(
                                     modifier = Modifier.padding(top = 2.dp)
                                 ) {
                                     Text(
-                                        "选择进化",
+                                        if (chosenPath == null) "选择流派" else "强化流派",
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
