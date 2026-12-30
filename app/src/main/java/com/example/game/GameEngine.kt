@@ -1513,17 +1513,28 @@ class GameEngine(
                     m.zombieScreamCooldown = 7.2f
                     val rallied = monsters
                         .filter {
-                            it.id != m.id && it.hp > 0.0 &&
+                            it.id != m.id && it.hp > 0.0 && it.isZombieInfected &&
                                 it.pathIndex == m.pathIndex &&
                                 it.frenzyTimer < 1.35f &&
                                 hypot(it.x - m.x, it.y - m.y) <= 3.25f
                         }
                         .sortedBy { hypot(it.x - m.x, it.y - m.y) }
                         .take(5)
-                    rallied.forEach { it.frenzyTimer = maxOf(it.frenzyTimer, 1.35f) }
+                    rallied.forEach { ally ->
+                        ally.frenzyTimer = maxOf(ally.frenzyTimer, 1.35f)
+                        // The scream synchronizes nearby plague carriers, hastening their next heal pulse.
+                        if (ally.kind == MonsterKind.SHIELDED) {
+                            ally.zombieAuraCooldown = (ally.zombieAuraCooldown - 2.0f).coerceAtLeast(0.25f)
+                        }
+                    }
                     if (rallied.isNotEmpty()) {
                         rings.add(RingEffect(nextId(), m.x, m.y, 3.25f, 0xFFFF4D6D, 0.52f, 0.52f))
-                        spawnFloatingText(m.x, m.y - 0.55f, "📢 尖啸号令！尸群冲刺", 0xFFFF8296, true)
+                        val syncedCarriers = rallied.count { it.kind == MonsterKind.SHIELDED }
+                        spawnFloatingText(
+                            m.x, m.y - 0.55f,
+                            if (syncedCarriers > 0) "📢 尖啸共振！尸群冲刺·瘟疫加速" else "📢 尖啸号令！尸群冲刺",
+                            0xFFFF8296, true
+                        )
                     }
                 }
             }
