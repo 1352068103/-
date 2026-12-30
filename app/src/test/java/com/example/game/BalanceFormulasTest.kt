@@ -29,6 +29,13 @@ class BalanceFormulasTest {
     }
 
     @Test
+    fun `crowd control duration scaling has a firm ceiling`() {
+        assertEquals(1.0f, BalanceFormulas.controlDurationScale(0, 0f, 0f), 0.0001f)
+        assertEquals(1.55f, BalanceFormulas.controlDurationScale(20, 2f, 3f), 0.0001f)
+        assertEquals(1.0f, BalanceFormulas.controlDurationScale(-2, -1f, -1f), 0.0001f)
+    }
+
+    @Test
     fun `combo finisher damage unlocks at escalating kill streak milestones`() {
         assertEquals(0.0, BalanceFormulas.comboFinisherDamageRatio(9), 0.0001)
         assertEquals(0.04, BalanceFormulas.comboFinisherDamageRatio(10), 0.0001)
