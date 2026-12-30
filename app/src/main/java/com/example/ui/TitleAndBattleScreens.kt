@@ -605,7 +605,7 @@ fun TitleScreen(
                     ) {
                         CarrotLobbyCandyTile(
                             title = if (unclaimedStory > 0) "剧情·$unclaimedStory" else "主线剧情",
-                            subtitle = if (unclaimedStory > 0) "有奖励可领!" else "5章故事/奖励",
+                            subtitle = if (unclaimedStory > 0) "有奖励可领!" else "追寻五道封印",
                             topColor = Color(0xFFFFDD4D),
                             bottomColor = Color(0xFFEB9B00),
                             icon = Icons.Rounded.MenuBook,

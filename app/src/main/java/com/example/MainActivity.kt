@@ -37,8 +37,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -56,7 +54,6 @@ import com.example.game.TowerEvolution
 import com.example.ui.BattleScreen
 import com.example.ui.CodexDialog
 import com.example.ui.GachaResultsDialog
-import com.example.ui.GameOpeningAnimation
 import com.example.ui.HubScreen
 import com.example.ui.MitamaShrineScreen
 import com.example.ui.RelicsListDialog
@@ -113,7 +110,6 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
     val profile by viewModel.profileFlow.collectAsStateWithLifecycle()
     val souls by viewModel.soulsFlow.collectAsStateWithLifecycle()
     val equippedMap by viewModel.equippedMap.collectAsStateWithLifecycle()
-    var showOpening by rememberSaveable { mutableStateOf(true) }
 
     LaunchedEffect(ui.screen, snapshot.status) {
         if (ui.screen == AppScreen.BATTLE &&
@@ -351,12 +347,6 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                     viewModel.clearGachaResults()
                     if (isOutfit) viewModel.performCarrotOutfitPull(cnt) else viewModel.performGachaPull(cnt)
                 }
-            )
-        }
-
-        if (showOpening) {
-            GameOpeningAnimation(
-                onFinished = { showOpening = false }
             )
         }
     }

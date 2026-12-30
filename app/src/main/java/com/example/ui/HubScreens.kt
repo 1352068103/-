@@ -489,6 +489,13 @@ private fun StoryTabContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Text(
+                                StoryCatalog.PROLOGUE,
+                                color = ChocoMuted.copy(alpha = 0.92f),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -585,6 +592,14 @@ private fun StoryTabContent(
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     modifier = Modifier.padding(top = 1.dp)
                                 )
+                                if (chapter.chapterNumber == StoryCatalog.CHAPTERS.size) {
+                                    Text(
+                                        StoryCatalog.FINALE_REVEAL,
+                                        color = JellyPurpleDark,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        modifier = Modifier.padding(top = 2.dp)
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.width(10.dp))
