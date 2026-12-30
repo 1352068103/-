@@ -300,7 +300,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 selectedCategory = TowerCategory.ATTACK,
                 showRelicSheet = false,
                 showCodexSheet = false,
-                showStoryIntro = difficulty != DifficultyMode.ZOMBIE
+                showStoryIntro = difficulty != DifficultyMode.ZOMBIE && difficulty != DifficultyMode.SIEGE && StoryCatalog.findForMap(mapDef.id) != null
             )
         }
         refreshSnapshot()
