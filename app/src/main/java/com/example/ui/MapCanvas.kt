@@ -305,10 +305,28 @@ fun GameMapCanvas(
             val originX = (size.width - worldW) * 0.5f + panX
             val originY = (size.height - worldH) * 0.5f + panY
 
-            // Real Nano Banana biome terrain texture stretched full-bleed across the entire viewport!
+            // Preserve the painted background's proportions across maps with different grid ratios.
+            // Center-crop only the source bitmap; the destination still exactly matches the logical map.
             if (bgBitmap != null) {
+                val sourceWidth = bgBitmap.width.coerceAtLeast(1)
+                val sourceHeight = bgBitmap.height.coerceAtLeast(1)
+                val targetAspect = (worldW / worldH.coerceAtLeast(1f)).coerceAtLeast(0.01f)
+                val sourceAspect = sourceWidth.toFloat() / sourceHeight.toFloat()
+                val srcOffset: IntOffset
+                val srcSize: IntSize
+                if (sourceAspect > targetAspect) {
+                    val cropWidth = (sourceHeight * targetAspect).toInt().coerceIn(1, sourceWidth)
+                    srcOffset = IntOffset((sourceWidth - cropWidth) / 2, 0)
+                    srcSize = IntSize(cropWidth, sourceHeight)
+                } else {
+                    val cropHeight = (sourceWidth / targetAspect).toInt().coerceIn(1, sourceHeight)
+                    srcOffset = IntOffset(0, (sourceHeight - cropHeight) / 2)
+                    srcSize = IntSize(sourceWidth, cropHeight)
+                }
                 drawImage(
                     image = bgBitmap,
+                    srcOffset = srcOffset,
+                    srcSize = srcSize,
                     dstOffset = IntOffset(originX.toInt(), originY.toInt()),
                     dstSize = IntSize(worldW.toInt().coerceAtLeast(1), worldH.toInt().coerceAtLeast(1))
                 )
