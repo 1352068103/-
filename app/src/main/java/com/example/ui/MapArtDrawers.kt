@@ -968,7 +968,8 @@ internal fun DrawScope.drawMonsterFancy(
     tilePx: Float,
     m: Monster,
     tick: Long,
-    @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null
+    @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null,
+    mutantSprite: ImageBitmap? = null
 ) {
     val boss = m.bossType
     val r = tilePx * (if (boss != null) 0.60f else m.kind.radiusRatio * 1.18f)
@@ -1014,7 +1015,25 @@ internal fun DrawScope.drawMonsterFancy(
             m.kind == MonsterKind.SWARM -> 5
             else -> 6
         }
-        if (monsterSprite != null && m.isZombieInfected && boss == null) {
+        val mutantColumn = when {
+            m.isZombieExploder -> 0
+            m.isZombieBroodmother -> 1
+            m.isZombieArmoredKing -> 2
+            else -> -1
+        }
+        if (mutantSprite != null && mutantColumn >= 0 && m.isZombieInfected && boss == null) {
+            // 3x3 atlas: columns are mutant types, rows are idle/walk animation frames.
+            val frame = ((tick / 8L) % 3L).toInt()
+            val drawW = r * 2.75f
+            val drawH = r * 3.65f
+            drawImage(
+                image = mutantSprite,
+                srcOffset = IntOffset(mutantColumn * 32, frame * 32),
+                srcSize = IntSize(32, 32),
+                dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.57f).toInt()),
+                dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
+            )
+        } else if (monsterSprite != null && m.isZombieInfected && boss == null) {
             val cellW = monsterSprite.width / 4
             val cellH = monsterSprite.height / 2
             val col = zombieIndex % 4
