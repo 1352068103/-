@@ -2501,7 +2501,7 @@ class GameEngine(
                         spawnGroundZone(p.targetX, p.targetY, r * 0.88f, GroundZoneKind.NAPALM, stats.damage * 0.35, 0f, 3.5f, tower.id)
                     } else if (p.type == TowerType.FROST_ORB) {
                         // Mud remains useful after the slow is applied: it chips away at clustered waves.
-                        spawnGroundZone(p.targetX, p.targetY, r * 0.88f, GroundZoneKind.MUD, stats.damage * 0.20, 0.45f, 3.5f, tower.id)
+                        spawnGroundZone(p.targetX, p.targetY, r * 0.88f, GroundZoneKind.MUD, stats.damage * 0.30, 0.34f, 3.0f, tower.id)
                     }
 
                     val hitList = monsters.filter { it.hp > 0.0 && hypot(it.x - p.targetX, it.y - p.targetY) <= r }
@@ -3095,7 +3095,9 @@ class GameEngine(
         val unstoppable = MonsterAffix.UNSTOPPABLE in monster.affixes
         val tailoredControl = tower.evolutions.filter { it.ownerType == tower.type }.sumOf { it.controlPct.toDouble() }.toFloat()
         val genericControl = relics.sumOf { it.controlPct.toDouble() * it.stacks }.toFloat()
-        val ctrlDurScale = 1f + tower.evolutionStacks(TowerEvolution.PULSE_RING) * 0.38f + tailoredControl + genericControl
+        val ctrlDurScale = BalanceFormulas.controlDurationScale(
+            tower.evolutionStacks(TowerEvolution.PULSE_RING), tailoredControl, genericControl
+        )
 
         val vulnEvo = tower.evolutionStacks(TowerEvolution.VULN_CURSE)
         if (vulnEvo > 0) {
