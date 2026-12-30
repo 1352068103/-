@@ -285,7 +285,7 @@ fun TitleScreen(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CarrotResourcePill(
@@ -301,29 +301,12 @@ fun TitleScreen(
                     CarrotResourcePill(Icons.Rounded.AutoAwesome, "${profile.soulEssence}", "星尘", Color(0xFF9B5DE5))
                     CarrotResourcePill(Icons.Rounded.Star, "${profile.runeDust}", "金晶", Color(0xFFFF9F1C))
                     CarrotResourcePill(Icons.Rounded.Shield, "$soulCount", "装备", JellyGreenDark)
-                    CarrotJellyButton(
-                        onClick = { onOpenHub(HubTab.RECHARGE) },
-                        topColor = JellyYellow,
-                        bottomColor = Color(0xFFF59E0B),
-                        cornerRadius = 50.dp,
-                        contentPadding = PaddingValues(horizontal = 11.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("lobby_open_recharge_button")
-                    ) {
-                        Text(
-                            "💳 充钱",
-                            color = ChocoInk,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black),
-                            maxLines = 1
-                        )
-                    }
                     Surface(
                         onClick = onToggleBgm,
                         color = CreamPanel,
                         shape = CircleShape,
                         border = BorderStroke(1.8.dp, ChocoOutline),
-                        modifier = Modifier.size(48.dp).testTag("lobby_bgm_toggle")
+                        modifier = Modifier.size(40.dp).testTag("lobby_bgm_toggle")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -339,7 +322,7 @@ fun TitleScreen(
                         color = CreamPanel,
                         shape = CircleShape,
                         border = BorderStroke(1.8.dp, ChocoOutline),
-                        modifier = Modifier.size(48.dp).testTag("lobby_sfx_toggle")
+                        modifier = Modifier.size(40.dp).testTag("lobby_sfx_toggle")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -525,12 +508,12 @@ fun TitleScreen(
                     modifier = Modifier
                         .weight(1.08f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xEFFFFBF2))
-                        .border(1.5.dp, Color(0xD9FFFFFF), RoundedCornerShape(24.dp))
-                        .padding(10.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xDDFBF7EC))
+                        .border(1.dp, Color(0xBFFFFFFF), RoundedCornerShape(22.dp))
+                        .padding(8.dp)
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
                 ) {
                     // Difficulty Mode Selector (fourth mode unlocks the dedicated long siege map)
                     Row(
@@ -548,7 +531,7 @@ fun TitleScreen(
                                 shadowElevation = if (isSel) 3.dp else 1.dp,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .height(42.dp)
                                     .testTag("difficulty_${mode.name}")
                             ) {
                                 Column(
@@ -584,7 +567,7 @@ fun TitleScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(62.dp)
+                            .height(56.dp)
                             .testTag("start_game_button")
                     ) {
                         Row(
@@ -657,7 +640,7 @@ fun TitleScreen(
                             onClick = { onOpenHub(HubTab.SHOP) },
                             badgeDot = dupTotalCount > 0 || profile.runeDust >= 100,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_shop_button")
+                            modifier = Modifier.weight(1f).height(56.dp).testTag("open_shop_button")
                         )
                         CarrotLobbyCandyTile(
                             title = "图鉴",
@@ -667,7 +650,7 @@ fun TitleScreen(
                             icon = Icons.Rounded.MenuBook,
                             onClick = onOpenCodex,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_codex_button")
+                            modifier = Modifier.weight(1f).height(56.dp).testTag("open_codex_button")
                         )
                         CarrotLobbyCandyTile(
                             title = if (dupSkinCount > 0) "塔皮·$dupSkinCount" else "塔外观",
@@ -678,7 +661,7 @@ fun TitleScreen(
                             onClick = { onOpenHub(HubTab.SKINS) },
                             badgeDot = dupSkinCount > 0,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_skins_button")
+                            modifier = Modifier.weight(1f).height(56.dp).testTag("open_skins_button")
                         )
                         CarrotLobbyCandyTile(
                             title = if (unclaimed > 0) "成就·$unclaimed" else "成就",
@@ -689,7 +672,7 @@ fun TitleScreen(
                             onClick = { onOpenHub(HubTab.ACHIEVEMENTS) },
                             badgeDot = unclaimed > 0,
                             compact = true,
-                            modifier = Modifier.weight(1f).height(62.dp).testTag("open_ach_button")
+                            modifier = Modifier.weight(1f).height(56.dp).testTag("open_ach_button")
                         )
                     }
                 }
