@@ -1595,7 +1595,8 @@ class GameEngine(
             m.spawnAge += dt
 
             // Broodmothers hatch at most three fragile runners. Summons never reproduce.
-            if (difficulty == DifficultyMode.ZOMBIE && m.isZombieBroodmother && m.zombieBroodHatches < 3) {
+            if (difficulty == DifficultyMode.ZOMBIE && m.isZombieBroodmother && m.zombieBroodHatches < 3 &&
+                m.stunTimer <= 0f && m.freezeTimer <= 0f) {
                 m.zombieBroodCooldown -= dt
                 if (m.zombieBroodCooldown <= 0f) {
                     m.zombieBroodHatches++
@@ -3685,7 +3686,8 @@ class GameEngine(
         if (difficulty == DifficultyMode.ZOMBIE && !monster.isSummoned) {
             val samples = when {
                 monster.isRottingBrute -> 2
-                monster.isZombieScreamer -> 1
+                monster.isZombieScreamer || monster.isZombieExploder -> 1
+                monster.isZombieBroodmother || monster.isZombieArmoredKing -> 2
                 else -> 0
             }
             if (samples > 0) {
