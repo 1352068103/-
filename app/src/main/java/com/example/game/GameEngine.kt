@@ -1751,7 +1751,16 @@ class GameEngine(
             val curTile = mPath[m.progress.toInt().coerceIn(0, mPath.lastIndex)]
             val conveyorMult = map.conveyorTiles[curTile]?.speedMult ?: 1f
             val slowEventMult = if (activeWaveEvent == WaveEvent.SLOW_MO) 0.75f else 1f
-            val effSpeed = m.speedTilesPerSec * (1f + speedBonus) * conveyorMult * slowEventMult * (1f - m.slowAmount.coerceIn(0f, 0.72f))
+            // Zombie-only corpse terrain: infected allies surge through a brute's corrosive remains.
+            // The bonus is a single capped multiplier, regardless of overlapping corrosion pools.
+            val corrosionSurge = if (
+                difficulty == DifficultyMode.ZOMBIE && m.isZombieInfected &&
+                groundZones.any { zone ->
+                    zone.kind == GroundZoneKind.CORROSION &&
+                        hypot(m.x - zone.x, m.y - zone.y) <= zone.radius
+                }
+            ) 1.18f else 1f
+            val effSpeed = m.speedTilesPerSec * (1f + speedBonus) * conveyorMult * slowEventMult * corrosionSurge * (1f - m.slowAmount.coerceIn(0f, 0.72f))
             m.progress += effSpeed * dt
             if (m.progress >= maxProg) {
                 val end = mPath.last()
