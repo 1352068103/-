@@ -935,7 +935,7 @@ fun BattleScreen(
                 )
             }
 
-            // Tower-specific evolution choice (unlocked at Lv.4 & Lv.8)
+            // Tower-specific evolution choice (one milestone every ten levels)
             val evoTower = ui.evolutionDialogTowerId?.let { tid -> snapshot.towers.firstOrNull { it.id == tid } }
             if (evoTower != null && evoTower.canEvolveNow()) {
                 TowerEvolutionDialog(
@@ -1478,8 +1478,13 @@ private fun TowerEvolutionDialog(
     onPick: (TowerEvolution) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val choices = remember(tower.type) { TowerEvolution.forTower(tower.type) }
-    val isSecondPick = tower.evolutions.isNotEmpty()
+    val chosenPath = tower.chosenEvolution()
+    val choices = remember(tower.type, chosenPath) {
+        TowerEvolution.forTower(tower.type).filter { chosenPath == null || it == chosenPath }
+    }
+    val nextRank = tower.evolutionStacks(chosenPath ?: choices.first()) + 1
+    val milestoneLevel = tower.nextEvolutionLevel()
+    val isSecondPick = chosenPath != null
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CarrotCreamCard(
@@ -1509,12 +1514,12 @@ private fun TowerEvolutionDialog(
                         TowerArtBadge(type = tower.type, size = 38.dp)
                         Column {
                             Text(
-                                if (isSecondPick) "★★ ${tower.type.displayName} 二次觉醒（专精强化）" else "★ ${tower.type.displayName} 专属进化（双路线）",
+                                if (isSecondPick) "★★ ${tower.type.displayName} 专精升阶 · Rank ${nextRank}" else "★ ${tower.type.displayName} 专属进化 · Lv.${milestoneLevel}",
                                 color = ChocoInk,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black)
                             )
                             Text(
-                                if (isSecondPick) "可强化已选路线，也可组合另一条路线！" else "两条专属路线，选择适合当前战局的打法！",
+                                if (isSecondPick) "路线已锁定！每到下一个十级里程碑，强化一次专属机制。" else "选择一条专属流派。之后每十级强化该路线，不能中途改道。",
                                 color = ChocoMuted,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                             )
@@ -1568,7 +1573,7 @@ private fun TowerEvolutionDialog(
                                 if (ownedStacks > 0) {
                                     Surface(color = JellyYellow, shape = RoundedCornerShape(50)) {
                                         Text(
-                                            "升至 Lv.${ownedStacks + 1} MAX",
+                                            "本次升至 Rank ${ownedStacks + 1}",
                                             color = ChocoInk,
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black, fontSize = 10.sp),
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp)
@@ -1589,7 +1594,7 @@ private fun TowerEvolutionDialog(
                                     modifier = Modifier.padding(top = 2.dp)
                                 ) {
                                     Text(
-                                        "选择进化",
+                                        if (chosenPath == null) "选择流派" else "强化流派",
                                         color = Color.White,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
