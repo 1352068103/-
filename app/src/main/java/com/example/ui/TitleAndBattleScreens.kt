@@ -317,7 +317,7 @@ fun TitleScreen(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                if (bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                                if (bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicNote,
                                 contentDescription = "背景音乐开关",
                                 tint = if (bgmEnabled) JellyGreenDark else Color(0xFF9E8D7A),
                                 modifier = Modifier.size(20.dp)
@@ -965,7 +965,7 @@ fun BattleScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(onClick = { showBuildPicker = !showBuildPicker }, color = if (showBuildPicker) JellyOrange else CreamPanel, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.5.dp, ChocoOutline), modifier = Modifier.height(42.dp).weight(1f).testTag("open_build_picker")) {
                     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, tint = if (showBuildPicker) Color.White else ChocoInk)
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = if (showBuildPicker) Color.White else ChocoInk)
                         Spacer(Modifier.width(5.dp))
                         Text(if (showBuildPicker) "收起建造列表" else "建造炮塔", color = if (showBuildPicker) Color.White else ChocoInk, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Black))
                         Spacer(Modifier.width(6.dp))
