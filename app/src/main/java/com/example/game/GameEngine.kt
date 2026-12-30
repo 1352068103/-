@@ -2748,6 +2748,17 @@ class GameEngine(
         }
 
         monster.hp -= finalDmg
+        // FROST_ORBIT: hits can crystallize targets; stacks improve proc chance, bosses resist duration.
+        val frostOrbitStacks = RelicCatalog.totalStacks(relics, RelicId.FROST_ORBIT)
+        if (frostOrbitStacks > 0 && monster.hp > 0.0 &&
+            Random.nextFloat() < (0.14f * frostOrbitStacks).coerceAtMost(0.35f)
+        ) {
+            val freezeDuration = if (monster.bossType != null) 0.25f else 0.80f
+            monster.freezeTimer = maxOf(monster.freezeTimer, freezeDuration)
+            monster.slowAmount = maxOf(monster.slowAmount, 0.45f)
+            monster.slowTimer = maxOf(monster.slowTimer, freezeDuration + 0.35f)
+            rings.add(RingEffect(nextId(), monster.x, monster.y, 0.85f, 0xFF7DD3FC, 0.22f, 0.22f))
+        }
         monster.hitFlash = 1f
         when {
             isCrit -> onSfx(GameSfx.HIT_CRIT)
@@ -3444,6 +3455,26 @@ class GameEngine(
             }
             if (spreadTargets.isNotEmpty()) {
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 1.8f, 0xFF84CC16, 0.25f, 0.25f))
+            }
+        }
+
+        // TOXIC_CLOUD: slain enemies burst into a lingering poison patch that infects nearby survivors.
+        val toxicCloudStacks = RelicCatalog.totalStacks(relics, RelicId.TOXIC_CLOUD)
+        if (toxicCloudStacks > 0) {
+            val cloudRadius = (1.35f + toxicCloudStacks * 0.18f).coerceAtMost(2.0f)
+            val cloudTargets = monsters.filter {
+                it.hp > 0.0 && hypot(it.x - monster.x, it.y - monster.y) <= cloudRadius
+            }
+            cloudTargets.forEach { other ->
+                other.poisonStacks = (other.poisonStacks + toxicCloudStacks).coerceAtMost(5)
+                other.poisonDps = maxOf(other.poisonDps, 5.0 * toxicCloudStacks)
+                other.poisonTimer = maxOf(other.poisonTimer, 3.0f + toxicCloudStacks * 0.5f)
+                if (other.poisonTickTimer <= 0f) other.poisonTickTimer = 0.8f
+                other.grievousWoundsTimer = maxOf(other.grievousWoundsTimer, 2.0f)
+            }
+            rings.add(RingEffect(nextId(), monster.x, monster.y, cloudRadius, 0xFF65A30D, 0.34f, 0.34f))
+            if (cloudTargets.isNotEmpty()) {
+                spawnFloatingText(monster.x, monster.y - 0.3f, "☣ 毒云扩散!", 0xFF84CC16)
             }
         }
 
