@@ -971,7 +971,7 @@ internal fun DrawScope.drawMonsterFancy(
     @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null
 ) {
     val boss = m.bossType
-    val r = tilePx * (if (boss != null) 0.54f else m.kind.radiusRatio * 1.06f)
+    val r = tilePx * (if (boss != null) 0.60f else m.kind.radiusRatio * 1.18f)
     val bounceWave = sin(tick * 0.18 + m.id * 1.7).toFloat()
     val airArc = abs(bounceWave)
     val hop = airArc * tilePx * (if (boss != null) 0.08f else 0.16f)
@@ -1002,7 +1002,7 @@ internal fun DrawScope.drawMonsterFancy(
     val isFrozen = m.freezeTimer > 0f
     val isStunned = m.stunTimer > 0f
 
-    scale(scaleX = jellySquash, scaleY = 1f / jellySquash, pivot = Offset(cx, cyHop + r * 0.62f)) {
+    scale(scaleX = jellySquash * 1.035f, scaleY = (1f / jellySquash) * 1.035f, pivot = Offset(cx, cyHop + r * 0.62f)) {
         if (boss != null) {
             drawBoss3dEmoji(cx, cyHop, r, boss, tick, isHit, isFrozen)
         } else {
@@ -1142,6 +1142,21 @@ private fun DrawScope.drawMonsterKind3dEmoji(
         isFrozen -> lerp(base, Color(0xFF72D5FF), 0.55f)
         else -> base
     }
+    // Tiny jelly arms and rounded feet give every little enemy a readable toy silhouette.
+    val limbBase = when (kind) {
+        MonsterKind.NORMAL -> Color(0xFFFF6699)
+        MonsterKind.FAST -> Color(0xFF2EC47A)
+        MonsterKind.ARMORED -> Color(0xFF475569)
+        MonsterKind.SHIELDED -> Color(0xFF0EA5E9)
+        MonsterKind.SWARM -> Color(0xFFFF595E)
+        MonsterKind.ELITE -> Color(0xFFEF233C)
+        MonsterKind.BOSS -> Color(kind.bodyHex)
+    }
+    val limbLight = lerp(limbBase, Color.White, 0.58f)
+    drawEmojiOval(cx - r * 0.86f, cy + r * 0.28f, r * 0.25f, r * 0.17f, tint(limbBase), limbLight)
+    drawEmojiOval(cx + r * 0.86f, cy + r * 0.28f, r * 0.25f, r * 0.17f, tint(limbBase), limbLight)
+    drawEmojiOval(cx - r * 0.38f, cy + r * 0.78f, r * 0.23f, r * 0.16f, tint(limbBase), limbLight)
+    drawEmojiOval(cx + r * 0.38f, cy + r * 0.78f, r * 0.23f, r * 0.16f, tint(limbBase), limbLight)
     when (kind) {
         MonsterKind.NORMAL -> { // 🍡粉泥怪: Strawberry mochi dome emoji
             drawEmojiOval(cx, cy + r * 0.06f, r * 1.04f, r * 0.94f, tint(Color(0xFFFF6699)), Color(0xFFFFD6E5), Color(0xFFC92A63))
@@ -1195,6 +1210,17 @@ private fun DrawScope.drawMonsterKind3dEmoji(
             drawEmojiSphere(cx, cy, r, tint(Color(kind.bodyHex)), Color(0xFFD8B4FE))
         }
     }
+    // Soft candy belly patch catches light and makes the round body feel extra squishy.
+    val belly = when (kind) {
+        MonsterKind.NORMAL -> Color(0xFFFFD6E5)
+        MonsterKind.FAST -> Color(0xFFA7F3D0)
+        MonsterKind.ARMORED -> Color(0xFFDCFCE7)
+        MonsterKind.SHIELDED -> Color(0xFFBAE6FD)
+        MonsterKind.SWARM -> Color(0xFFFFCAD4)
+        MonsterKind.ELITE -> Color(0xFFFF9EBB)
+        MonsterKind.BOSS -> Color(0xFFD8B4FE)
+    }
+    drawEmojiOval(cx, cy + r * 0.47f, r * 0.34f, r * 0.17f, belly.copy(alpha = 0.78f), Color.White.copy(alpha = 0.84f), glossAlpha = 0.42f)
 }
 
 private fun DrawScope.drawBoss3dEmoji(
@@ -1280,22 +1306,38 @@ private fun DrawScope.drawEmojiSphere(
     rimTint: Color = lerp(baseColor, Color(0xFF1F122B), 0.38f),
     glossAlpha: Float = 0.90f
 ) {
-    // 1. Soft tinted depth rim
-    drawCircle(color = rimTint, radius = r, center = Offset(cx, cy + r * 0.025f))
-    // 2. Plump candy base sphere
-    drawCircle(color = baseColor, radius = r * 0.955f, center = Offset(cx, cy))
-    // 3. Soft 3D upper-left lit dome
-    drawCircle(color = lerp(baseColor, lightColor, 0.48f), radius = r * 0.80f, center = Offset(cx - r * 0.08f, cy - r * 0.10f))
-    // 4. Creamy top-left highlight bloom
-    drawCircle(color = lightColor.copy(alpha = 0.65f), radius = r * 0.54f, center = Offset(cx - r * 0.18f, cy - r * 0.22f))
-    // 5. Warm bottom rim bounce light
-    drawOval(color = lightColor.copy(alpha = 0.28f), topLeft = Offset(cx - r * 0.44f, cy + r * 0.48f), size = Size(r * 0.88f, r * 0.24f))
-    // 6. Subtle tinted anti-aliased edge
-    drawCircle(color = rimTint.copy(alpha = 0.34f), radius = r * 0.97f, center = Offset(cx, cy), style = Stroke(width = (r * 0.055f).coerceIn(1.0f, 2.0f)))
-    // 7. Double glossy specular glare
-    if (glossAlpha > 0.05f) {
-        drawCandyGloss(cx, cy, r, glossAlpha)
-    }
+    // Deep translucent jelly rim with a tiny downward weight.
+    drawCircle(color = rimTint.copy(alpha = 0.92f), radius = r, center = Offset(cx, cy + r * 0.035f))
+    // Radial light travels through the candy instead of sitting on a flat painted surface.
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                lightColor.copy(alpha = 0.98f),
+                lerp(baseColor, lightColor, 0.58f).copy(alpha = 0.98f),
+                baseColor,
+                lerp(baseColor, rimTint, 0.34f)
+            ),
+            center = Offset(cx - r * 0.28f, cy - r * 0.34f),
+            radius = r * 1.42f
+        ),
+        radius = r * 0.965f,
+        center = Offset(cx, cy)
+    )
+    // Internal lower refraction and a soft colored edge.
+    drawOval(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, rimTint.copy(alpha = 0.24f), rimTint.copy(alpha = 0.48f))
+        ),
+        topLeft = Offset(cx - r * 0.72f, cy + r * 0.28f),
+        size = Size(r * 1.44f, r * 0.58f)
+    )
+    drawCircle(
+        color = lightColor.copy(alpha = 0.24f),
+        radius = r * 0.90f,
+        center = Offset(cx - r * 0.035f, cy - r * 0.055f),
+        style = Stroke(width = (r * 0.045f).coerceIn(1f, 2.6f))
+    )
+    if (glossAlpha > 0.05f) drawCandyGloss(cx, cy, r, glossAlpha)
 }
 
 internal fun DrawScope.drawEmojiOval(
@@ -1308,13 +1350,22 @@ internal fun DrawScope.drawEmojiOval(
     rimTint: Color = lerp(baseColor, Color(0xFF1F122B), 0.36f),
     glossAlpha: Float = 0.72f
 ) {
-    drawOval(color = rimTint, topLeft = Offset(cx - rx, cy - ry + ry * 0.04f), size = Size(rx * 2f, ry * 2f))
-    drawOval(color = baseColor, topLeft = Offset(cx - rx * 0.955f, cy - ry * 0.955f), size = Size(rx * 1.91f, ry * 1.91f))
-    drawOval(color = lerp(baseColor, lightColor, 0.50f), topLeft = Offset(cx - rx * 0.84f, cy - ry * 0.88f), size = Size(rx * 1.56f, ry * 1.46f))
-    drawOval(color = lightColor.copy(alpha = 0.55f), topLeft = Offset(cx - rx * 0.62f, cy - ry * 0.72f), size = Size(rx * 0.95f, ry * 0.75f))
-    if (glossAlpha > 0.05f) {
-        drawCandyGloss(cx, cy, kotlin.math.min(rx, ry), glossAlpha)
-    }
+    drawOval(color = rimTint.copy(alpha = 0.94f), topLeft = Offset(cx - rx, cy - ry + ry * 0.055f), size = Size(rx * 2f, ry * 2f))
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(lightColor.copy(alpha = 0.98f), lerp(baseColor, lightColor, 0.56f), baseColor, lerp(baseColor, rimTint, 0.30f)),
+            center = Offset(cx - rx * 0.30f, cy - ry * 0.38f),
+            radius = kotlin.math.max(rx, ry) * 1.42f
+        ),
+        topLeft = Offset(cx - rx * 0.96f, cy - ry * 0.96f),
+        size = Size(rx * 1.92f, ry * 1.92f)
+    )
+    drawOval(
+        brush = Brush.verticalGradient(listOf(Color.Transparent, rimTint.copy(alpha = 0.20f), rimTint.copy(alpha = 0.40f))),
+        topLeft = Offset(cx - rx * 0.70f, cy + ry * 0.34f),
+        size = Size(rx * 1.40f, ry * 0.48f)
+    )
+    if (glossAlpha > 0.05f) drawCandyGloss(cx, cy, kotlin.math.min(rx, ry), glossAlpha)
 }
 
 private fun DrawScope.drawEmojiCapsule(
@@ -1326,21 +1377,30 @@ private fun DrawScope.drawEmojiCapsule(
     rimTint: Color = lerp(baseColor, Color(0xFF1F122B), 0.35f)
 ) {
     val cr = CornerRadius(cornerR, cornerR)
-    drawRoundRect(color = rimTint, topLeft = Offset(topLeft.x, topLeft.y + size.height * 0.05f), size = size, cornerRadius = cr)
-    drawRoundRect(color = baseColor, topLeft = topLeft, size = size, cornerRadius = cr)
+    drawRoundRect(color = rimTint, topLeft = Offset(topLeft.x, topLeft.y + size.height * 0.055f), size = size, cornerRadius = cr)
     drawRoundRect(
-        color = lerp(baseColor, lightColor, 0.52f),
-        topLeft = Offset(topLeft.x + size.width * 0.06f, topLeft.y + size.height * 0.05f),
-        size = Size(size.width * 0.88f, size.height * 0.60f),
+        brush = Brush.radialGradient(
+            colors = listOf(lightColor.copy(alpha = 0.98f), lerp(baseColor, lightColor, 0.55f), baseColor, lerp(baseColor, rimTint, 0.34f)),
+            center = Offset(topLeft.x + size.width * 0.28f, topLeft.y + size.height * 0.18f),
+            radius = kotlin.math.max(size.width, size.height) * 1.18f
+        ),
+        topLeft = topLeft,
+        size = size,
         cornerRadius = cr
     )
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.68f),
-        topLeft = Offset(topLeft.x + size.width * 0.14f, topLeft.y + size.height * 0.08f),
-        size = Size(size.width * 0.62f, (size.height * 0.16f).coerceAtLeast(2.2f)),
+        brush = Brush.verticalGradient(listOf(Color.Transparent, rimTint.copy(alpha = 0.20f), rimTint.copy(alpha = 0.38f))),
+        topLeft = Offset(topLeft.x + size.width * 0.04f, topLeft.y + size.height * 0.56f),
+        size = Size(size.width * 0.92f, size.height * 0.39f),
         cornerRadius = cr
     )
-    drawRoundRect(color = rimTint.copy(alpha = 0.32f), topLeft = topLeft, size = size, cornerRadius = cr, style = Stroke(width = 1.2f))
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.54f),
+        topLeft = Offset(topLeft.x + size.width * 0.14f, topLeft.y + size.height * 0.075f),
+        size = Size(size.width * 0.52f, (size.height * 0.13f).coerceAtLeast(2.2f)),
+        cornerRadius = CornerRadius(cornerR, cornerR)
+    )
+    drawRoundRect(color = lightColor.copy(alpha = 0.30f), topLeft = topLeft, size = size, cornerRadius = cr, style = Stroke(width = 1.2f))
 }
 
 private fun DrawScope.drawEmojiPathShape(
@@ -1369,17 +1429,24 @@ private fun DrawScope.drawCandyGloss(
     r: Float,
     alpha: Float = 0.90f
 ) {
-    rotate(degrees = -32f, pivot = Offset(cx - r * 0.36f, cy - r * 0.44f)) {
+    // Broad softbox reflection.
+    rotate(degrees = -32f, pivot = Offset(cx - r * 0.34f, cy - r * 0.43f)) {
         drawOval(
-            color = Color.White.copy(alpha = alpha),
-            topLeft = Offset(cx - r * 0.56f, cy - r * 0.56f),
-            size = Size(r * 0.44f, r * 0.21f)
+            brush = Brush.radialGradient(
+                listOf(Color.White.copy(alpha = alpha * 0.96f), Color.White.copy(alpha = alpha * 0.42f), Color.Transparent)
+            ),
+            topLeft = Offset(cx - r * 0.61f, cy - r * 0.58f),
+            size = Size(r * 0.58f, r * 0.30f)
         )
     }
-    drawCircle(
-        color = Color.White.copy(alpha = alpha * 0.92f),
-        radius = (r * 0.105f).coerceAtLeast(1.8f),
-        center = Offset(cx - r * 0.62f, cy - r * 0.18f)
+    // A pair of tiny pin lights makes the surface read as wet, rounded gel.
+    drawCircle(color = Color.White.copy(alpha = alpha * 0.92f), radius = (r * 0.095f).coerceAtLeast(1.8f), center = Offset(cx - r * 0.62f, cy - r * 0.18f))
+    drawCircle(color = Color.White.copy(alpha = alpha * 0.58f), radius = (r * 0.045f).coerceAtLeast(1.1f), center = Offset(cx - r * 0.42f, cy - r * 0.02f))
+    // Curved-looking lower bounce highlight.
+    drawOval(
+        color = Color.White.copy(alpha = alpha * 0.20f),
+        topLeft = Offset(cx - r * 0.34f, cy + r * 0.56f),
+        size = Size(r * 0.68f, r * 0.12f)
     )
 }
 

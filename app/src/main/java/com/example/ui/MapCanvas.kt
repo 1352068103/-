@@ -305,10 +305,28 @@ fun GameMapCanvas(
             val originX = (size.width - worldW) * 0.5f + panX
             val originY = (size.height - worldH) * 0.5f + panY
 
-            // Real Nano Banana biome terrain texture stretched full-bleed across the entire viewport!
+            // Preserve the painted background's proportions across maps with different grid ratios.
+            // Center-crop only the source bitmap; the destination still exactly matches the logical map.
             if (bgBitmap != null) {
+                val sourceWidth = bgBitmap.width.coerceAtLeast(1)
+                val sourceHeight = bgBitmap.height.coerceAtLeast(1)
+                val targetAspect = (worldW / worldH.coerceAtLeast(1f)).coerceAtLeast(0.01f)
+                val sourceAspect = sourceWidth.toFloat() / sourceHeight.toFloat()
+                val srcOffset: IntOffset
+                val srcSize: IntSize
+                if (sourceAspect > targetAspect) {
+                    val cropWidth = (sourceHeight * targetAspect).toInt().coerceIn(1, sourceWidth)
+                    srcOffset = IntOffset((sourceWidth - cropWidth) / 2, 0)
+                    srcSize = IntSize(cropWidth, sourceHeight)
+                } else {
+                    val cropHeight = (sourceWidth / targetAspect).toInt().coerceIn(1, sourceHeight)
+                    srcOffset = IntOffset(0, (sourceHeight - cropHeight) / 2)
+                    srcSize = IntSize(sourceWidth, cropHeight)
+                }
                 drawImage(
                     image = bgBitmap,
+                    srcOffset = srcOffset,
+                    srcSize = srcSize,
                     dstOffset = IntOffset(originX.toInt(), originY.toInt()),
                     dstSize = IntSize(worldW.toInt().coerceAtLeast(1), worldH.toInt().coerceAtLeast(1))
                 )
@@ -756,11 +774,11 @@ fun GameMapCanvas(
                     // Translucent ghost tower turret on the preview tile
                     drawRoundRect(
                         color = Color(0xFFFFF6DE).copy(alpha = 0.82f),
-                        topLeft = Offset(cx - tilePx * 0.42f, cy - tilePx * 0.42f),
-                        size = Size(tilePx * 0.84f, tilePx * 0.84f),
+                        topLeft = Offset(cx - tilePx * 0.46f, cy - tilePx * 0.46f),
+                        size = Size(tilePx * 0.92f, tilePx * 0.92f),
                         cornerRadius = CornerRadius(tilePx * 0.22f, tilePx * 0.22f)
                     )
-                    drawTowerTurretArt(cx, cy, tilePx * 0.82f, selectedBuildType)
+                    drawTowerTurretArt(cx, cy, tilePx * 0.90f, selectedBuildType)
                 }
 
                 // Crisp Carrot Fantasy animated corner bracket selector on pending tile
@@ -789,7 +807,7 @@ fun GameMapCanvas(
                 val cy = originY + (tower.gy + 0.5f) * tileH
                 val auraCount = auraCountByTowerId[tower.id] ?: 0
                 val soulCount = equippedMap[tower.id]?.size ?: 0
-                drawTowerFancy(cx, cy, tilePx, tower, tower.id == selectedTowerId, auraCount, soulCount, activeSkin, frameTick)
+                drawTowerFancy(cx, cy, tilePx * 1.08f, tower, tower.id == selectedTowerId, auraCount, soulCount, activeSkin, frameTick)
             }
 
             // 9.5 Boss Tile-Blocking Lock Cubes (drawn above towers so encased towers are clearly blocked!)

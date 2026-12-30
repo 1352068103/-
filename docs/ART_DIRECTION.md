@@ -1,9 +1,9 @@
 # Art Direction: Fantasy Toy Kingdom
 
 ## 1. Visual identity
-- Direction: polished chibi cartoon, soft hand-painted texture, fixed 2.5D isometric view, miniature diorama atmosphere.
-- Mood: warm, whimsical, readable, lively. The world is a small fantasy kingdom floating above a sea of clouds.
-- Core rule: clarity before decoration. Cute does not mean every silhouette is round; polish does not mean adding noise.
+- Direction: polished chibi cartoon built from plump jelly, gummy candy, soft resin, and glazed toy materials; fixed 2.5D isometric view, miniature diorama atmosphere.
+- Mood: warm, whimsical, readable, lively. The world is a floating candy-toy kingdom with soft, squeezable forms and luminous color.
+- Core rule: clarity before decoration. Silhouettes stay distinct, but corners, joints, leaves, stones, and mechanisms should feel rounded and touchable.
 - Avoid pixel placeholders as final art, photorealism, harsh black outlines, excessive metallic shine, neon saturation, and effects that obscure enemies or paths.
 
 ## 2. Camera and rendering
@@ -26,11 +26,12 @@
 | Lightning | #E8D45E |
 | Poison | #A477C9 |
 
-- Grass: painted color variation, soft tufts, restrained texture.
-- Stone: creamy blocks, softened edges, sparse cracks.
-- Wood: warm grain, rounded corners.
-- Metal: low-reflection painted metal, not mirror chrome.
-- Magic crystal: translucent color, soft inner glow.
+- Jelly / gummy: saturated but gentle body color, darker translucent-looking edge, upper-left radial light, a broad softbox reflection, two tiny pin highlights, and a subtle lower bounce light. Use layered gradients rather than stacked flat circles.
+- Grass: soft candy-matte base with tiny glossy dew beads; keep tufts sparse.
+- Stone: rounded sugar-rock forms with a soft glazed edge and restrained pores, not sharp realistic rubble.
+- Wood: warm caramel grain with rounded ends and a satin glaze.
+- Metal: painted toy metal with rounded bevels and small specular accents, never mirror chrome.
+- Magic crystal: translucent color, inner glow, and crisp facet highlights.
 - Main light comes consistently from upper-left; shadows remain soft and short.
 
 ## 4. Maps
@@ -81,7 +82,7 @@ Each tower is assembled from a ground shadow, base, body, attack mechanism, deco
 - Effects must communicate damage type and impact without hiding enemies, paths, tower range, or important UI.
 
 ## 8. UI direction
-- Rounded cards, soft shadows, pale outlines, paper/wood/fabric accents; typography remains high contrast and compact.
+- Rounded gummy-glass cards, soft contact shadows, pale outlines, candy bevels, and restrained specular highlights; typography remains high contrast and compact.
 - Battle HUD priority: base health, wave/boss state, currency, build/upgrade actions, speed and pause.
 - Show tower range only when selected; damage numbers should be optional; boss warnings must be prominent but brief.
 - Apply one component language across main menu, battle HUD, tower details, relics, codex, wardrobe, gacha, and results.
@@ -115,6 +116,7 @@ Before replacing the full art set, build one representative scene containing:
 
 Acceptance checks:
 1. Units remain recognizable at actual phone scale without zooming.
+2. Jelly materials read as soft, translucent, and glossy rather than flat plastic; highlights remain controlled and do not wash out colors.
 2. Road, buildable areas, and tower range are unambiguous.
 3. Several towers and enemies remain visually separable during combat.
 4. Effects do not obscure enemy silhouettes or critical UI.
