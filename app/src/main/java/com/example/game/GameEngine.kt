@@ -1504,7 +1504,7 @@ class GameEngine(
                 m.poisonTickTimer -= dt
                 if (m.poisonTickTimer <= 0f) {
                     m.poisonTickTimer = 1.0f
-                    var rawPoison = m.hp * 0.007 * m.poisonStacks
+                    var rawPoison = m.hp * 0.004 * m.poisonStacks
                     val poisonCrit = Random.nextFloat() < m.poisonCritRate
                     if (poisonCrit) {
                         val critMult = if (MonsterAffix.CRIT_GUARD in m.affixes) m.poisonCritDmg * 0.70 else m.poisonCritDmg.toDouble()
@@ -1609,7 +1609,14 @@ class GameEngine(
                             // A tower can only receive one siege hit every 0.85s, even when surrounded.
                             // This caps visible hit spam while allowing several attackers to share pressure.
                             if (siegeTarget.siegeHitCooldown <= 0f) {
-                                val siegeDamage = ((m.kind.coreDamage) * 8.0 + wave * 1.25)
+                                // A crowd surrounding a barricade must create real siege pressure.
+                                // Keep the shared hit gate for readability, but scale each breach by nearby attackers.
+                                val attackers = monsters.count { attacker ->
+                                    attacker.hp > 0.0 &&
+                                        hypot(attacker.x - (siegeTarget.gx + 0.5f), attacker.y - (siegeTarget.gy + 0.5f)) <= 1.18f
+                                }.coerceAtLeast(1)
+                                val siegeCrowdMultiplier = (1.0 + (attackers - 1).coerceAtMost(3) * 0.5)
+                                val siegeDamage = ((m.kind.coreDamage * 8.0 + wave * 1.25) * siegeCrowdMultiplier)
                                     .coerceAtLeast(10.0)
                                 siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
                                 siegeTarget.siegeRecoveryDelay = 4.5f
