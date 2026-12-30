@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Upgrade
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,6 +72,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -720,7 +722,7 @@ fun BattleScreen(
     onToggleCodexSheet: (Boolean) -> Unit,
     onOpenHub: (HubTab) -> Unit,
     onRestart: () -> Unit,
-    onExitToTitle: () -> Unit,
+    onExitToTitle: (Boolean) -> Unit,
     onDismissStoryIntro: () -> Unit = {},
     onConfirmBuild: () -> Unit = {},
     onClearPlacement: () -> Unit = {},
@@ -730,6 +732,7 @@ fun BattleScreen(
 ) {
     var resetSignal by remember { mutableIntStateOf(0) }
     var showMiniMap by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     var showSynergySheet by remember { mutableStateOf(false) }
     var inspectBuildType by remember { mutableStateOf<TowerType?>(null) }
     var showBuildPicker by remember { mutableStateOf(false) }
@@ -737,7 +740,7 @@ fun BattleScreen(
     val haptic = LocalHapticFeedback.current
     val selectedTower = snapshot.towers.firstOrNull { it.id == ui.selectedTowerId }
 
-    BackHandler { onExitToTitle() }
+    BackHandler { showExitConfirm = true }
 
     Column(
         modifier = Modifier
@@ -765,7 +768,7 @@ fun BattleScreen(
                     SmallActionPill(label = if (showMiniMap) "收图" else "小图", color = if (showMiniMap) JellyOrange else Color(0xFF6B8E5B), onClick = { showMiniMap = !showMiniMap }, testTag = "minimap_toggle_pill")
                     SmallActionPill(label = "${snapshot.speedMultiplier}x", color = if (snapshot.speedMultiplier > 1) JellyOrange else Color(0xFF66B856), onClick = onCycleSpeed, testTag = "speed_toggle_button")
                     IconButton(onClick = onToggleBgm, modifier = Modifier.size(36.dp).testTag("bgm_toggle_button")) { Icon(if (ui.bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, contentDescription = "背景音乐", tint = if (ui.bgmEnabled) JellyGreenDark else ChocoMuted, modifier = Modifier.size(17.dp)) }
-                    SmallActionPill(label = "退出", color = JellyRed, onClick = onExitToTitle, testTag = "exit_battle_pill")
+                    SmallActionPill(label = "退出", color = JellyRed, onClick = { showExitConfirm = true }, testTag = "exit_battle_pill")
                 }
             }
         }
@@ -1055,6 +1058,34 @@ fun BattleScreen(
             )
         }
     }
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("要结束这局吗？", fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("当前已到第 ${snapshot.wave} 波。要不要把它记入历史最佳？")
+                    Text("保留只记录本局波数，不会保存战场中的塔和怪物状态。", color = ChocoMuted, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showExitConfirm = false; onExitToTitle(true) }) {
+                    Text("保留波数并退出", color = JellyGreenDark, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { showExitConfirm = false; onExitToTitle(false) }) {
+                        Text("不保留", color = JellyRedDark)
+                    }
+                    TextButton(onClick = { showExitConfirm = false }) { Text("继续游戏", color = ChocoInk) }
+                }
+            },
+            containerColor = CreamPanel,
+            shape = RoundedCornerShape(22.dp)
+        )
+    }
+
 }
 
 @Composable
