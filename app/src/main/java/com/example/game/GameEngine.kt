@@ -237,13 +237,35 @@ class GameEngine(
         spawnQueue.clear()
         bossTypeQueue.clear()
         val formation = nextWaveFormation
+        val isBossWave = wave % 10 == 0
+        activeWaveEvent = if (!isBossWave && difficulty == DifficultyMode.ZOMBIE) {
+            val shouldEvent = wave == 3 || (wave >= 4 && Random.nextFloat() < 0.72f)
+            if (shouldEvent) listOf(
+                WaveEvent.ZOMBIE_HORDE_SURGE,
+                WaveEvent.ZOMBIE_NIGHT_RUSH,
+                WaveEvent.ZOMBIE_INFESTATION,
+                WaveEvent.ZOMBIE_SUPPLY_CACHE,
+                WaveEvent.ZOMBIE_BLOOD_MOON
+            ).random() else WaveEvent.NONE
+        } else if (!isBossWave) {
+            val shouldEvent = wave == 3 || (wave >= 4 && Random.nextFloat() < 0.62f)
+            if (shouldEvent) WaveEvent.entries.filter {
+                it != WaveEvent.NONE && it !in setOf(
+                    WaveEvent.ZOMBIE_HORDE_SURGE, WaveEvent.ZOMBIE_NIGHT_RUSH,
+                    WaveEvent.ZOMBIE_INFESTATION, WaveEvent.ZOMBIE_SUPPLY_CACHE,
+                    WaveEvent.ZOMBIE_BLOOD_MOON
+                )
+            }.random() else WaveEvent.NONE
+        } else WaveEvent.NONE
         val baseCount = BalanceFormulas.monsterCountForWave(wave)
         val count = when (difficulty) {
             DifficultyMode.SIEGE -> (baseCount * 1.55f).roundToInt().coerceAtLeast(baseCount + 8)
-            DifficultyMode.ZOMBIE -> (baseCount * 1.70f).roundToInt().coerceAtLeast(baseCount + 10)
+            DifficultyMode.ZOMBIE -> {
+                val hordeMult = if (activeWaveEvent == WaveEvent.ZOMBIE_HORDE_SURGE) 2.0f else 1.70f
+                (baseCount * hordeMult).roundToInt().coerceAtLeast(baseCount + 10)
+            }
             else -> baseCount
         }
-        val isBossWave = wave % 10 == 0
         val shieldMinWave = shieldMonsterMinWave(difficulty)
         val bossCountForWave = rollWaveBossCount(wave)
         val bossTypes = pickBossTypesForWave(wave, bossCountForWave)
@@ -332,12 +354,6 @@ class GameEngine(
                 isLarge = true
             )
         } else {
-            val shouldEvent = wave == 3 || (wave >= 4 && Random.nextFloat() < 0.62f)
-            activeWaveEvent = if (shouldEvent) {
-                WaveEvent.entries.filter { it != WaveEvent.NONE }.random()
-            } else {
-                WaveEvent.NONE
-            }
             onSfx(GameSfx.WAVE_START)
             if (activeWaveEvent != WaveEvent.NONE) {
                 showBossBanner("${activeWaveEvent.emoji} ${activeWaveEvent.displayName} · ${activeWaveEvent.shortDesc}", 3.0f)
@@ -355,6 +371,25 @@ class GameEngine(
                     WaveEvent.TREASURE_GOBLIN -> {
                         spawnMonster(MonsterKind.FAST, pathIndex = 0, hpScale = 2.9, isTreasure = true)
                         spawnFloatingText(spawns.first().first + 0.5f, spawns.first().second + 0.1f, "🎁 闪光宝箱兔现身!", 0xFFEC4899, true)
+                    }
+                    WaveEvent.ZOMBIE_SUPPLY_CACHE -> {
+                        gold += 90
+                        totalGoldEarned += 90
+                        waveGoldEarned += 90
+                        if (plantFood < 5) plantFood++
+                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "📦 幸存者补给 +90金币 · 能量豆+1", 0xFF4ADE80, true)
+                    }
+                    WaveEvent.ZOMBIE_HORDE_SURGE -> {
+                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🧟 多路尸潮正在逼近！", 0xFF84CC16, true)
+                    }
+                    WaveEvent.ZOMBIE_NIGHT_RUSH -> {
+                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🌑 快尸暴走！减速与范围控制就位！", 0xFF94A3B8, true)
+                    }
+                    WaveEvent.ZOMBIE_INFESTATION -> {
+                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "☣️ 尸体将吸引更多感染者啃食！", 0xFF84CC16, true)
+                    }
+                    WaveEvent.ZOMBIE_BLOOD_MOON -> {
+                        spawnFloatingText(map.cols * 0.5f, map.rows * 0.35f, "🩸 变异体活动增强！优先击杀特殊感染者！", 0xFFEF4444, true)
                     }
                     else -> {
                         val mainSpawn = spawns.first()
@@ -1799,7 +1834,11 @@ class GameEngine(
 
             val curTile = mPath[m.progress.toInt().coerceIn(0, mPath.lastIndex)]
             val conveyorMult = map.conveyorTiles[curTile]?.speedMult ?: 1f
-            val slowEventMult = if (activeWaveEvent == WaveEvent.SLOW_MO) 0.75f else 1f
+            val slowEventMult = when (activeWaveEvent) {
+                WaveEvent.SLOW_MO -> 0.75f
+                WaveEvent.ZOMBIE_NIGHT_RUSH -> 1.18f
+                else -> 1f
+            }
             // Zombie-only corpse terrain: infected allies surge through a brute's corrosive remains.
             // The bonus is a single capped multiplier, regardless of overlapping corrosion pools.
             val corrosionSurge = if (
@@ -3625,10 +3664,11 @@ class GameEngine(
             val feeders = monsters
                 .filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 1.65f }
                 .sortedBy { hypot(it.x - monster.x, it.y - monster.y) }
-                .take(4)
+                .take(if (activeWaveEvent == WaveEvent.ZOMBIE_INFESTATION) 6 else 4)
             feeders.forEach { zombie ->
-                zombie.hp = (zombie.hp + zombie.maxHp * 0.035).coerceAtMost(zombie.maxHp)
-                zombie.frenzyTimer = maxOf(zombie.frenzyTimer, 1.6f)
+                val feedRatio = if (activeWaveEvent == WaveEvent.ZOMBIE_INFESTATION) 0.055 else 0.035
+                zombie.hp = (zombie.hp + zombie.maxHp * feedRatio).coerceAtMost(zombie.maxHp)
+                zombie.frenzyTimer = maxOf(zombie.frenzyTimer, if (activeWaveEvent == WaveEvent.ZOMBIE_INFESTATION) 2.0f else 1.6f)
             }
             if (feeders.isNotEmpty()) {
                 rings.add(RingEffect(nextId(), monster.x, monster.y, 1.7f, 0xFF84CC16, 0.30f, 0.30f))
