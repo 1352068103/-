@@ -204,7 +204,11 @@ class GameEngine(
         bossTypeQueue.clear()
         val formation = nextWaveFormation
         val baseCount = BalanceFormulas.monsterCountForWave(wave)
-        val count = if (difficulty == DifficultyMode.SIEGE) (baseCount * 1.55f).roundToInt().coerceAtLeast(baseCount + 8) else baseCount
+        val count = when (difficulty) {
+            DifficultyMode.SIEGE -> (baseCount * 1.55f).roundToInt().coerceAtLeast(baseCount + 8)
+            DifficultyMode.ZOMBIE -> (baseCount * 1.70f).roundToInt().coerceAtLeast(baseCount + 10)
+            else -> baseCount
+        }
         val isBossWave = wave % 10 == 0
         val shieldMinWave = shieldMonsterMinWave(difficulty)
         val bossCountForWave = rollWaveBossCount(wave)
@@ -1111,6 +1115,7 @@ class GameEngine(
                 // shield and elite formations keep pressure between those extremes.
                 val baseInterval = when {
                     difficulty == DifficultyMode.SIEGE -> 0.28f
+                    difficulty == DifficultyMode.ZOMBIE -> if (kind == MonsterKind.SWARM || kind == MonsterKind.FAST) 0.19f else 0.27f
                     kind == MonsterKind.SWARM -> 0.23f
                     wave % 10 == 0 -> 0.54f
                     nextWaveFormation == WaveFormation.RUSH_SWARM -> 0.29f
@@ -1125,7 +1130,12 @@ class GameEngine(
                     3 -> 0.78f
                     else -> 0.72f
                 }
-                spawnTimer = baseInterval * multiScale * if (difficulty == DifficultyMode.SIEGE) 0.78f else 1f
+                val modeInterval = when (difficulty) {
+                    DifficultyMode.SIEGE -> 0.78f
+                    DifficultyMode.ZOMBIE -> 0.72f
+                    else -> 1f
+                }
+                spawnTimer = baseInterval * multiScale * modeInterval
             }
         }
 
@@ -3427,6 +3437,22 @@ class GameEngine(
             spawnFloatingText(monster.x, monster.y - 0.65f, "${kills}杀! 免费5抽!", 0xFFFFD83B, true)
         }
 
+        // Zombie apocalypse: nearby undead briefly feed on fallen corpses.
+        if (difficulty == DifficultyMode.ZOMBIE) {
+            val feeders = monsters
+                .filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 1.65f }
+                .sortedBy { hypot(it.x - monster.x, it.y - monster.y) }
+                .take(4)
+            feeders.forEach { zombie ->
+                zombie.hp = (zombie.hp + zombie.maxHp * 0.035).coerceAtMost(zombie.maxHp)
+                zombie.frenzyTimer = maxOf(zombie.frenzyTimer, 1.6f)
+            }
+            if (feeders.isNotEmpty()) {
+                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.7f, 0xFF84CC16, 0.30f, 0.30f))
+                spawnFloatingText(monster.x, monster.y - 0.25f, "☣ 啃食尸体!", 0xFF84CC16)
+            }
+        }
+
         // TALISMAN (星星塔): refunds 40% cooldown on kill!
         if (killer != null && killer.type == TowerType.TALISMAN) {
             killer.cooldown *= 0.60f
@@ -3813,6 +3839,7 @@ class GameEngine(
             DifficultyMode.CHALLENGE -> 7
             DifficultyMode.INFERNO -> 12
             DifficultyMode.SIEGE -> 8
+            DifficultyMode.ZOMBIE -> 7
         }
 
         internal fun typedShieldMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
@@ -3827,6 +3854,7 @@ class GameEngine(
             DifficultyMode.CHALLENGE -> 9
             DifficultyMode.INFERNO -> 14
             DifficultyMode.SIEGE -> 10
+            DifficultyMode.ZOMBIE -> 9
         }
 
         internal fun rollWaveBossCount(wave: Int, random: Random = Random.Default): Int {
