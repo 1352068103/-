@@ -854,7 +854,12 @@ enum class WaveEvent(
     CRIT_PARTY("暴击派对", "🔥", "全场暴击+25% 暴伤+35%", 0xFFEF4444),
     TREASURE_GOBLIN("宝箱兔来袭", "🎁", "击杀闪光宝藏兔爆金币+装备+1抽!", 0xFFEC4899),
     SLOW_MO("寒流时刻", "❄️", "全场怪物移速 -25%", 0xFF06B6D4),
-    CANDY_RAIN("补给空投", "🍬", "送 1 颗能量豆 + 2 颗大阳光球", 0xFF22C55E)
+    CANDY_RAIN("补给空投", "🍬", "送 1 颗能量豆 + 2 颗大阳光球", 0xFF22C55E),
+    ZOMBIE_HORDE_SURGE("尸潮突破", "🧟", "本波丧尸数量额外 +22%，分多路持续压迫", 0xFF65A30D),
+    ZOMBIE_NIGHT_RUSH("黑夜暴走", "🌑", "感染者移动速度 +18%，优先拦截快尸", 0xFF475569),
+    ZOMBIE_INFESTATION("腐化滋生", "☣️", "丧尸啃食尸体时恢复量提高，附近感染者更多", 0xFF84CC16),
+    ZOMBIE_SUPPLY_CACHE("幸存者补给", "📦", "获得 90 金币与 1 颗能量豆", 0xFF22C55E),
+    ZOMBIE_BLOOD_MOON("血月变异", "🩸", "尖啸者与腐烂巨尸出现率提高", 0xFFB91C1C)
 }
 
 data class ActiveSynergy(
