@@ -1602,7 +1602,9 @@ class GameEngine(
                 if (siegeTarget != null) {
                     val distance = hypot(siegeTarget.gx + 0.5f - m.x, siegeTarget.gy + 0.5f - m.y)
                     if (distance <= 1.18f) {
-                        m.siegeAttackCooldown -= dt
+                        // Slow effects also weaken siege pressure: slowed monsters wind up attacks more slowly.
+                        val siegeAttackRate = 1f - m.slowAmount.coerceIn(0f, 0.72f) * 0.65f
+                        m.siegeAttackCooldown -= dt * siegeAttackRate
                         if (m.siegeAttackCooldown <= 0f) {
                             // A tower can only receive one siege hit every 0.85s, even when surrounded.
                             // This caps visible hit spam while allowing several attackers to share pressure.
