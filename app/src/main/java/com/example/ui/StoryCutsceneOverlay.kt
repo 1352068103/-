@@ -257,10 +257,13 @@ fun StoryCutsceneOverlay(
     val villainEntry = remember(chapter.mapId) { Animatable(0f) }
     val powerBurst = remember(chapter.mapId) { Animatable(0f) }
     val shakeAnim = remember(chapter.mapId) { Animatable(0f) }
+    // Short visual punctuation for invasion and rally beats.
+    val impactPulse = remember(chapter.mapId) { Animatable(0f) }
 
     LaunchedEffect(chapter.mapId, sceneIndex) {
         when (sceneIndex) {
             0 -> {
+                impactPulse.snapTo(0f)
                 carrotEntry.snapTo(0f)
                 villainEntry.snapTo(0f)
                 powerBurst.snapTo(0f)
@@ -278,10 +281,14 @@ fun StoryCutsceneOverlay(
                     animationSpec = spring(dampingRatio = 0.52f, stiffness = 220f)
                 )
                 // Quick comic impact shake
+                impactPulse.snapTo(1f)
                 shakeAnim.snapTo(1f)
+                impactPulse.animateTo(0f, tween(520, easing = FastOutSlowInEasing))
                 shakeAnim.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
             }
             else -> {
+                impactPulse.snapTo(0.72f)
+                impactPulse.animateTo(0f, tween(760, easing = FastOutSlowInEasing))
                 carrotEntry.snapTo(1f)
                 villainEntry.snapTo(1f)
                 powerBurst.snapTo(0f)
@@ -485,6 +492,25 @@ fun StoryCutsceneOverlay(
                         )
                     }
                 }
+            }
+
+            // Expanding shockwave punctuates the invasion and rally scenes.
+            if (impactPulse.value > 0.01f) {
+                val center = if (sceneIndex == 1) Offset(w * 0.76f, h * 0.43f)
+                    else Offset(w * 0.25f, h * 0.44f)
+                val progress = 1f - impactPulse.value
+                drawCircle(
+                    color = Color.White.copy(alpha = impactPulse.value * 0.48f),
+                    radius = 28f + progress * maxOf(w, h) * 0.34f,
+                    center = center,
+                    style = Stroke(width = 3f + impactPulse.value * 5f)
+                )
+                drawCircle(
+                    color = accent.copy(alpha = impactPulse.value * 0.18f),
+                    radius = 18f + progress * maxOf(w, h) * 0.24f,
+                    center = center,
+                    style = Stroke(width = 8f * impactPulse.value)
+                )
             }
 
             // Soft stage ground shadow ellipses under characters
