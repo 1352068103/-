@@ -41,7 +41,13 @@ class GameEngine(
             "horde_advanced" -> zombieHordeStudy && zombieHordeMastery
             else -> zombieFortificationStudy && zombieFortificationMastery
         }
-        if (alreadyOwned || zombieEvolutionPoints < cost) return false
+        val prerequisiteMet = when (id) {
+            "infection_advanced" -> zombieInfectionStudy
+            "horde_advanced" -> zombieHordeStudy
+            "fortification_advanced" -> zombieFortificationStudy
+            else -> true
+        }
+        if (!prerequisiteMet || alreadyOwned || zombieEvolutionPoints < cost) return false
         zombieEvolutionPoints -= cost
         when (id) {
             "infection" -> zombieInfectionStudy = true
