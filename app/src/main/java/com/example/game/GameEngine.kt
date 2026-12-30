@@ -1966,7 +1966,7 @@ class GameEngine(
         if (m.isSummoned || m.hp <= 0.0) return
         val nearby = monsters.filter {
             it.id != m.id && it.hp > 0.0 && it.bossType == null && it.pathIndex == m.pathIndex &&
-                hypot(it.x - m.x, it.y - m.y) <= 2.2f
+                hypot(it.x - m.x, it.y - m.y) <= if (difficulty == DifficultyMode.ZOMBIE && m.isZombieArmoredKing) 3.0f else 2.2f
         }
         when (m.kind) {
             MonsterKind.FAST -> {
