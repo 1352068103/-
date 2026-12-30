@@ -93,13 +93,11 @@ fun GameMapCanvas(
     activeCarrotOutfit: com.example.game.CarrotOutfit = com.example.game.CarrotOutfitCatalog.DEFAULT,
     resetSignal: Int,
     showMiniMap: Boolean = false,
-    onTileTap: (Int, Int) -> Unit,
-    onTileLongPress: (Int, Int) -> Unit = { _, _ -> },
+    onTileTap: (Int, Int, Offset) -> Unit,
     onSunTap: (Float, Float) -> Boolean = { _, _ -> false },
     modifier: Modifier = Modifier
 ) {
     val latestOnTileTap by rememberUpdatedState(onTileTap)
-    val latestOnTileLongPress by rememberUpdatedState(onTileLongPress)
     val latestOnSunTap by rememberUpdatedState(onSunTap)
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember(resetSignal, snapshot.map.id) { mutableFloatStateOf(1.0f) }
@@ -281,16 +279,7 @@ fun GameMapCanvas(
                             val gx = wx.toInt()
                             val gy = wy.toInt()
                             if (gx in 0 until map.cols && gy in 0 until map.rows) {
-                                latestOnTileTap(gx, gy)
-                            }
-                        },
-                        onLongPress = { offset ->
-                            val originX = (canvasSize.width - worldW) * 0.5f + panX
-                            val originY = (canvasSize.height - worldH) * 0.5f + panY
-                            val gx = ((offset.x - originX) / tileW).toInt()
-                            val gy = ((offset.y - originY) / tileH).toInt()
-                            if (gx in 0 until map.cols && gy in 0 until map.rows) {
-                                latestOnTileLongPress(gx, gy)
+                                latestOnTileTap(gx, gy, offset)
                             }
                         }
                     )
