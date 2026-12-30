@@ -781,6 +781,28 @@ fun BattleScreen(
                         enabled = !snapshot.zombieFortificationStudy && snapshot.zombieEvolutionPoints >= 3,
                         modifier = Modifier.fillMaxWidth().testTag("zombie_tech_fortification")
                     ) { Text(if (snapshot.zombieFortificationStudy) "已解锁 ✓" else "研究解锁 · 3 🧬") }
+                    Text("🧬 深度专精 · 进阶研究", style = MaterialTheme.typography.titleMedium)
+                    Text("☣ 感染学·再生共生 · 3样本", style = MaterialTheme.typography.titleSmall)
+                    Text("治疗冷却进一步缩短至3.2秒，最多治疗5只，治疗与护盾效果继续增强。")
+                    TextButton(
+                        onClick = { engine.purchaseZombieTech("infection_advanced") },
+                        enabled = snapshot.zombieInfectionStudy && !snapshot.zombieInfectionMastery && snapshot.zombieEvolutionPoints >= 3,
+                        modifier = Modifier.fillMaxWidth().testTag("zombie_tech_infection_advanced")
+                    ) { Text(if (snapshot.zombieInfectionMastery) "已专精 ✓" else if (!snapshot.zombieInfectionStudy) "需要先解锁感染学" else "进阶研究 · 3 🧬") }
+                    Text("📢 群体行为·尸潮统御 · 3样本", style = MaterialTheme.typography.titleSmall)
+                    Text("号令范围扩大至4.7格，最多影响9只感染者，普通冲刺持续2.2秒。")
+                    TextButton(
+                        onClick = { engine.purchaseZombieTech("horde_advanced") },
+                        enabled = snapshot.zombieHordeStudy && !snapshot.zombieHordeMastery && snapshot.zombieEvolutionPoints >= 3,
+                        modifier = Modifier.fillMaxWidth().testTag("zombie_tech_horde_advanced")
+                    ) { Text(if (snapshot.zombieHordeMastery) "已专精 ✓" else if (!snapshot.zombieHordeStudy) "需要先解锁群体行为" else "进阶研究 · 3 🧬") }
+                    Text("🛡️ 末日工事·堡垒核心 · 4样本", style = MaterialTheme.typography.titleSmall)
+                    Text("核心受到的伤害降低35%，每次至少受到1点伤害。")
+                    TextButton(
+                        onClick = { engine.purchaseZombieTech("fortification_advanced") },
+                        enabled = snapshot.zombieFortificationStudy && !snapshot.zombieFortificationMastery && snapshot.zombieEvolutionPoints >= 4,
+                        modifier = Modifier.fillMaxWidth().testTag("zombie_tech_fortification_advanced")
+                    ) { Text(if (snapshot.zombieFortificationMastery) "已专精 ✓" else if (!snapshot.zombieFortificationStudy) "需要先解锁末日工事" else "进阶研究 · 4 🧬") }
                 }
             },
             confirmButton = {
