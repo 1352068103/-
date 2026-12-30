@@ -707,6 +707,7 @@ data class Monster(
     val skillMaxCooldown: Float = 0f,
     var spawnAge: Float = 0f,
     var frenzyTimer: Float = 0f,
+    var zombieAuraCooldown: Float = 3.0f,
     var damageReductionTimer: Float = 0f,
     var warlordBoosted: Boolean = false,
     var siegeAttackCooldown: Float = 0.65f,
