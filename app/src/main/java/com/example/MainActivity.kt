@@ -200,7 +200,7 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onToggleCodexSheet = { viewModel.playClick(); viewModel.toggleCodexSheet(it) },
                             onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
                             onRestart = { viewModel.playClick(); viewModel.startNewGame(snapshot.map.id, ui.selectedDifficulty) },
-                            onExitToTitle = { viewModel.playClick(); viewModel.goToTitle() },
+                            onExitToTitle = { keepWave -> viewModel.playClick(); viewModel.exitToTitle(keepWave) },
                             onDismissStoryIntro = { viewModel.playClick(); viewModel.dismissStoryIntro() },
                             onConfirmBuild = { viewModel.playClick(); viewModel.confirmPendingBuild() },
                             onClearPlacement = { viewModel.playClick(); viewModel.clearPlacement() },
