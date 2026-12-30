@@ -2876,6 +2876,11 @@ class GameEngine(
             monster.armorShred = maxOf(monster.armorShred, (0.25f * shatterEvo).coerceAtMost(0.60f))
         }
 
+        // Last line of defense: missing core health converts into a capped tower damage surge.
+        val zombieLastStandBonus = if (difficulty == DifficultyMode.ZOMBIE && maxCoreHp > 0) {
+            ((1.0 - coreHp.toDouble() / maxCoreHp.toDouble()).coerceIn(0.0, 1.0) * 0.75)
+        } else 0.0
+        finalDmg *= (1.0 + zombieLastStandBonus)
         val (remainingDmg, hitShield) = absorbByShield(monster, finalDmg, dmgType)
         finalDmg = if (remainingDmg.isFinite() && remainingDmg > 0.0) remainingDmg else 0.0
         // Cataclysm monsters are durable, but tower hits must remain visibly meaningful.
@@ -3564,7 +3569,7 @@ class GameEngine(
             spawnFloatingText(monster.x, monster.y - 0.65f, "${kills}杀! 免费5抽!", 0xFFFFD83B, true)
         }
 
-        // Zombie apocalypse: nearby undead briefly feed on fallen corpses.
+        // Mutated infected yield research samples when eliminated.\n        if (difficulty == DifficultyMode.ZOMBIE && !monster.isSummoned) {\n            val samples = when {\n                monster.isRottingBrute -> 2\n                monster.isZombieScreamer -> 1\n                else -> 0\n            }\n            if (samples > 0) {\n                zombieEvolutionPoints += samples\n                rings.add(RingEffect(nextId(), monster.x, monster.y, 1.15f, 0xFF67E8F9, 0.36f, 0.36f))\n                spawnFloatingText(monster.x, monster.y - 0.55f, "🧬 研究样本 +$samples", 0xFF67E8F9, true)\n            }\n        }\n\n        // Zombie apocalypse: nearby undead briefly feed on fallen corpses.
         if (difficulty == DifficultyMode.ZOMBIE) {
             val feeders = monsters
                 .filter { it.hp > 0.0 && it.id != monster.id && hypot(it.x - monster.x, it.y - monster.y) <= 1.65f }
