@@ -280,8 +280,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         engine.reset(mapDef, difficulty, startingRelics = startingGoldenRelics)
         audioEngine.setTrack(mapDef.theme.bgmTrack)
-        if (difficulty == DifficultyMode.SIEGE) {
-            showToast("☠️ 灾厄长征开启！敌军数量+55%，怪物会主动攻击防御塔！")
+        when (difficulty) {
+            DifficultyMode.SIEGE -> showToast("☠️ 灾厄长征开启！敌军数量+55%，怪物会主动攻击防御塔！")
+            DifficultyMode.ZOMBIE -> showToast("☣ 末日尸潮开启！尸群数量+70%，附近丧尸会啃食尸体恢复生命！")
+            else -> Unit
         }
         if (startingGoldenRelics.isNotEmpty()) {
             val names = startingGoldenRelics.take(2).joinToString("、") { it.name }
@@ -298,7 +300,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 selectedCategory = TowerCategory.ATTACK,
                 showRelicSheet = false,
                 showCodexSheet = false,
-                showStoryIntro = true
+                showStoryIntro = difficulty != DifficultyMode.ZOMBIE
             )
         }
         refreshSnapshot()
