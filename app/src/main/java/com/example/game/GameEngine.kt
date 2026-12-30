@@ -2024,14 +2024,9 @@ class GameEngine(
                         .filter { hypot((it.gx - tower.gx).toFloat(), (it.gy - tower.gy).toFloat()) <= radius }
                         .sortedBy { it.durability / it.maxDurability.coerceAtLeast(1.0) }
                         .forEach { ally ->
-                            // Healing must not make a tower an immortal barricade while monsters are actively sieging it.
-                            // Two high-level healers can otherwise out-repair the shared 0.85s siege-hit gate.
-                            val underSiege = difficulty == DifficultyMode.SIEGE && monsters.any { monster ->
-                                monster.hp > 0.0 &&
-                                    hypot(monster.x - (ally.gx + 0.5f), monster.y - (ally.gy + 0.5f)) <= 1.18f
-                            }
-                            val siegeHealMultiplier = if (underSiege) 0.25 else 1.0
-                            val heal = (16.0 + tower.level * 2.0) * dt * siegeHealMultiplier
+                            // Full Healer Bell repair is preserved; independent monster siege attacks
+                            // now provide the counter-pressure against barricade stall strategies.
+                            val heal = (16.0 + tower.level * 2.0) * dt
                             ally.durability = (ally.durability + heal).coerceAtMost(ally.maxDurability)
                         }
                 }
