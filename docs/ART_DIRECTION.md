@@ -41,6 +41,15 @@ All maps share the same camera, tile scale, lighting, road readability, and buil
 - Snow valley: ice blue and snow white, pines, snowdrifts and crystals.
 - Lava ruins: muted dark ochre and rock gray, rune stones, crystal clusters and restrained embers.
 
+### Biome signature details
+- Orchard: keep the grass lively with tiny white daisies, leaf tufts, and occasional fallen apples. Orchard trees retain glossy red/gold fruit.
+- Desert: use wind-carved sand strokes, warm pebble chips, and sparse miniature succulents. Trees use muted sage/olive crowns with golden date-like fruit; avoid lush lawn details.
+- Snow valley: use pale ice glints, small faceted crystals, and soft snow patches. Trees carry white snow caps and cool blue fruit/crystal accents; avoid green grass tufts.
+- Sakura courtyard: use drifting pink petal clusters, tiny blossom rosettes, and restrained teal ground leaves. Trees carry brighter blossom clusters rather than orchard fruit.
+- Lava ruins: use dark basalt chips, thin contained lava seams, and a few warm ember points. Trees use muted olive foliage with small glowing ember accents; keep glow subtle so roads and enemies remain readable.
+- Decoration is deterministic per tile and must stay within its existing empty, non-road, non-occupied tile. Never draw over path corridors, tower footprints, tactical terrain labels, or obstacle silhouettes.
+- Every biome uses the same camera, scale, upper-left light direction, and outline language. Distinction comes from material, motif, and restrained accent color, not from changing gameplay geometry.
+
 ## 5. Tower asset system
 Each tower is assembled from a ground shadow, base, body, attack mechanism, decorative details, and animation anchors. Upgrades must change recognizable parts or mechanisms, not merely scale the sprite or add particles.
 - Bottle Cannon: glass bottle, cork, visible colored core.
