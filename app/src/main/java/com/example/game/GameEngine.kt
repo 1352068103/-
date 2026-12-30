@@ -261,7 +261,7 @@ class GameEngine(
         val count = when (difficulty) {
             DifficultyMode.SIEGE -> (baseCount * 1.55f).roundToInt().coerceAtLeast(baseCount + 8)
             DifficultyMode.ZOMBIE -> {
-                val hordeMult = if (activeWaveEvent == WaveEvent.ZOMBIE_HORDE_SURGE) 2.0f else 1.70f
+                val hordeMult = if (activeWaveEvent == WaveEvent.ZOMBIE_HORDE_SURGE) 2.07f else 1.70f
                 (baseCount * hordeMult).roundToInt().coerceAtLeast(baseCount + 10)
             }
             else -> baseCount
@@ -1369,10 +1369,10 @@ class GameEngine(
         var goldMult = kind.goldMult
         val isRottingBrute = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.ELITE && !isSummoned && wave >= 8 &&
-            Random.nextFloat() < 0.22f
+            Random.nextFloat() < if (activeWaveEvent == WaveEvent.ZOMBIE_BLOOD_MOON) 0.34f else 0.22f
         val isZombieScreamer = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.FAST && !isSummoned && wave >= 6 &&
-            Random.nextFloat() < 0.18f
+            Random.nextFloat() < if (activeWaveEvent == WaveEvent.ZOMBIE_BLOOD_MOON) 0.28f else 0.18f
         if (isZombieScreamer) {
             hpMult *= 1.85
             armorMult *= 1.12
