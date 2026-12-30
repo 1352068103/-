@@ -79,8 +79,7 @@ jobs:
 
   build-apk:
     name: Build and upload APK
-    # PRs stop after unit tests. Only main/master pushes and manual runs build an APK.
-    if: github.event_name != 'pull_request'
+    # Build a debug APK for pull requests too, so visual/gameplay changes are install-testable.
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 20
