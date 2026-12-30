@@ -68,15 +68,21 @@ object BalanceFormulas {
 
     fun goldPerKill(wave: Int, kind: MonsterKind, goldBonusPct: Float): Int {
         val base = 1.85 + ln(1.0 + wave * 0.7) * 1.10 + (wave * 0.08).coerceAtMost(9.5)
-        val raw = base * kind.goldMult * (1f + goldBonusPct)
+        val eliteBonus = if (kind == MonsterKind.ELITE) 1.20 else 1.0
+        val bossBonus = if (kind == MonsterKind.BOSS) 1.25 else 1.0
+        val raw = base * kind.goldMult * (1f + goldBonusPct) * 1.15 * eliteBonus * bossBonus
         return raw.roundToInt().coerceAtLeast(1)
     }
 
     fun waveClearGold(wave: Int): Int {
         val bonus = 12.0 + ln(1.0 + wave) * 6.8 + (wave * 0.50).coerceAtMost(60.0)
         val bossBonus = if (wave % 10 == 0) 36.0 else 0.0
-        return (bonus + bossBonus).roundToInt()
+        return ((bonus + bossBonus) * 1.15).roundToInt()
     }
+
+    /** Small cash-back for reaching a ten-level specialization milestone. */
+    fun evolutionMilestoneGold(level: Int): Int =
+        if (level > 0 && level % 10 == 0) 25 + level * 5 else 0
 
     fun upgradeCost(type: TowerType, currentLevel: Int): Int {
         val isCheap = type.cost <= 80
