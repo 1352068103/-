@@ -1068,6 +1068,41 @@ internal fun DrawScope.drawMonsterFancy(
         }
     }
 
+    // Zombie elite telegraphs: each mutation has a distinct readable battlefield tell.
+    if (m.isZombieExploder && boss == null) {
+        val pulse = (sin(tick * 0.30) * 0.5 + 0.5).toFloat()
+        val danger = Color(0xFFFF7043)
+        drawCircle(color = danger.copy(alpha = 0.10f + pulse * 0.12f), radius = r * (1.42f + pulse * 0.10f), center = Offset(cx, cyHop))
+        drawCircle(color = danger.copy(alpha = 0.55f + pulse * 0.35f), radius = r * (1.42f + pulse * 0.10f), center = Offset(cx, cyHop), style = Stroke(width = (2.0f + pulse * 1.8f).coerceAtLeast(1.5f)))
+        towerBadgePaint.color = android.graphics.Color.rgb(255, 224, 180)
+        towerBadgePaint.textSize = (r * 0.72f).coerceIn(16f, 30f)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
+        drawContext.canvas.nativeCanvas.drawText("!", cx, cyHop - r * 1.30f, towerBadgePaint)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
+    }
+    if (m.isZombieBroodmother && boss == null) {
+        val pulse = (sin(tick * 0.18) * 0.5 + 0.5).toFloat()
+        drawCircle(color = Color(0xFFD8A4E8).copy(alpha = 0.10f + pulse * 0.10f), radius = r * 1.32f, center = Offset(cx, cyHop))
+        drawCircle(color = Color(0xFFD8A4E8).copy(alpha = 0.45f + pulse * 0.30f), radius = r * 1.32f, center = Offset(cx, cyHop), style = Stroke(width = 2.4f))
+        towerBadgePaint.color = android.graphics.Color.WHITE
+        towerBadgePaint.textSize = (r * 0.52f).coerceIn(12f, 22f)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
+        drawContext.canvas.nativeCanvas.drawText("卵 " + m.zombieBroodHatches + "/3", cx, cyHop - r * 1.28f, towerBadgePaint)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
+    }
+    if (m.isZombieArmoredKing && boss == null) {
+        val kingColor = Color(0xFFB8A6FF)
+        val active = m.damageReductionTimer > 0f
+        val pulse = (sin(tick * 0.20) * 0.5 + 0.5).toFloat()
+        drawCircle(color = kingColor.copy(alpha = if (active) 0.12f + pulse * 0.10f else 0.06f), radius = r * (if (active) 1.72f else 1.38f), center = Offset(cx, cyHop))
+        drawCircle(color = kingColor.copy(alpha = if (active) 0.78f else 0.42f), radius = r * (if (active) 1.72f else 1.38f), center = Offset(cx, cyHop), style = Stroke(width = if (active) 4.0f else 2.0f))
+        towerBadgePaint.color = android.graphics.Color.rgb(225, 215, 255)
+        towerBadgePaint.textSize = (r * 0.62f).coerceIn(14f, 26f)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
+        drawContext.canvas.nativeCanvas.drawText(if (active) "♛" else "👑", cx, cyHop - r * 1.34f, towerBadgePaint)
+        towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
+    }
+
     // One clear shield outline only; the stacked bars below carry the exact shield types.
     val shieldOutline = when {
         m.trueShield > 0.0 -> Color(0xFFFDE68A)
