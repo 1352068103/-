@@ -1355,10 +1355,10 @@ class GameEngine(
         var goldMult = kind.goldMult
         val isRottingBrute = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.ELITE && !isSummoned && wave >= 8 &&
-            Random.nextFloat() < if (activeWaveEvent == WaveEvent.ZOMBIE_BLOOD_MOON) 0.34f else 0.22f
+            Random.nextFloat() < 0.22f
         val isZombieScreamer = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.FAST && !isSummoned && wave >= 6 &&
-            Random.nextFloat() < if (activeWaveEvent == WaveEvent.ZOMBIE_BLOOD_MOON) 0.28f else 0.18f
+            Random.nextFloat() < 0.18f
         val isZombieExploder = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.FAST && !isSummoned && wave >= 7 &&
             !isZombieScreamer && Random.nextFloat() < 0.12f
