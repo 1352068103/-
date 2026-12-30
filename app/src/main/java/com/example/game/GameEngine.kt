@@ -1165,6 +1165,13 @@ class GameEngine(
             z.tickTimer -= dt
             val doTick = z.tickTimer <= 0f
             if (doTick) z.tickTimer = 0.40f
+            if (z.kind == GroundZoneKind.CORROSION) {
+                towers.filter {
+                    hypot(it.gx + 0.5f - z.x, it.gy + 0.5f - z.y) <= z.radius
+                }.forEach { tower ->
+                    tower.corrosionTimer = maxOf(tower.corrosionTimer, 0.65f)
+                }
+            }
             val affected = monsters.filter { it.hp > 0.0 && hypot(it.x - z.x, it.y - z.y) <= z.radius }
             val zoneOwner = if (doTick) towers.firstOrNull { t -> t.id == z.ownerTowerId } else null
             val zonePierce = if (z.kind == GroundZoneKind.MUD && zoneOwner != null) computeTowerStats(zoneOwner).pierce else 0f
@@ -1281,6 +1288,14 @@ class GameEngine(
         val magicResistMult = bossType?.magicResistMult ?: kind.magicResistMult
         var speedMult = bossType?.speedMult ?: kind.speedMult
         var goldMult = kind.goldMult
+        val isRottingBrute = difficulty == DifficultyMode.ZOMBIE &&
+            kind == MonsterKind.ELITE && !isSummoned && wave >= 8 &&
+            Random.nextFloat() < 0.22f
+        if (isRottingBrute) {
+            hpMult *= 3.2
+            armorMult *= 1.30
+            speedMult *= 0.52f
+        }
 
         val typedMinWave = typedShieldMinWave(difficulty)
         val trueEliteMinWave = trueShieldEliteMinWave(difficulty)
@@ -1390,9 +1405,15 @@ class GameEngine(
                 tileAttackCooldown = if (bossType != null) 1.8f else 0f,
                 lapsRemaining = extraLaps,
                 maxLaps = maxLaps,
-                isTreasure = isTreasure
+                isTreasure = isTreasure,
+                isZombieInfected = difficulty == DifficultyMode.ZOMBIE,
+                isRottingBrute = isRottingBrute
             )
         )
+        if (isRottingBrute) {
+            rings.add(RingEffect(nextId(), sx, sy, 1.65f, 0xFF9BC53D, 0.65f, 0.65f))
+            spawnFloatingText(sx, sy - 0.65f, "☣ 腐烂巨尸！", 0xFFB7D94B, true)
+        }
     }
 
     private fun absorbByShield(monster: Monster, rawDmg: Double, type: DamageType): Pair<Double, Boolean> {
@@ -2077,7 +2098,11 @@ class GameEngine(
             }
             if (tower.sealTimer > 0f) continue
             if (obstacles.any { it.gx == tower.gx && it.gy == tower.gy }) continue
-            val stats = computeTowerStats(tower)
+            tower.corrosionTimer = (tower.corrosionTimer - dt).coerceAtLeast(0f)
+            val baseStats = computeTowerStats(tower)
+            val stats = if (tower.corrosionTimer > 0f) {
+                baseStats.copy(damage = baseStats.damage * 0.72)
+            } else baseStats
             if (stats.attackRate <= 0f || stats.damage <= 0.0) continue
 
             val towerSouls = equippedSoulsProvider(tower.id)
@@ -3480,9 +3505,25 @@ class GameEngine(
 
         // Zombie apocalypse: elite infected burst into a pair of fragile runners.
         // Summons cannot split again, preventing an exponential spawn loop.
+        if (monster.isRottingBrute && difficulty == DifficultyMode.ZOMBIE) {
+            spawnGroundZone(
+                x = monster.x,
+                y = monster.y,
+                radius = 2.65f,
+                kind = GroundZoneKind.CORROSION,
+                dps = 0.0,
+                slowAmount = 0f,
+                life = 7.5f,
+                ownerTowerId = ""
+            )
+            rings.add(RingEffect(nextId(), monster.x, monster.y, 2.65f, 0xFF9BC53D, 0.78f, 0.78f))
+            spawnFloatingText(monster.x, monster.y - 0.55f, "☣ 腐蚀尸液！炮塔攻击-28%", 0xFFB7D94B, true)
+        }
+
         if (
             difficulty == DifficultyMode.ZOMBIE &&
             monster.kind == MonsterKind.ELITE &&
+            !monster.isRottingBrute &&
             !monster.isSummoned &&
             monster.wave >= 5
         ) {
