@@ -774,11 +774,11 @@ fun GameMapCanvas(
                     // Translucent ghost tower turret on the preview tile
                     drawRoundRect(
                         color = Color(0xFFFFF6DE).copy(alpha = 0.82f),
-                        topLeft = Offset(cx - tilePx * 0.42f, cy - tilePx * 0.42f),
-                        size = Size(tilePx * 0.84f, tilePx * 0.84f),
+                        topLeft = Offset(cx - tilePx * 0.46f, cy - tilePx * 0.46f),
+                        size = Size(tilePx * 0.92f, tilePx * 0.92f),
                         cornerRadius = CornerRadius(tilePx * 0.22f, tilePx * 0.22f)
                     )
-                    drawTowerTurretArt(cx, cy, tilePx * 0.82f, selectedBuildType)
+                    drawTowerTurretArt(cx, cy, tilePx * 0.90f, selectedBuildType)
                 }
 
                 // Crisp Carrot Fantasy animated corner bracket selector on pending tile
@@ -807,7 +807,7 @@ fun GameMapCanvas(
                 val cy = originY + (tower.gy + 0.5f) * tileH
                 val auraCount = auraCountByTowerId[tower.id] ?: 0
                 val soulCount = equippedMap[tower.id]?.size ?: 0
-                drawTowerFancy(cx, cy, tilePx, tower, tower.id == selectedTowerId, auraCount, soulCount, activeSkin, frameTick)
+                drawTowerFancy(cx, cy, tilePx * 1.08f, tower, tower.id == selectedTowerId, auraCount, soulCount, activeSkin, frameTick)
             }
 
             // 9.5 Boss Tile-Blocking Lock Cubes (drawn above towers so encased towers are clearly blocked!)
