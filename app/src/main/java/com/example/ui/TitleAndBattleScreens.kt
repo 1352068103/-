@@ -771,6 +771,22 @@ fun BattleScreen(
                     Text("W${snapshot.wave}", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1)
                 }
                 HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
+                if (snapshot.difficulty == DifficultyMode.ZOMBIE) {
+                    Surface(
+                        color = Color(0xFFE5F8E9),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFF398B52)),
+                        modifier = Modifier.testTag("zombie_progress_hud")
+                    ) {
+                        Text(
+                            "🧬${snapshot.zombieEvolutionPoints} · ⚔${(snapshot.zombieLastStandBonus * 100f).toInt()}%",
+                            color = Color(0xFF24643A),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
                 HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), Color(0xFFE08B00))
                 HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", JellyGreenDark)
                 HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", JellyOrangeDark)
