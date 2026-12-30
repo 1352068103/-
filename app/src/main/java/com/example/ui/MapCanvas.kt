@@ -123,8 +123,14 @@ fun GameMapCanvas(
         runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.img_core_carrot)?.asImageBitmap() }.getOrNull()
     }
     val zombieSpriteSheet = remember(context) {
-        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
-        runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.zombie_sprite_sheet, opts)?.asImageBitmap() }.getOrNull()
+        runCatching {
+            val drawable = context.getDrawable(R.drawable.zombie_sprite_sheet) ?: return@runCatching null
+            val bitmap = Bitmap.createBitmap(128, 86, Bitmap.Config.ARGB_8888)
+            val spriteCanvas = android.graphics.Canvas(bitmap)
+            drawable.setBounds(0, 0, 128, 86)
+            drawable.draw(spriteCanvas)
+            bitmap.asImageBitmap()
+        }.getOrNull()
     }
     val baseTile = remember(canvasSize, map.cols, map.rows) {
         if (canvasSize.width == 0 || canvasSize.height == 0) 48f
