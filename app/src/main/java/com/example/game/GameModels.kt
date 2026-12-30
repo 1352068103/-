@@ -1133,5 +1133,8 @@ data class GameSnapshot(
     val zombieInfectionStudy: Boolean = false,
     val zombieHordeStudy: Boolean = false,
     val zombieFortificationStudy: Boolean = false,
+    val zombieInfectionMastery: Boolean = false,
+    val zombieHordeMastery: Boolean = false,
+    val zombieFortificationMastery: Boolean = false,
     val frameVersion: Long = 0L
 )
