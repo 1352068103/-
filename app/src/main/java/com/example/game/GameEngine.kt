@@ -3847,6 +3847,7 @@ class GameEngine(
             DifficultyMode.CHALLENGE -> 7
             DifficultyMode.INFERNO -> 12
             DifficultyMode.SIEGE -> 8
+            DifficultyMode.ZOMBIE -> 7
         }
 
         internal fun trueShieldEliteMinWave(difficulty: DifficultyMode): Int = when (difficulty) {
