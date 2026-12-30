@@ -1128,5 +1128,7 @@ data class GameSnapshot(
     val stormCharge: Float = 0f,
     val activeWaveEvent: WaveEvent = WaveEvent.NONE,
     val activeSynergies: List<ActiveSynergy> = emptyList(),
+    val zombieEvolutionPoints: Int = 0,
+    val zombieLastStandBonus: Float = 0f,
     val frameVersion: Long = 0L
 )
