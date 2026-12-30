@@ -122,6 +122,10 @@ fun GameMapCanvas(
     val carrotSprite = remember(context) {
         runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.img_core_carrot)?.asImageBitmap() }.getOrNull()
     }
+    val zombieSpriteSheet = remember(context) {
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.zombie_sprite_sheet, opts)?.asImageBitmap() }.getOrNull()
+    }
     val baseTile = remember(canvasSize, map.cols, map.rows) {
         if (canvasSize.width == 0 || canvasSize.height == 0) 48f
         else max(canvasSize.height.toFloat() / map.rows, canvasSize.width.toFloat() / map.cols)
@@ -834,7 +838,10 @@ fun GameMapCanvas(
                         style = Stroke(width = 2.6f)
                     )
                 }
-                drawMonsterFancy(cx, cy, tilePx, m, frameTick)
+                drawMonsterFancy(
+                    cx, cy, tilePx, m, frameTick,
+                    monsterSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieSpriteSheet else null
+                )
             }
 
             // 12. Beams & Chain Lightning
