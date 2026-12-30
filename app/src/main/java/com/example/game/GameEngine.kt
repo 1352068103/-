@@ -1564,10 +1564,17 @@ class GameEngine(
                         .take(3)
                     healed.forEach { ally ->
                         ally.hp = (ally.hp + ally.maxHp * 0.035).coerceAtMost(ally.maxHp)
+                        // Plague carriers also reinforce nearby infected with a small dual shield.
+                        val guardShield = ally.maxHp * 0.025
+                        ally.physShield = (ally.physShield + guardShield).coerceAtMost(ally.maxHp * 0.18)
+                        ally.maxPhysShield = maxOf(ally.maxPhysShield, ally.physShield)
+                        ally.magicShield = (ally.magicShield + guardShield).coerceAtMost(ally.maxHp * 0.18)
+                        ally.maxMagicShield = maxOf(ally.maxMagicShield, ally.magicShield)
                     }
                     if (healed.isNotEmpty()) {
                         rings.add(RingEffect(nextId(), m.x, m.y, 2.35f, 0xFF84CC16, 0.42f, 0.42f))
-                        spawnFloatingText(m.x, m.y - 0.45f, "☣ 瘟疫孢子！", 0xFF84CC16)
+                        rings.add(RingEffect(nextId(), m.x, m.y, 1.85f, 0xFF67E8F9, 0.32f, 0.32f))
+                        spawnFloatingText(m.x, m.y - 0.45f, "☣ 瘟疫孢子！治疗·护盾", 0xFF84CC16, true)
                     }
                 }
             }
