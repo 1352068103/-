@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -61,6 +62,8 @@ import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Upgrade
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -736,6 +739,7 @@ fun BattleScreen(
     var showSynergySheet by remember { mutableStateOf(false) }
     var inspectBuildType by remember { mutableStateOf<TowerType?>(null) }
     var showBuildPicker by remember { mutableStateOf(false) }
+    var showBattleTools by remember { mutableStateOf(false) }
     var inspectPlacedTower by remember { mutableStateOf<TowerInstance?>(null) }
     val haptic = LocalHapticFeedback.current
     val selectedTower = snapshot.towers.firstOrNull { it.id == ui.selectedTowerId }
@@ -747,28 +751,42 @@ fun BattleScreen(
             .fillMaxSize()
             .background(Color(0xFF7FD14C))
     ) {
-        // Compact command strip: resources stay readable; secondary tools live in a horizontal rail.
+        // Minimal battle HUD: only live resources and speed remain visible.
         Surface(color = CreamPanel, modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Surface(color = JellyOrange, shape = RoundedCornerShape(9.dp), border = BorderStroke(1.dp, ChocoOutline)) { Text("W${snapshot.wave}", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp), maxLines = 1) }
-                    HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
-                    HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), Color(0xFFE08B00))
-                    HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", JellyGreenDark)
-                    HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", JellyOrangeDark)
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    .height(42.dp)
+                    .padding(horizontal = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Surface(color = JellyOrange, shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, ChocoOutline)) {
+                    Text("W${snapshot.wave}", color = Color.White, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp), maxLines = 1)
                 }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    SmallActionPill(label = if (snapshot.stormCharge >= 100f) "⚡神雷" else "⚡${snapshot.stormCharge.toInt()}%", color = if (snapshot.stormCharge >= 100f) Color(0xFFD97706) else Color(0xFF64748B), onClick = onActivateStorm, testTag = "carrot_storm_button")
-                    SmallActionPill(label = "羁绊${snapshot.activeSynergies.count { it.tier > 0 }}", color = JellyOrangeDark, onClick = { showSynergySheet = true }, testTag = "synergy_pill")
-                    if (snapshot.relics.isNotEmpty()) SmallActionPill(label = "祝福${snapshot.relics.sumOf { it.stacks }}", color = JellyPurple, onClick = { onToggleRelicSheet(true) }, testTag = "relics_pill")
-                    SmallActionPill(label = "扭蛋", color = JellyPink, onClick = { onOpenHub(HubTab.GACHA) }, testTag = "battle_gacha_pill")
-                    SmallActionPill(label = "衣柜", color = JellyPinkDark, onClick = { onOpenHub(HubTab.WARDROBE) }, testTag = "battle_wardrobe_pill")
-                    SmallActionPill(label = "塔皮", color = JellyGreen, onClick = { onOpenHub(HubTab.SKINS) }, testTag = "battle_skins_pill")
-                    SmallActionPill(label = "图鉴", color = JellyBlue, onClick = { onToggleCodexSheet(true) }, testTag = "codex_pill")
-                    SmallActionPill(label = if (showMiniMap) "收图" else "小图", color = if (showMiniMap) JellyOrange else Color(0xFF6B8E5B), onClick = { showMiniMap = !showMiniMap }, testTag = "minimap_toggle_pill")
-                    SmallActionPill(label = "${snapshot.speedMultiplier}x", color = if (snapshot.speedMultiplier > 1) JellyOrange else Color(0xFF66B856), onClick = onCycleSpeed, testTag = "speed_toggle_button")
-                    IconButton(onClick = onToggleBgm, modifier = Modifier.size(36.dp).testTag("bgm_toggle_button")) { Icon(if (ui.bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, contentDescription = "背景音乐", tint = if (ui.bgmEnabled) JellyGreenDark else ChocoMuted, modifier = Modifier.size(17.dp)) }
-                    SmallActionPill(label = "退出", color = JellyRed, onClick = { showExitConfirm = true }, testTag = "exit_battle_pill")
+                HudBadge(Icons.Rounded.Favorite, "${snapshot.coreHp}", JellyRedDark)
+                HudBadge(Icons.Rounded.MonetizationOn, BalanceFormulas.formatInt(snapshot.gold), Color(0xFFE08B00))
+                HudBadge(Icons.Rounded.Bolt, "${snapshot.plantFood}", JellyGreenDark)
+                HudBadge(Icons.Rounded.Shield, "${snapshot.lawnmowersLeft}", JellyOrangeDark)
+                Spacer(Modifier.weight(1f))
+                SmallActionPill(label = "${snapshot.speedMultiplier}x", color = if (snapshot.speedMultiplier > 1) JellyOrange else Color(0xFF66B856), onClick = onCycleSpeed, testTag = "speed_toggle_button")
+                Box {
+                    IconButton(onClick = { showBattleTools = true }, modifier = Modifier.size(34.dp).testTag("battle_tools_button")) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "更多战斗工具", tint = ChocoInk)
+                    }
+                    DropdownMenu(expanded = showBattleTools, onDismissRequest = { showBattleTools = false }) {
+                        DropdownMenuItem(text = { Text(if (snapshot.stormCharge >= 100f) "⚡ 神雷" else "⚡ 神雷充能 ${snapshot.stormCharge.toInt()}%") }, onClick = { showBattleTools = false; onActivateStorm() })
+                        DropdownMenuItem(text = { Text("羁绊 ${snapshot.activeSynergies.count { it.tier > 0 }}") }, onClick = { showBattleTools = false; showSynergySheet = true })
+                        if (snapshot.relics.isNotEmpty()) DropdownMenuItem(text = { Text("祝福 ${snapshot.relics.sumOf { it.stacks }}") }, onClick = { showBattleTools = false; onToggleRelicSheet(true) })
+                        DropdownMenuItem(text = { Text("扭蛋") }, onClick = { showBattleTools = false; onOpenHub(HubTab.GACHA) })
+                        DropdownMenuItem(text = { Text("衣柜") }, onClick = { showBattleTools = false; onOpenHub(HubTab.WARDROBE) })
+                        DropdownMenuItem(text = { Text("塔皮") }, onClick = { showBattleTools = false; onOpenHub(HubTab.SKINS) })
+                        DropdownMenuItem(text = { Text("图鉴") }, onClick = { showBattleTools = false; onToggleCodexSheet(true) })
+                        DropdownMenuItem(text = { Text(if (showMiniMap) "隐藏小地图" else "显示小地图") }, onClick = { showBattleTools = false; showMiniMap = !showMiniMap })
+                        DropdownMenuItem(text = { Text("背景音乐：${if (ui.bgmEnabled) "开" else "关"}") }, onClick = { showBattleTools = false; onToggleBgm() })
+                        DropdownMenuItem(text = { Text("音效：${if (ui.sfxEnabled) "开" else "关"}") }, onClick = { showBattleTools = false; onToggleSfx() })
+                        DropdownMenuItem(text = { Text("退出战斗") }, onClick = { showBattleTools = false; showExitConfirm = true })
+                    }
                 }
             }
         }
@@ -807,32 +825,20 @@ fun BattleScreen(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Contextual quick-build palette: tap an empty tile or the small plus.
+            // Tap an empty tile to open this compact, flat tower strip.
             if (selectedTower == null) {
-                Surface(
-                    onClick = { showBuildPicker = !showBuildPicker },
-                    color = CreamPanel,
-                    shape = CircleShape,
-                    border = BorderStroke(2.dp, ChocoOutline),
-                    shadowElevation = 5.dp,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp).size(46.dp).testTag("open_build_picker")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("＋", color = JellyOrangeDark, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black))
-                    }
-                }
                 if (showBuildPicker) {
                     Surface(
                         color = CreamPanel.copy(alpha = 0.97f),
                         shape = RoundedCornerShape(18.dp),
                         border = BorderStroke(2.dp, ChocoOutline),
                         shadowElevation = 9.dp,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 62.dp, end = 8.dp, bottom = 8.dp).height(94.dp).testTag("quick_build_palette")
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 62.dp, end = 8.dp, bottom = 8.dp).height(88.dp).testTag("quick_build_palette")
                     ) {
                         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("选择炮塔 · 金${BalanceFormulas.formatInt(snapshot.gold)}", color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Black))
-                                Text("点击空地呼出", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
+                                Text("点空格子打开 · 再点炮塔建造", color = ChocoMuted, style = MaterialTheme.typography.labelSmall)
                                 IconButton(onClick = { showBuildPicker = false }, modifier = Modifier.size(24.dp)) {
                                     Icon(Icons.Rounded.Close, contentDescription = "关闭建造菜单", tint = ChocoInk, modifier = Modifier.size(16.dp))
                                 }
@@ -845,10 +851,10 @@ fun BattleScreen(
                                         color = if (affordable) CreamCard else Color(0xFFE8DED0),
                                         shape = RoundedCornerShape(10.dp),
                                         border = BorderStroke(if (ui.selectedBuildType == type) 2.dp else 1.dp, if (ui.selectedBuildType == type) JellyOrangeDark else Color(type.accentHex)),
-                                        modifier = Modifier.width(62.dp).height(54.dp).testTag("tower_build_${type.name}")
+                                        modifier = Modifier.width(70.dp).height(52.dp).testTag("tower_build_${type.name}")
                                     ) {
                                         Column(Modifier.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                            TowerArtBadge(type = type, size = 29.dp)
+                                            TowerArtBadge(type = type, size = 25.dp)
                                             Text(type.displayName, color = ChocoInk, style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Black), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text("${type.cost}金", color = if (affordable) JellyOrangeDark else JellyRedDark, style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold))
                                         }
