@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -820,7 +821,8 @@ fun BattleScreen(
                 activeCarrotOutfit = profile.activeCarrotOutfit(),
                 resetSignal = resetSignal,
                 showMiniMap = showMiniMap,
-                onTileTap = { gx, gy ->
+                onTileTap = { gx, gy, tapOffset ->
+                    buildMenuAnchor = tapOffset
                     val tower = snapshot.towers.firstOrNull { it.gx == gx && it.gy == gy }
                     onTileTap(gx, gy)
                     if (tower != null) {
