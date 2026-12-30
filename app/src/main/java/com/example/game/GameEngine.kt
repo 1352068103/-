@@ -1417,7 +1417,6 @@ class GameEngine(
 
         // Enemies can stop beside a tower and batter it down in the siege expedition.
         towers.toList().forEach { tower ->
-            tower.siegeHitCooldown = (tower.siegeHitCooldown - dt).coerceAtLeast(0f)
             val underAttack = monsters.any {
                 it.hp > 0.0 && hypot(it.x - (tower.gx + 0.5f), it.y - (tower.gy + 0.5f)) <= 1.18f
             }
@@ -1606,30 +1605,20 @@ class GameEngine(
                         val siegeAttackRate = 1f - m.slowAmount.coerceIn(0f, 0.72f) * 0.65f
                         m.siegeAttackCooldown -= dt * siegeAttackRate
                         if (m.siegeAttackCooldown <= 0f) {
-                            // A tower can only receive one siege hit every 0.85s, even when surrounded.
-                            // This caps visible hit spam while allowing several attackers to share pressure.
-                            if (siegeTarget.siegeHitCooldown <= 0f) {
-                                // A crowd surrounding a barricade must create real siege pressure.
-                                // Keep the shared hit gate for readability, but scale each breach by nearby attackers.
-                                val attackers = monsters.count { attacker ->
-                                    attacker.hp > 0.0 &&
-                                        hypot(attacker.x - (siegeTarget.gx + 0.5f), attacker.y - (siegeTarget.gy + 0.5f)) <= 1.18f
-                                }.coerceAtLeast(1)
-                                val siegeCrowdMultiplier = (1.0 + (attackers - 1).coerceAtMost(3) * 0.5)
-                                val siegeDamage = ((m.kind.coreDamage * 8.0 + wave * 1.25) * siegeCrowdMultiplier)
-                                    .coerceAtLeast(10.0)
-                                siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
-                                siegeTarget.siegeRecoveryDelay = 4.5f
-                                siegeTarget.siegeHitCooldown = 0.85f
-                                spawnFloatingText(
-                                    siegeTarget.gx + 0.5f,
-                                    siegeTarget.gy + 0.1f,
-                                    "-${siegeDamage.toInt()} 耐久",
-                                    0xFFFF595E,
-                                    true
-                                )
-                                rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
-                            }
+                            // Each monster owns its siegeAttackCooldown, so every attacker
+                            // contributes its own hit. Never gate all attackers behind one tower cooldown.
+                            val siegeDamage = (m.kind.coreDamage * 8.0 + wave * 1.25)
+                                .coerceAtLeast(10.0)
+                            siegeTarget.durability = (siegeTarget.durability - siegeDamage).coerceAtLeast(0.0)
+                            siegeTarget.siegeRecoveryDelay = 4.5f
+                            spawnFloatingText(
+                                siegeTarget.gx + 0.5f,
+                                siegeTarget.gy + 0.1f,
+                                "-${siegeDamage.toInt()} 耐久",
+                                0xFFFF595E,
+                                true
+                            )
+                            rings.add(RingEffect(nextId(), siegeTarget.gx + 0.5f, siegeTarget.gy + 0.5f, 0.95f, 0xFFE63946, 0.28f, 0.28f))
                             m.siegeAttackCooldown = when (m.kind) {
                                 MonsterKind.SWARM, MonsterKind.FAST -> 1.8f
                                 MonsterKind.BOSS, MonsterKind.ELITE -> 3.0f
