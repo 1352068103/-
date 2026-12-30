@@ -1291,6 +1291,14 @@ class GameEngine(
         val isRottingBrute = difficulty == DifficultyMode.ZOMBIE &&
             kind == MonsterKind.ELITE && !isSummoned && wave >= 8 &&
             Random.nextFloat() < 0.22f
+        val isZombieScreamer = difficulty == DifficultyMode.ZOMBIE &&
+            kind == MonsterKind.FAST && !isSummoned && wave >= 6 &&
+            Random.nextFloat() < 0.18f
+        if (isZombieScreamer) {
+            hpMult *= 1.85
+            armorMult *= 1.12
+            speedMult *= 0.82f
+        }
         if (isRottingBrute) {
             hpMult *= 3.2
             armorMult *= 1.30
@@ -1407,7 +1415,9 @@ class GameEngine(
                 maxLaps = maxLaps,
                 isTreasure = isTreasure,
                 isZombieInfected = difficulty == DifficultyMode.ZOMBIE,
-                isRottingBrute = isRottingBrute
+                isRottingBrute = isRottingBrute,
+                isZombieScreamer = isZombieScreamer,
+                zombieScreamCooldown = 3.2f + Random.nextFloat() * 1.2f
             )
         )
         if (isRottingBrute) {
@@ -1485,6 +1495,28 @@ class GameEngine(
                 continue
             }
             m.spawnAge += dt
+
+            // Zombie-only screamer: briefly accelerates a capped group of nearby infected.
+            if (difficulty == DifficultyMode.ZOMBIE && m.isZombieScreamer) {
+                m.zombieScreamCooldown -= dt
+                if (m.zombieScreamCooldown <= 0f) {
+                    m.zombieScreamCooldown = 7.2f
+                    val rallied = monsters
+                        .filter {
+                            it.id != m.id && it.hp > 0.0 &&
+                                it.pathIndex == m.pathIndex &&
+                                it.frenzyTimer < 1.35f &&
+                                hypot(it.x - m.x, it.y - m.y) <= 3.25f
+                        }
+                        .sortedBy { hypot(it.x - m.x, it.y - m.y) }
+                        .take(5)
+                    rallied.forEach { it.frenzyTimer = maxOf(it.frenzyTimer, 1.35f) }
+                    if (rallied.isNotEmpty()) {
+                        rings.add(RingEffect(nextId(), m.x, m.y, 3.25f, 0xFFFF4D6D, 0.52f, 0.52f))
+                        spawnFloatingText(m.x, m.y - 0.55f, "📢 尖啸号令！尸群冲刺", 0xFFFF8296, true)
+                    }
+                }
+            }
 
             // Zombie-only special infected: shielded carriers pulse a modest healing aura.
             // The cooldown and target cap keep the effect readable and prevent runaway sustain.

@@ -711,6 +711,8 @@ data class Monster(
     var zombieAuraCooldown: Float = 3.0f,
     var isZombieInfected: Boolean = false,
     var isRottingBrute: Boolean = false,
+    var isZombieScreamer: Boolean = false,
+    var zombieScreamCooldown: Float = 5.0f,
     var damageReductionTimer: Float = 0f,
     var warlordBoosted: Boolean = false,
     var siegeAttackCooldown: Float = 0.65f,

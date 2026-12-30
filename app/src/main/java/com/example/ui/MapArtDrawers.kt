@@ -1005,6 +1005,7 @@ internal fun DrawScope.drawMonsterFancy(
     scale(scaleX = jellySquash * 1.035f, scaleY = (1f / jellySquash) * 1.035f, pivot = Offset(cx, cyHop + r * 0.62f)) {
         val zombieIndex = when {
             m.isRottingBrute -> 7
+            m.isZombieScreamer -> 6
             m.kind == MonsterKind.NORMAL -> 0
             m.kind == MonsterKind.FAST -> 1
             m.kind == MonsterKind.SHIELDED -> 2
