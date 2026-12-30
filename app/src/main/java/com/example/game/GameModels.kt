@@ -1076,7 +1076,8 @@ enum class AppScreen {
     TITLE,
     BATTLE,
     SHRINE,
-    HUB
+    HUB,
+    SURVIVAL
 }
 
 enum class GameStatus {

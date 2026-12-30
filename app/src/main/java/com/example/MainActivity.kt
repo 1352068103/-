@@ -58,6 +58,7 @@ import com.example.ui.HubScreen
 import com.example.ui.MitamaShrineScreen
 import com.example.ui.RelicsListDialog
 import com.example.ui.TitleScreen
+import com.example.ui.SurvivalScreen
 import com.example.ui.theme.ImperialGoldBright
 import com.example.ui.theme.MitamaTDTheme
 import kotlinx.coroutines.delay
@@ -157,6 +158,7 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                         onPlayClick = viewModel::playClick,
                         onSelectMap = { viewModel.playClick(); viewModel.selectMap(it) },
                         onStartGame = { viewModel.playClick(); viewModel.startNewGame(it, ui.selectedDifficulty) },
+                        onStartSurvival = { viewModel.playClick(); viewModel.navigateToSurvival() },
                         onOpenShrine = { viewModel.playClick(); viewModel.openShrine(null) },
                         onOpenHub = { viewModel.playClick(); viewModel.openHub(it) },
                         onOpenCodex = { viewModel.playClick(); viewModel.toggleCodexSheet(true) }
@@ -209,6 +211,8 @@ private fun MitamaTDApp(viewModel: GameViewModel) {
                             onPickEvolution = { tid, evo -> viewModel.playClick(); viewModel.pickTowerEvolution(tid, evo) }
                         )
                     }
+
+                    AppScreen.SURVIVAL -> SurvivalScreen(onExit = { viewModel.navigateToTitle() })
 
                     AppScreen.SHRINE -> {
                         val targetTower = ui.shrineTargetTowerId?.let { tid ->
