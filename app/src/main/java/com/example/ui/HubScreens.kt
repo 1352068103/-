@@ -489,6 +489,13 @@ private fun StoryTabContent(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Text(
+                                StoryCatalog.PROLOGUE,
+                                color = ChocoMuted.copy(alpha = 0.92f),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                     Spacer(Modifier.width(8.dp))
