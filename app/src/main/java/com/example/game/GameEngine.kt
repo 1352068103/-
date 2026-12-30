@@ -1464,6 +1464,31 @@ class GameEngine(
                 continue
             }
             m.spawnAge += dt
+
+            // Zombie-only special infected: shielded carriers pulse a modest healing aura.
+            // The cooldown and target cap keep the effect readable and prevent runaway sustain.
+            if (difficulty == DifficultyMode.ZOMBIE && m.kind == MonsterKind.SHIELDED) {
+                m.zombieAuraCooldown -= dt
+                if (m.zombieAuraCooldown <= 0f) {
+                    m.zombieAuraCooldown = 4.8f
+                    val healed = monsters
+                        .filter {
+                            it.id != m.id && it.hp > 0.0 &&
+                                it.pathIndex == m.pathIndex &&
+                                hypot(it.x - m.x, it.y - m.y) <= 2.35f &&
+                                it.hp < it.maxHp
+                        }
+                        .sortedBy { it.hp / it.maxHp }
+                        .take(3)
+                    healed.forEach { ally ->
+                        ally.hp = (ally.hp + ally.maxHp * 0.035).coerceAtMost(ally.maxHp)
+                    }
+                    if (healed.isNotEmpty()) {
+                        rings.add(RingEffect(nextId(), m.x, m.y, 2.35f, 0xFF84CC16, 0.42f, 0.42f))
+                        spawnFloatingText(m.x, m.y - 0.45f, "☣ 瘟疫孢子！", 0xFF84CC16)
+                    }
+                }
+            }
             if (m.hitFlash > 0f) m.hitFlash = (m.hitFlash - dt * 6f).coerceAtLeast(0f)
             if (m.frenzyTimer > 0f) m.frenzyTimer = (m.frenzyTimer - dt).coerceAtLeast(0f)
             if (m.damageReductionTimer > 0f) m.damageReductionTimer = (m.damageReductionTimer - dt).coerceAtLeast(0f)
