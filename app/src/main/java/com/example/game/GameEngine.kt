@@ -28,12 +28,18 @@ class GameEngine(
             "infection" -> 2
             "horde" -> 2
             "fortification" -> 3
+            "infection_advanced" -> 3
+            "horde_advanced" -> 3
+            "fortification_advanced" -> 4
             else -> return false
         }
         val alreadyOwned = when (id) {
             "infection" -> zombieInfectionStudy
             "horde" -> zombieHordeStudy
-            else -> zombieFortificationStudy
+            "fortification" -> zombieFortificationStudy
+            "infection_advanced" -> zombieInfectionStudy && zombieInfectionMastery
+            "horde_advanced" -> zombieHordeStudy && zombieHordeMastery
+            else -> zombieFortificationStudy && zombieFortificationMastery
         }
         if (alreadyOwned || zombieEvolutionPoints < cost) return false
         zombieEvolutionPoints -= cost
@@ -41,6 +47,9 @@ class GameEngine(
             "infection" -> zombieInfectionStudy = true
             "horde" -> zombieHordeStudy = true
             "fortification" -> zombieFortificationStudy = true
+            "infection_advanced" -> zombieInfectionMastery = true
+            "horde_advanced" -> zombieHordeMastery = true
+            "fortification_advanced" -> zombieFortificationMastery = true
         }
         spawnFloatingText(0.5f, 0.5f, "🧬 科技解锁！", 0xFF67E8F9, true)
         onSfx(GameSfx.SHOOT_BOOM)
@@ -115,6 +124,9 @@ class GameEngine(
     private var zombieInfectionStudy = false
     private var zombieHordeStudy = false
     private var zombieFortificationStudy = false
+    private var zombieInfectionMastery = false
+    private var zombieHordeMastery = false
+    private var zombieFortificationMastery = false
 
     private val spawnQueue = ArrayDeque<MonsterKind>()
     private val bossTypeQueue = ArrayDeque<BossType>()
@@ -144,6 +156,9 @@ class GameEngine(
         zombieInfectionStudy = false
         zombieHordeStudy = false
         zombieFortificationStudy = false
+        zombieInfectionMastery = false
+        zombieHordeMastery = false
+        zombieFortificationMastery = false
         wave = 1
         gold = 140 + bonusStartGold
         coreHp = 20 + bonusCoreHp
@@ -1550,17 +1565,17 @@ class GameEngine(
                             it.id != m.id && it.hp > 0.0 && it.isZombieInfected &&
                                 it.pathIndex == m.pathIndex &&
                                 it.frenzyTimer < 1.35f &&
-                                hypot(it.x - m.x, it.y - m.y) <= if (zombieHordeStudy) 4.0f else 3.25f
+                                hypot(it.x - m.x, it.y - m.y) <= if (zombieHordeMastery) 4.7f else if (zombieHordeStudy) 4.0f else 3.25f
                         }
                         .sortedBy { hypot(it.x - m.x, it.y - m.y) }
-                        .take(if (zombieHordeStudy) 7 else 5)
+                        .take(if (zombieHordeMastery) 9 else if (zombieHordeStudy) 7 else 5)
                     var corrosionRallied = 0
                     rallied.forEach { ally ->
                         val standingInCorrosion = groundZones.any { zone ->
                             zone.kind == GroundZoneKind.CORROSION &&
                                 hypot(ally.x - zone.x, ally.y - zone.y) <= zone.radius
                         }
-                        ally.frenzyTimer = maxOf(ally.frenzyTimer, if (standingInCorrosion) 2.0f else if (zombieHordeStudy) 1.7f else 1.35f)
+                        ally.frenzyTimer = maxOf(ally.frenzyTimer, if (standingInCorrosion) 2.35f else if (zombieHordeMastery) 2.2f else if (zombieHordeStudy) 1.7f else 1.35f)
                         if (standingInCorrosion) corrosionRallied++
                         // The scream synchronizes nearby plague carriers, hastening their next heal pulse.
                         if (ally.kind == MonsterKind.SHIELDED) {
@@ -1586,7 +1601,7 @@ class GameEngine(
             if (difficulty == DifficultyMode.ZOMBIE && m.kind == MonsterKind.SHIELDED) {
                 m.zombieAuraCooldown -= dt
                 if (m.zombieAuraCooldown <= 0f) {
-                    m.zombieAuraCooldown = if (zombieInfectionStudy) 4.0f else 4.8f
+                    m.zombieAuraCooldown = if (zombieInfectionMastery) 3.2f else if (zombieInfectionStudy) 4.0f else 4.8f
                     val healed = monsters
                         .filter {
                             it.id != m.id && it.hp > 0.0 &&
@@ -1595,11 +1610,11 @@ class GameEngine(
                                 it.hp < it.maxHp
                         }
                         .sortedBy { it.hp / it.maxHp }
-                        .take(if (zombieInfectionStudy) 4 else 3)
+                        .take(if (zombieInfectionMastery) 5 else if (zombieInfectionStudy) 4 else 3)
                     healed.forEach { ally ->
-                        ally.hp = (ally.hp + ally.maxHp * if (zombieInfectionStudy) 0.05 else 0.035).coerceAtMost(ally.maxHp)
+                        ally.hp = (ally.hp + ally.maxHp * if (zombieInfectionMastery) 0.065 else if (zombieInfectionStudy) 0.05 else 0.035).coerceAtMost(ally.maxHp)
                         // Plague carriers also reinforce nearby infected with a small dual shield.
-                        val guardShield = ally.maxHp * if (zombieInfectionStudy) 0.04 else 0.025
+                        val guardShield = ally.maxHp * if (zombieInfectionMastery) 0.05 else if (zombieInfectionStudy) 0.04 else 0.025
                         ally.physShield = (ally.physShield + guardShield).coerceAtMost(ally.maxHp * 0.18)
                         ally.maxPhysShield = maxOf(ally.maxPhysShield, ally.physShield)
                         ally.magicShield = (ally.magicShield + guardShield).coerceAtMost(ally.maxHp * 0.18)
@@ -1856,7 +1871,7 @@ class GameEngine(
                 val extraSoul = if (MonsterAffix.SOUL_STEAL in m.affixes) 1 else 0
                 val rawDamage = (boss?.coreDamage ?: m.kind.coreDamage) + extraSoul
                 val dmg = if (difficulty == DifficultyMode.ZOMBIE && zombieFortificationStudy) {
-                    (rawDamage * 0.80f).toInt().coerceAtLeast(1)
+                    (rawDamage * if (zombieFortificationMastery) 0.65f else 0.80f).toInt().coerceAtLeast(1)
                 } else rawDamage
                 coreHp = (coreHp - dmg).coerceAtLeast(0)
                 onSfx(GameSfx.CORE_HIT)
@@ -4054,6 +4069,9 @@ class GameEngine(
             zombieInfectionStudy = zombieInfectionStudy,
             zombieHordeStudy = zombieHordeStudy,
             zombieFortificationStudy = zombieFortificationStudy,
+            zombieInfectionMastery = zombieInfectionMastery,
+            zombieHordeMastery = zombieHordeMastery,
+            zombieFortificationMastery = zombieFortificationMastery,
             frameVersion = frameVersion
         )
     }
