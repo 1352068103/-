@@ -414,7 +414,9 @@ class GameEngine(
         spawnFloatingText(tower.gx + 0.5f, tower.gy + 0.1f, "Lv.${tower.level}", 0xFFF5C542, true)
         onSfx(GameSfx.UPGRADE)
         if (tower.level % 10 == 0) {
-            spawnFloatingText(tower.gx + 0.5f, tower.gy - 0.15f, "★ Lv.${tower.level} 专属进化解锁!", 0xFFFF7A00, true)
+            val breakthroughGold = BalanceFormulas.evolutionMilestoneGold(tower.level)
+            addGold(breakthroughGold)
+            spawnFloatingText(tower.gx + 0.5f, tower.gy - 0.15f, "★ Lv.${tower.level} 专属进化解锁! +${breakthroughGold}金", 0xFFFF7A00, true)
             rings.add(RingEffect(nextId(), tower.gx + 0.5f, tower.gy + 0.5f, 2.0f, 0xFFFF7A00, 0.55f, 0.55f))
         }
         frameVersion++
