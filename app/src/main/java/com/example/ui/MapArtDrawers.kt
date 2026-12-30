@@ -1087,8 +1087,20 @@ internal fun DrawScope.drawMonsterFancy(
         towerBadgePaint.color = android.graphics.Color.WHITE
         towerBadgePaint.textSize = (r * 0.52f).coerceIn(12f, 22f)
         towerBadgePaint.textAlign = android.graphics.Paint.Align.CENTER
-        drawContext.canvas.nativeCanvas.drawText("卵 " + m.zombieBroodHatches + "/3", cx, cyHop - r * 1.28f, towerBadgePaint)
+        val hatchStatus = when {
+            m.stunTimer > 0f || m.freezeTimer > 0f -> "打断中"
+            m.zombieBroodHatches >= 3 -> "已孵化"
+            else -> "孵化 " + String.format(java.util.Locale.ROOT, "%.1f", m.zombieBroodCooldown.coerceAtLeast(0f)) + "s"
+        }
+        drawContext.canvas.nativeCanvas.drawText("卵 " + m.zombieBroodHatches + "/3 · " + hatchStatus, cx, cyHop - r * 1.28f, towerBadgePaint)
         towerBadgePaint.textAlign = android.graphics.Paint.Align.LEFT
+    }
+    // The king's purple guard aura is also shown on every ally currently protected by it.
+    if (m.damageReductionTimer > 0f && m.bossType == null && !m.isZombieArmoredKing) {
+        val pulse = (sin(tick * 0.22) * 0.5 + 0.5).toFloat()
+        val guardColor = Color(0xFFB8A6FF)
+        drawCircle(color = guardColor.copy(alpha = 0.08f + pulse * 0.07f), radius = r * 1.22f, center = Offset(cx, cyHop))
+        drawCircle(color = guardColor.copy(alpha = 0.38f + pulse * 0.25f), radius = r * 1.22f, center = Offset(cx, cyHop), style = Stroke(width = 2.0f))
     }
     if (m.isZombieArmoredKing && boss == null) {
         val kingColor = Color(0xFFB8A6FF)
