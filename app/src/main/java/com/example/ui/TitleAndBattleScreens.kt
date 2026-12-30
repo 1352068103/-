@@ -535,7 +535,7 @@ fun TitleScreen(
                     // Difficulty Mode Selector (fourth mode unlocks the dedicated long siege map)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         DifficultyMode.entries.forEach { mode ->
                             val isSel = selectedDifficulty == mode
