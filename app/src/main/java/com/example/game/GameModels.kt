@@ -1130,5 +1130,8 @@ data class GameSnapshot(
     val activeSynergies: List<ActiveSynergy> = emptyList(),
     val zombieEvolutionPoints: Int = 0,
     val zombieLastStandBonus: Float = 0f,
+    val zombieInfectionStudy: Boolean = false,
+    val zombieHordeStudy: Boolean = false,
+    val zombieFortificationStudy: Boolean = false,
     val frameVersion: Long = 0L
 )
