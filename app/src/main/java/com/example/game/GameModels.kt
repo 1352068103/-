@@ -38,7 +38,8 @@ enum class TerrainTileKind(
 
 enum class GroundZoneKind(val label: String, val colorHex: Long) {
     NAPALM("烈焰焦油", 0xFFFF6B35),
-    MUD("黏滞泥沼", 0xFF8B5E3C)
+    MUD("黏滞泥沼", 0xFF8B5E3C),
+    CORROSION("腐蚀尸液", 0xFF9BC53D)
 }
 
 data class GroundZone(
@@ -708,6 +709,8 @@ data class Monster(
     var spawnAge: Float = 0f,
     var frenzyTimer: Float = 0f,
     var zombieAuraCooldown: Float = 3.0f,
+    var isZombieInfected: Boolean = false,
+    var isRottingBrute: Boolean = false,
     var damageReductionTimer: Float = 0f,
     var warlordBoosted: Boolean = false,
     var siegeAttackCooldown: Float = 0.65f,
@@ -893,7 +896,8 @@ data class TowerInstance(
     var maxDurability: Double = 240.0,
     var siegeRecoveryDelay: Float = 0f,
     /** Shared per-tower gate prevents a crowd of monsters from stacking hit events every frame. */
-    var siegeHitCooldown: Float = 0f
+    var siegeHitCooldown: Float = 0f,
+    var corrosionTimer: Float = 0f
 ) {
     /** One meaningful evolution milestone every ten tower levels. Legacy saved evolutions remain valid. */
     fun unlockedEvolutionCount(): Int = maxOf(level / 10, evolutions.size.coerceAtMost(2))
