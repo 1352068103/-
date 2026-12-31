@@ -239,7 +239,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val progress = (site.progress + if (reachedSite) 0.0125f else 0f).coerceAtMost(1f)
                     if (progress >= 1f) {
                         npcHomes.add(SurvivorHome(site.x, site.y))
-                        message = "🏡 \${residents[builderIndex].name}盖好了一间新小屋！居民们终于有新家啦。"
+                        message = "🏡 ${residents[builderIndex].name}盖好了一间新小屋！居民们终于有新家啦。"
                         npcConstruction = null
                     } else npcConstruction = site.copy(progress = progress)
                 }
