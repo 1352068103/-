@@ -34,7 +34,9 @@ private fun DrawScope.drawPaperCharacter(
     zombie: Boolean = false,
     facing: Float = 1f,
     walkPhase: Float = 0f,
-    attackPose: Boolean = false
+    attackPose: Boolean = false,
+    catEars: Boolean = false,
+    eyeColor: Color = Color(0xFF493C3B)
 ) {
     val s = scale
     val cx = x
@@ -53,6 +55,13 @@ private fun DrawScope.drawPaperCharacter(
     // Oversized head, fringe and face details.
     drawCircle(Color(0xFFE8CDBB), 9f*s, Offset(cx, cy - 15f*s))
     drawCircle(hair, 9.5f*s, Offset(cx, cy - 18f*s))
+    if (catEars && !zombie) {
+        val leftEar = androidx.compose.ui.graphics.Path().apply { moveTo(cx - 8f*s, cy - 22f*s); lineTo(cx - 12f*s, cy - 34f*s); lineTo(cx - 1f*s, cy - 25f*s); close() }
+        val rightEar = androidx.compose.ui.graphics.Path().apply { moveTo(cx + 8f*s, cy - 22f*s); lineTo(cx + 12f*s, cy - 34f*s); lineTo(cx + 1f*s, cy - 25f*s); close() }
+        drawPath(leftEar, hair); drawPath(rightEar, hair)
+        drawCircle(Color(0xFFFFA0A8), 1.8f*s, Offset(cx - 8f*s, cy - 26f*s))
+        drawCircle(Color(0xFFFFA0A8), 1.8f*s, Offset(cx + 8f*s, cy - 26f*s))
+    }
     drawRoundRect(Color(0xFFE8CDBB), Offset(cx - 7f*s, cy - 16f*s), androidx.compose.ui.geometry.Size(14f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
     drawCircle(hair, 3f*s, Offset(cx - 7f*s, cy - 20f*s))
     drawCircle(hair, 3f*s, Offset(cx + 7f*s, cy - 20f*s))
@@ -61,14 +70,14 @@ private fun DrawScope.drawPaperCharacter(
         drawCircle(Color(0xFFE9F4A4), 1.7f*s, Offset(cx + 3f*s, cy - 15f*s))
         drawRoundRect(Color(0xFF542F35), Offset(cx - 3f*s, cy - 10f*s), androidx.compose.ui.geometry.Size(6f*s, 2.5f*s), androidx.compose.ui.geometry.CornerRadius(1f*s))
     } else {
-        drawCircle(Color(0xFF493C3B), 1.25f*s, Offset(cx - 3f*s + facing, cy - 14f*s))
-        drawCircle(Color(0xFF493C3B), 1.25f*s, Offset(cx + 3f*s + facing, cy - 14f*s))
+        drawCircle(eyeColor, 1.35f*s, Offset(cx - 3f*s + facing, cy - 14f*s))
+        drawCircle(eyeColor, 1.35f*s, Offset(cx + 3f*s + facing, cy - 14f*s))
     }
 }
  
 private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球", val assignment: Int = -1)
 private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
-private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星")
+private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹")
 private val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
@@ -572,7 +581,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
                     val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
                     if (resident.id == selectedResidentId) drawCircle(Color(0xFFFFD36E), 22f, Offset(w * rx, h * ry - 8f + bob), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f))
-                    drawPaperCharacter(x = w * rx, y = h * ry + bob, scale = 0.68f, coat = coat, hair = hair)
+                    drawPaperCharacter(x = w * rx, y = h * ry + bob, scale = 0.68f, coat = if (resident.name == "喵闹") Color(0xFF34313D) else coat, hair = if (resident.name == "喵闹") Color(0xFF171820) else hair, catEars = resident.name == "喵闹", eyeColor = if (resident.name == "喵闹") Color(0xFFE34D5B) else Color(0xFF493C3B))
                     val barWidth = 24f
                     drawRoundRect(Color(0xFF26352C), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     drawRoundRect(if (resident.hp < 40) Color(0xFFE56B5B) else Color(0xFF8ED081), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth * resident.hp / 100f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
