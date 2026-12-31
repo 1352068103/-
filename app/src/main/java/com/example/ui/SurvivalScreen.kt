@@ -647,7 +647,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val rx = resident.x
                     val ry = resident.y
                     val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
-                    val homebound = night || !resident.onDuty || resident.hp <= 0 || resident.assignment < 0
+                    val homebound = night || !resident.onDuty || resident.hp <= 0 || (resident.assignment < 0 && npcConstruction?.builderId != resident.id)
                     val builderAtWork = npcConstruction?.builderId == resident.id && !homebound
                     val actionPose = when {
                         resident.hp < 40 -> 7
