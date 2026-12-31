@@ -207,7 +207,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 hp = (hp + healing.coerceAtLeast(1)).coerceAtMost(100)
             }
             // Engineer: skill ranks add repair points and repair pulses happen more often.
-            if (baseHp > 0 && elapsed % if (engineerSkill >= 2f) 6 == 0 else 8 == 0 && baseHp < 100 && engineerPower > 0) {
+            if (baseHp > 0 && elapsed % (if (engineerSkill >= 2f) 6 else 8) == 0 && baseHp < 100 && engineerPower > 0) {
                 val repair = (engineerPower + engineerSkill).toInt().coerceAtMost(7)
                 baseHp = (baseHp + repair.coerceAtLeast(1)).coerceAtMost(100)
             }
@@ -533,6 +533,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
                 Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜岗位效率 ${selectedResident.hp}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                val skillEffect = when (selectedResident.role) {
+                    0 -> "每级技能：治疗脉冲额外恢复 1 点生命"
+                    1 -> "技能达到 Lv.2：安全屋维修间隔缩短"
+                    else -> "每级技能：扩大守卫巡逻范围并提高伤害"
+                }
+                Text(skillEffect, color = Color(0xFFB9D7E8))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(onClick = ::restResident, modifier = Modifier.weight(1f), enabled = medkits > 0 && selectedResident.hp < 100) { Text("🩹 休养") }
                     Button(onClick = ::trainSelectedResident, modifier = Modifier.weight(1f), enabled = scrap >= 10 && selectedResident.level < 5) { Text("⭐ 训练") }
