@@ -749,7 +749,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         1 -> if (frame == 0) "exploder_idle.png" else "exploder_walk$frame.png"
                         2 -> if (frame == 0) "armored_king_idle.png" else "armored_king_walk$frame.png"
                         3 -> if (frame == 0) "broodmother_idle.png" else "broodmother_walk$frame.png"
-                        else -> "zombie_${((it.x * 100).toInt().absoluteValue % 7) + 1}.png"
+                        else -> "zombie_${((it.x * 100).toInt() % 7) + 1}.png"
                     }
                     val sprite = zombieSprites[spriteFile]
                     if (sprite != null) {
