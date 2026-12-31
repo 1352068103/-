@@ -109,7 +109,7 @@ private fun DrawScope.drawPaperCharacter(
 private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球", val assignment: Int = -1, val x: Float = 0.5f, val y: Float = 0.55f)
 private data class SurvivorConstruction(val x: Float, val y: Float, val builderId: Int, val progress: Float = 0f)
 private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
-private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹")
+private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹", "库梨")
 private val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
@@ -267,12 +267,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val homeX = (0.5f + cos(homeAngle) * 0.235f).coerceIn(0.12f, 0.88f)
                 val homeY = (0.5f + sin(homeAngle) * 0.245f).coerceIn(0.12f, 0.88f)
                 val site = npcConstruction
+                // Give every worker a small station slot instead of stacking the whole team
+                // on one pixel. Five columns and four rows cover the 16-resident capacity.
+                val workColumn = index % 5
+                val workRow = index / 5
+                val farmSpot = (0.16f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
+                val workshopSpot = (0.43f + workColumn * 0.03f) to (0.16f + workRow * 0.035f)
+                val kitchenSpot = (0.70f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
                 val target = when {
                     night || !resident.onDuty || resident.hp <= 0 -> homeX to homeY
                     site?.builderId == resident.id -> site.x to site.y
-                    resident.assignment == 0 -> 0.22f to 0.48f
-                    resident.assignment == 1 -> 0.50f to 0.20f
-                    resident.assignment == 2 -> 0.78f to 0.48f
+                    resident.assignment == 0 -> farmSpot
+                    resident.assignment == 1 -> workshopSpot
+                    resident.assignment == 2 -> kitchenSpot
                     else -> homeX to homeY
                 }
                 residents[index] = resident.copy(x = resident.x + (target.first - resident.x) * 0.16f, y = resident.y + (target.second - resident.y) * 0.16f)
@@ -724,13 +731,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                     val phase = if (actionPose in 2..5) if (elapsed % 4 < 2) -0.7f else 0.7f else if (elapsed % 2 == 0) -0.45f else 0.45f
                     if (resident.id == selectedResidentId) drawCircle(Color(0xFFFFD36E), 22f, Offset(w * rx, h * ry - 8f + bob), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f))
+                    // Keep featured residents paired with their own named sprite.
+                    // In particular, 喵闹 must use miaonao.png and 库梨 must use kuli.png.
                     val residentFile = when (resident.name) {
                         "林芽" -> "linya.png"
                         "周砚" -> "zhouyan.png"
                         "许照" -> "xuzhao.png"
                         "白露" -> "bailu.png"
-                        "小满", "阿禾", "喵闹" -> "kuli.png"
-                        "苏木", "宁宁" -> "miaonao.png"
+                        "库梨" -> "kuli.png"
+                        "喵闹" -> "miaonao.png"
                         else -> null
                     }
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
