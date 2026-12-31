@@ -97,7 +97,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var wood by remember { mutableIntStateOf(12) }
     var scrap by remember { mutableIntStateOf(6) }
     var ammo by remember { mutableIntStateOf(30) }
-    var medkits by remember { mutableIntStateOf(1) }\n    var food by remember { mutableIntStateOf(8) }\n    val npcHomes = remember { mutableStateListOf<SurvivorHome>() }
+    var medkits by remember { mutableIntStateOf(1) }
+    var food by remember { mutableIntStateOf(8) }
+    val npcHomes = remember { mutableStateListOf<SurvivorHome>() }
     var day by remember { mutableIntStateOf(1) }
     var night by remember { mutableStateOf(false) }
     var foggy by remember { mutableStateOf(false) }
