@@ -84,4 +84,89 @@ class SurvivalSimulationTest {
         assertEquals(CropStage.EMPTY, result?.state?.farmPlots?.single()?.stage)
         assertEquals(2, result?.work?.inventory?.get(ColonyItem.POTATO))
     }
+
+    @Test
+    fun kitchenReservesIngredientsAndLocksSelectedRecipe() {
+        val state = SurvivalState()
+        val inventory = ColonyInventory(mapOf(ColonyItem.SOYBEAN to 2, ColonyItem.WATER to 1))
+        val result = SurvivalSimulation.workKitchen(
+            state, 7, inventory, com.example.game.ColonyRecipes.SOY_MILK,
+            kitchenLevel = 1, enabled = true, canWork = true, isNight = false,
+            atStockpile = true, atKitchen = false
+        )
+        assertEquals(0, result.inventory[ColonyItem.SOYBEAN])
+        assertEquals(0, result.inventory[ColonyItem.WATER])
+        assertEquals(com.example.game.ColonyRecipes.SOY_MILK, result.state.kitchenOrders[7]?.recipe)
+        assertEquals(KitchenEvent.MATERIALS_COLLECTED, result.event)
+    }
+
+    @Test
+    fun kitchenProgressKeepsOriginalEightPercentPerTick() {
+        val order = ResidentKitchenOrder(com.example.game.ColonyRecipes.SOY_MILK, com.example.game.ColonyRecipes.SOY_MILK.ingredients)
+        val state = SurvivalState(kitchenOrders = mapOf(7 to order))
+        val result = SurvivalSimulation.workKitchen(
+            state, 7, ColonyInventory(), com.example.game.ColonyRecipes.SIMPLE_MEAL,
+            1, true, true, false, false, true
+        )
+        assertEquals(0.08f, result.order?.progress ?: -1f, 0.0001f)
+        assertEquals(com.example.game.ColonyRecipes.SOY_MILK, result.order?.recipe)
+    }
+
+    @Test
+    fun kitchenOrderPausesAtNightAndForInjuredOrOffDutyResident() {
+        val order = ResidentKitchenOrder(com.example.game.ColonyRecipes.SOY_MILK, com.example.game.ColonyRecipes.SOY_MILK.ingredients, 0.4f)
+        val state = SurvivalState(kitchenOrders = mapOf(7 to order))
+        val atNight = SurvivalSimulation.workKitchen(state, 7, ColonyInventory(), order.recipe, 1, true, true, true, false, true)
+        val injured = SurvivalSimulation.workKitchen(state, 7, ColonyInventory(), order.recipe, 1, true, false, false, false, true)
+        assertEquals(order, atNight.order)
+        assertEquals(order, injured.order)
+        assertEquals(0.4f, atNight.order?.progress ?: -1f, 0.0001f)
+        assertEquals(0.4f, injured.order?.progress ?: -1f, 0.0001f)
+    }
+
+    @Test
+    fun kitchenCompletionProducesLockedRecipeAndClearsOrder() {
+        val recipe = com.example.game.ColonyRecipes.SOY_MILK
+        val order = ResidentKitchenOrder(recipe, recipe.ingredients, 0.96f)
+        val state = SurvivalState(kitchenOrders = mapOf(7 to order))
+        val result = SurvivalSimulation.workKitchen(state, 7, ColonyInventory(), com.example.game.ColonyRecipes.SIMPLE_MEAL, 1, true, true, false, false, true)
+        assertNull(result.order)
+        assertTrue(result.state.kitchenOrders.isEmpty())
+        assertEquals(3, result.inventory[ColonyItem.FOOD])
+        assertEquals(KitchenEvent.COOKED, result.event)
+    }
+
+    @Test
+    fun kitchenReassignmentRefundsReservedIngredients() {
+        val recipe = com.example.game.ColonyRecipes.SOY_MILK
+        val order = ResidentKitchenOrder(recipe, recipe.ingredients, 0.3f)
+        val state = SurvivalState(kitchenOrders = mapOf(7 to order))
+        val result = SurvivalSimulation.workKitchen(state, 7, ColonyInventory(), recipe, 1, false, true, false, false, false)
+        assertEquals(2, result.inventory[ColonyItem.SOYBEAN])
+        assertEquals(1, result.inventory[ColonyItem.WATER])
+        assertTrue(result.state.kitchenOrders.isEmpty())
+        assertEquals(KitchenEvent.MATERIALS_RETURNED, result.event)
+    }
+
+    @Test
+    fun closedKitchenRefundsReservedIngredients() {
+        val recipe = com.example.game.ColonyRecipes.SOY_MILK
+        val order = ResidentKitchenOrder(recipe, recipe.ingredients)
+        val state = SurvivalState(kitchenOrders = mapOf(7 to order))
+        val result = SurvivalSimulation.workKitchen(state, 7, ColonyInventory(), recipe, 0, false, true, false, false, false)
+        assertEquals(recipe.ingredients[ColonyItem.SOYBEAN], result.inventory[ColonyItem.SOYBEAN])
+        assertTrue(result.state.kitchenOrders.isEmpty())
+    }
+
+    @Test
+    fun kitchenCannotReserveWhenIngredientsAreMissing() {
+        val result = SurvivalSimulation.workKitchen(
+            SurvivalState(), 7, ColonyInventory(), com.example.game.ColonyRecipes.SOY_MILK,
+            1, true, true, false, true, false
+        )
+        assertNull(result.order)
+        assertTrue(result.state.kitchenOrders.isEmpty())
+        assertEquals(KitchenEvent.NONE, result.event)
+    }
+
 }

@@ -30,6 +30,12 @@ internal data class ResidentWorkshopOrder(
     val progress: Float = 0f
 )
 
+internal data class ResidentKitchenOrder(
+    val recipe: ColonyRecipe,
+    val cargo: Map<ColonyItem, Int>,
+    val progress: Float = 0f
+)
+
 /**
  * Immutable snapshot of the complete survival simulation.
  * UI-only selections and map rendering assets deliberately remain outside this model.
@@ -78,9 +84,7 @@ internal data class SurvivalState(
     val farmPlots: List<FarmPlot> = emptyList(),
     val farmLastWorkedDay: Map<String, Int> = emptyMap(),
     val selectedCropType: CropType = CropType.POTATO,
-    val kitchenProgress: Map<Int, Float> = emptyMap(),
-    val kitchenCargo: Map<Int, Map<ColonyItem, Int>> = emptyMap(),
-    val kitchenRecipeByResident: Map<Int, ColonyRecipe> = emptyMap(),
+    val kitchenOrders: Map<Int, ResidentKitchenOrder> = emptyMap(),
     val selectedKitchenRecipe: Int = 0,
     val workshopOrders: Map<Int, ResidentWorkshopOrder> = emptyMap(),
     val workshopLevel: Int = 0,

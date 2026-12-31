@@ -3,6 +3,7 @@ package com.example.game.survival
 import androidx.lifecycle.ViewModel
 import com.example.game.ColonyInventory
 import com.example.game.CropType
+import com.example.game.ColonyRecipe
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,30 @@ internal class SurvivalViewModel : ViewModel() {
         ) ?: return null
         _state.value = result.state
         return result.work
+    }
+
+
+    fun workKitchen(
+        residentId: Int,
+        inventory: ColonyInventory,
+        recipe: ColonyRecipe,
+        kitchenLevel: Int,
+        enabled: Boolean,
+        canWork: Boolean,
+        isNight: Boolean,
+        atStockpile: Boolean,
+        atKitchen: Boolean
+    ): SurvivalSimulation.KitchenTickResult {
+        val result = SurvivalSimulation.workKitchen(
+            _state.value, residentId, inventory, recipe, kitchenLevel,
+            enabled, canWork, isNight, atStockpile, atKitchen
+        )
+        _state.value = result.state
+        return result
+    }
+
+    fun resetKitchen() {
+        _state.value = _state.value.copy(kitchenOrders = emptyMap())
     }
 
     fun resetFarm() {

@@ -1,6 +1,8 @@
 package com.example.game.survival
 
 import com.example.game.ColonyInventory
+import com.example.game.ColonyItem
+import com.example.game.ColonyRecipe
 import com.example.game.CropType
 import com.example.game.FarmPlot
 
@@ -18,6 +20,78 @@ internal object SurvivalSimulation {
         val state: SurvivalState,
         val work: ResidentFarmWorkResult
     )
+
+
+    internal data class KitchenTickResult(
+        val state: SurvivalState,
+        val inventory: ColonyInventory,
+        val order: ResidentKitchenOrder?,
+        val event: KitchenEvent
+    )
+
+    internal enum class KitchenEvent {
+        NONE, MATERIALS_COLLECTED, COOKED, MATERIALS_RETURNED
+    }
+
+
+
+    fun workKitchen(
+        state: SurvivalState,
+        residentId: Int,
+        inventory: ColonyInventory,
+        recipe: ColonyRecipe,
+        kitchenLevel: Int,
+        enabled: Boolean,
+        canWork: Boolean,
+        isNight: Boolean,
+        atStockpile: Boolean,
+        atKitchen: Boolean
+    ): KitchenTickResult {
+        val order = state.kitchenOrders[residentId]
+        if (!enabled) {
+            if (order == null) return KitchenTickResult(state, inventory, null, KitchenEvent.NONE)
+            return KitchenTickResult(
+                state.copy(kitchenOrders = state.kitchenOrders - residentId),
+                inventory.add(order.cargo),
+                null,
+                KitchenEvent.MATERIALS_RETURNED
+            )
+        }
+        if (isNight || !canWork) return KitchenTickResult(state, inventory, order, KitchenEvent.NONE)
+
+        if (order == null) {
+            if (!atStockpile || kitchenLevel < recipe.requiredKitchenLevel || !inventory.canAfford(recipe.ingredients)) {
+                return KitchenTickResult(state, inventory, null, KitchenEvent.NONE)
+            }
+            val reserved = inventory.consume(recipe.ingredients)
+                ?: return KitchenTickResult(state, inventory, null, KitchenEvent.NONE)
+            val nextOrder = ResidentKitchenOrder(recipe, recipe.ingredients)
+            return KitchenTickResult(
+                state.copy(kitchenOrders = state.kitchenOrders + (residentId to nextOrder)),
+                reserved,
+                nextOrder,
+                KitchenEvent.MATERIALS_COLLECTED
+            )
+        }
+
+        if (!atKitchen) return KitchenTickResult(state, inventory, order, KitchenEvent.NONE)
+        val progress = (order.progress + 0.08f).coerceAtMost(1f)
+        if (progress < 1f) {
+            val updated = order.copy(progress = progress)
+            return KitchenTickResult(
+                state.copy(kitchenOrders = state.kitchenOrders + (residentId to updated)),
+                inventory,
+                updated,
+                KitchenEvent.NONE
+            )
+        }
+        return KitchenTickResult(
+            state.copy(kitchenOrders = state.kitchenOrders - residentId),
+            inventory.add(order.recipe.products),
+            null,
+            KitchenEvent.COOKED
+        )
+    }
 
     fun ensureFarmPlots(state: SurvivalState, desiredCount: Int): SurvivalState {
         val target = desiredCount.coerceAtLeast(0)
