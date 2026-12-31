@@ -56,6 +56,7 @@ class ResidentFarmSystemTest {
         val plot = FarmPlot(
             "mutant-field",
             growthDays = CropType.SOYBEAN.growthDays,
+            harvestYield = CropType.SOYBEAN.harvestYield,
             cropType = CropType.SOYBEAN,
             variant = CropVariant.MUTANT
         )
