@@ -93,6 +93,36 @@ class ColonySimulationTest {
     }
 
     @Test
+    fun simpleMealConsumesRealIngredientsAndProducesFoodAtomically() {
+        val stock = ColonyInventory(
+            mapOf(ColonyItem.RAW_CROP to 2, ColonyItem.WATER to 1, ColonyItem.FOOD to 3)
+        )
+        val cooked = RecipeSimulation.cook(ColonyRecipes.SIMPLE_MEAL, stock, kitchenLevel = 1)
+        assertEquals(0, cooked?.inventory?.get(ColonyItem.RAW_CROP))
+        assertEquals(0, cooked?.inventory?.get(ColonyItem.WATER))
+        assertEquals(5, cooked?.inventory?.get(ColonyItem.FOOD))
+        assertEquals(2, stock[ColonyItem.RAW_CROP])
+    }
+
+    @Test
+    fun cookingFailsWithoutIngredientsOrKitchenLevel() {
+        assertNull(
+            RecipeSimulation.cook(
+                ColonyRecipes.SIMPLE_MEAL,
+                ColonyInventory(mapOf(ColonyItem.RAW_CROP to 2)),
+                kitchenLevel = 1
+            )
+        )
+        assertNull(
+            RecipeSimulation.cook(
+                ColonyRecipes.SIMPLE_MEAL,
+                ColonyInventory(mapOf(ColonyItem.RAW_CROP to 2, ColonyItem.WATER to 1)),
+                kitchenLevel = 0
+            )
+        )
+    }
+
+    @Test
     fun matureCropHarvestAddsProduceAndResetsPlot() {
         val plot = FarmPlot("field-1", growthDays = 3, harvestYield = 2)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())

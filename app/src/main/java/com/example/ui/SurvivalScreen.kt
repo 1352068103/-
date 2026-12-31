@@ -20,6 +20,8 @@ import com.example.game.ColonyItem
 import com.example.game.FarmPlot
 import com.example.game.FarmSimulation
 import com.example.game.CropStage
+import com.example.game.ColonyRecipes
+import com.example.game.RecipeSimulation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -326,8 +328,17 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         }
                     }
 
-                    val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands
-                    if (cooked > 0) addResources(mapOf(ColonyItem.FOOD to cooked))
+                    // Each assigned kitchen worker may complete one real recipe batch per dawn.
+                    if (cafeteriaLevel > 0 && kitchenHands > 0) {
+                        repeat(kitchenHands) {
+                            val meal = RecipeSimulation.cook(
+                                ColonyRecipes.SIMPLE_MEAL,
+                                colonyInventory,
+                                cafeteriaLevel
+                            )
+                            if (meal != null) colonyInventory = meal.inventory
+                        }
+                    }
                     if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
                         val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD])
                         spendResource(ColonyItem.FOOD, meals)
@@ -1025,7 +1036,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
             Text("居民 ${residents.size}/$residentCapacity · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
-            Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap · 种子 ${colonyInventory[ColonyItem.SEED]} / 水 ${colonyInventory[ColonyItem.WATER]} / 作物 ${colonyInventory[ColonyItem.RAW_CROP]}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+            Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap · 种子 ${colonyInventory[ColonyItem.SEED]} / 水 ${colonyInventory[ColonyItem.WATER]} / 作物 ${colonyInventory[ColonyItem.RAW_CROP]} / 熟食 ${colonyInventory[ColonyItem.FOOD]}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(onClick = { buildSettlement(0) }, modifier = Modifier.weight(1f), enabled = dormLevel < 3) { Text("🛏️ 宿舍 Lv.$dormLevel") }
                 Button(onClick = { buildSettlement(1) }, modifier = Modifier.weight(1f), enabled = farmLevel < 3) { Text("🌱 农场 Lv.$farmLevel") }

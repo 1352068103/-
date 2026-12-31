@@ -179,3 +179,39 @@ object FarmSimulation {
         return FarmResult(plot.copy(growthDays = -1), nextInventory)
     }
 }
+
+
+/** Resource-backed kitchen recipe. */
+data class ColonyRecipe(
+    val id: String,
+    val ingredients: Map<ColonyItem, Int>,
+    val products: Map<ColonyItem, Int>,
+    val requiredKitchenLevel: Int = 1
+) {
+    init {
+        require(id.isNotBlank())
+        require(ingredients.isNotEmpty() && ingredients.values.all { it > 0 })
+        require(products.isNotEmpty() && products.values.all { it > 0 })
+        require(requiredKitchenLevel > 0)
+    }
+}
+
+data class RecipeResult(val recipeId: String, val inventory: ColonyInventory)
+
+object ColonyRecipes {
+    val SIMPLE_MEAL = ColonyRecipe(
+        id = "simple-meal",
+        ingredients = mapOf(ColonyItem.RAW_CROP to 2, ColonyItem.WATER to 1),
+        products = mapOf(ColonyItem.FOOD to 2),
+        requiredKitchenLevel = 1
+    )
+}
+
+/** Ingredients are deducted atomically; no partial cooking or free output. */
+object RecipeSimulation {
+    fun cook(recipe: ColonyRecipe, inventory: ColonyInventory, kitchenLevel: Int): RecipeResult? {
+        if (kitchenLevel < recipe.requiredKitchenLevel) return null
+        val consumed = inventory.consume(recipe.ingredients) ?: return null
+        return RecipeResult(recipe.id, consumed.add(recipe.products))
+    }
+}
