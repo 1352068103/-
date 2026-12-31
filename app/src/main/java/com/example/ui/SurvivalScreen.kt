@@ -1033,7 +1033,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         ResidentAction.INJURED -> 7
                         ResidentAction.REST -> 6
                         ResidentAction.BUILD -> 5
-                        ResidentAction.FARM -> 2
+                        ResidentAction.FARM, ResidentAction.FARM_PLANT,
+                        ResidentAction.FARM_WATER, ResidentAction.FARM_HARVEST -> 2
                         ResidentAction.CRAFT -> 3
                         ResidentAction.COOK -> 4
                         ResidentAction.WALK, ResidentAction.HAUL -> 1
