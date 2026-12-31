@@ -66,7 +66,7 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0)
+private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true)
 private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟")
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
@@ -192,9 +192,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
             }
             // Role skills now change behavior, while level and gear provide the shared base strength.
-            val doctors = residents.filter { it.role == 0 && it.hp > 0 }
-            val engineers = residents.filter { it.role == 1 && it.hp > 0 }
-            val guards = residents.filter { it.role == 2 && it.hp > 0 }
+            val doctors = residents.filter { it.role == 0 && it.hp > 0 && it.onDuty }
+            val engineers = residents.filter { it.role == 1 && it.hp > 0 && it.onDuty }
+            val guards = residents.filter { it.role == 2 && it.hp > 0 && it.onDuty }
             val doctorPower = doctors.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
             val engineerPower = engineers.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
             val guardPower = guards.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
@@ -367,6 +367,23 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "🩹 ${resident.name}接受治疗，恢复 35 点状态！"
     }
 
+    fun toggleResidentDuty() {
+        val index = residents.indexOfFirst { it.id == selectedResidentId }
+        if (index < 0) { message = "请先选择一名居民。"; return }
+        val resident = residents[index]
+        if (resident.onDuty) {
+            residents[index] = resident.copy(onDuty = false)
+            message = "🛏️ ${resident.name} 已安排休养，暂时停止岗位工作。"
+        } else {
+            if (resident.hp < 40) {
+                message = "⚠️ ${resident.name} 伤势过重，状态低于 40，暂时不能返岗！"
+                return
+            }
+            residents[index] = resident.copy(onDuty = true)
+            message = "🫡 ${resident.name} 已返回岗位，重新提供职业支援。"
+        }
+    }
+
     fun trainResident() {
         if (residents.isEmpty()) return
         if (scrap < 10) { message = "废铁不足，训练需要 10 废铁。"; return }
@@ -525,14 +542,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 residents.forEach { resident ->
                     Button(onClick = { selectedResidentId = resident.id }, colors = ButtonDefaults.buttonColors(containerColor = if (resident.id == selectedResidentId) Color(0xFF9B7545) else Color(0xFF53645B))) {
-                        Text("${resident.name} · Lv.${resident.level}")
+                        Text("${if (resident.onDuty) "🟢" else "🛏️"} ${resident.name} · Lv.${resident.level}")
                     }
                 }
             }
             if (selectedResident != null) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
-                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜岗位效率 ${selectedResident.hp}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${if (selectedResident.onDuty) "在岗" else "休养中"}｜岗位效率 ${if (selectedResident.onDuty) selectedResident.hp else 0}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 val skillEffect = when (selectedResident.role) {
                     0 -> "每级技能：治疗脉冲额外恢复 1 点生命"
                     1 -> "技能达到 Lv.2：安全屋维修间隔缩短"
@@ -540,7 +557,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 Text(skillEffect, color = Color(0xFFB9D7E8))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = ::restResident, modifier = Modifier.weight(1f), enabled = medkits > 0 && selectedResident.hp < 100) { Text("🩹 休养") }
+                    Button(onClick = ::toggleResidentDuty, modifier = Modifier.weight(1f), enabled = selectedResident.onDuty || selectedResident.hp >= 40) { Text(if (selectedResident.onDuty) "🛏️ 安排休养" else "🫡 返回岗位") }
+                    Button(onClick = ::restResident, modifier = Modifier.weight(1f), enabled = medkits > 0 && selectedResident.hp < 100) { Text("🩹 急救治疗") }
                     Button(onClick = ::trainSelectedResident, modifier = Modifier.weight(1f), enabled = scrap >= 10 && selectedResident.level < 5) { Text("⭐ 训练") }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -548,7 +566,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     Button(onClick = ::upgradeResidentSkill, modifier = Modifier.weight(1f), enabled = scrap >= 8 && selectedResident.skill < 3) { Text("✨ 技能 · 8") }
                 }
             }
-            Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} 装备+${it.gear} 技能+${it.skill} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
+            Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
             if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2))); nextResidentId = 4; selectedResidentId = 1; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
