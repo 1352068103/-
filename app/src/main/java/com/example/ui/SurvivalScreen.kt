@@ -727,6 +727,28 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         }
                         drawCircle(markerColor, 5.5f, Offset(w * rx + portraitWidth / 2f - 2f, h * ry - 48f + bob))
                         if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 4f, Offset(w * rx - portraitWidth / 2f + 2f, h * ry - 48f + bob))
+                        // Activity badge: a tiny readable cue for what each survivor is doing.
+                        if (!homebound && resident.hp >= 40) {
+                            val bx = w * rx + portraitWidth / 2f - 1f
+                            val by = h * ry - 37f + bob
+                            drawCircle(Color(0xEE26352C), 7f, Offset(bx, by))
+                            when (actionPose) {
+                                2 -> {
+                                    drawLine(Color(0xFF9ACB78), Offset(bx, by + 3f), Offset(bx, by - 3f), 2f)
+                                    drawLine(Color(0xFF9ACB78), Offset(bx, by - 1f), Offset(bx - 3f, by - 4f), 1.7f)
+                                    drawLine(Color(0xFF9ACB78), Offset(bx, by - 1f), Offset(bx + 3f, by - 4f), 1.7f)
+                                }
+                                3, 5 -> {
+                                    drawLine(Color(0xFFE6B45F), Offset(bx - 3f, by - 3f), Offset(bx + 3f, by + 3f), 2f)
+                                    drawLine(Color(0xFFE6B45F), Offset(bx + 1f, by - 4f), Offset(bx + 4f, by - 1f), 2f)
+                                }
+                                4 -> {
+                                    drawCircle(Color(0xFFFFD36E), 2.5f, Offset(bx, by))
+                                    drawCircle(Color(0xFFFFF0B5), 1f, Offset(bx, by))
+                                }
+                                else -> drawCircle(Color(0xFFB9D7E8), 2f, Offset(bx, by))
+                            }
+                        }
                     } else {
                         drawPaperCharacter(
                             x = w * rx, y = h * ry + bob, scale = 0.68f,
