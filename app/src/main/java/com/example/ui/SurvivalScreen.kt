@@ -170,6 +170,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
                 }
             }
+            // Specialist residents provide passive support around the safehouse.
+            if (hp > 0 && elapsed % 6 == 0 && hp < 100) {
+                hp = (hp + 1).coerceAtMost(100)
+            }
+            if (baseHp > 0 && elapsed % 8 == 0 && baseHp < 100) {
+                baseHp = (baseHp + 1).coerceAtMost(100)
+            }
+            if (baseHp > 0 && elapsed % 2 == 0) {
+                val guardTarget = zombies.minByOrNull { hypot(it.x - 0.5f, it.y - 0.5f) }
+                if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < 0.38f) {
+                    guardTarget.hp -= 0.65f
+                }
+            }
             walls.removeAll { it.hp <= 0 }
             val dead = zombies.filter { it.hp <= 0f }
             if (dead.isNotEmpty()) {
@@ -345,7 +358,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 // Three specialist paper-doll residents stay around the safehouse.
                 val residentBob = if (elapsed % 2 == 0) 0f else 2f
                 val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f
-                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f\n                val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f\n                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f
+                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f
                 drawPaperCharacter(
                     x = w * 0.435f, y = h * 0.49f + residentBob, scale = 0.68f,
                     coat = Color(0xFFE8E8DC), hair = Color(0xFFB8C9D8)
@@ -405,6 +418,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
+            Text("居民支援：医生每 3 秒治疗 1 点 · 工程师每 4 秒修复 1 点 · 守卫自动攻击近处丧尸", color = Color(0xFFB9D7E8))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
             if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
