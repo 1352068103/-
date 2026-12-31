@@ -20,6 +20,7 @@ import com.example.game.ColonyItem
 import com.example.game.FarmPlot
 import com.example.game.FarmSimulation
 import com.example.game.CropStage
+import com.example.game.CropVariant
 import com.example.game.ColonyRecipes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
@@ -148,6 +149,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     .use { BitmapFactory.decodeStream(it).asImageBitmap() }
             }.getOrNull()?.let { file to it }
         }.toMap()
+    }
+    val cropAtlas = remember(assetContext) {
+        runCatching {
+            assetContext.assets.open("world/crops/crops_atlas.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+        }.getOrNull()
     }
     val residentSprites = remember(assetContext) {
         listOf("linya.png", "zhouyan.png", "xuzhao.png", "bailu.png", "kuli.png", "miaonao.png").mapNotNull { file ->
@@ -897,6 +903,41 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     sprite("buildings_and_turrets_007.png", 0.78f, 0.22f, w * 0.16f, h * 0.22f)
                     repeat(3) { n -> drawLine(Color(0xFF9ACB78), Offset(w * 0.78f - 18f + n * 18f, h * 0.22f + 23f), Offset(w * 0.78f - 18f + n * 18f, h * 0.22f + 34f), 3f) }
                     drawCircle(Color(0xFFFFE8A0), 2.5f + farmLevel, Offset(w * 0.78f + 22f, h * 0.22f - 28f))
+                }
+                // Crop atlas: rows are normal/giant/mutant, columns are seedling/growing/mature.
+                if (farmLevel > 0) {
+                    val tileW = w * 0.105f
+                    val tileH = h * 0.105f
+                    farmPlots.forEachIndexed { index, plot ->
+                        val column = index % 3
+                        val row = index / 3
+                        val cx = 0.65f + column * 0.13f
+                        val cy = 0.37f + row * 0.13f
+                        val left = w * cx - tileW / 2f
+                        val top = h * cy - tileH / 2f
+                        drawRoundRect(Color(0xFF76543A), Offset(left, top + tileH * 0.54f), androidx.compose.ui.geometry.Size(tileW, tileH * 0.42f), androidx.compose.ui.geometry.CornerRadius(5f))
+                        if (plot.stage != CropStage.EMPTY) {
+                            val variantRow = when (plot.variant) {
+                                CropVariant.NORMAL -> 0
+                                CropVariant.GIANT -> 1
+                                CropVariant.MUTANT -> 2
+                            }
+                            val stageColumn = when (plot.stage) {
+                                CropStage.EMPTY -> 0
+                                CropStage.GROWING -> if (plot.growthDays <= 1) 0 else 1
+                                CropStage.MATURE -> 2
+                            }
+                            cropAtlas?.let { atlas ->
+                                drawImage(
+                                    image = atlas,
+                                    srcOffset = IntOffset(stageColumn * 64, variantRow * 64),
+                                    srcSize = IntSize(64, 64),
+                                    dstOffset = IntOffset(left.toInt(), top.toInt()),
+                                    dstSize = IntSize(tileW.toInt(), tileH.toInt())
+                                )
+                            }
+                        }
+                    }
                 }
                 hut(0.22f, 0.84f, workshopLevel, "buildings_and_turrets_011.png")
                 hut(0.78f, 0.84f, cafeteriaLevel, "buildings_and_turrets_010.png", w * 0.17f, h * 0.15f)
