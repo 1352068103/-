@@ -5,7 +5,7 @@ package com.example.game
  * Keep this model UI-free so inventory rules can be tested without Android/Compose.
  */
 enum class ColonyItem {
-    WOOD, STONE, SCRAP, SEED, RAW_CROP, WATER, FOOD, AMMO, MEDKIT,
+    WOOD, STONE, SCRAP, SEED, RAW_CROP, MUTANT_CROP, WATER, FOOD, AMMO, MEDKIT,
     CLOTH, MEDICINE, BASIC_EQUIPMENT
 }
 
@@ -137,11 +137,13 @@ object ResidentTaskScheduler {
 
 
 enum class CropStage { EMPTY, GROWING, MATURE }
+enum class CropVariant { NORMAL, GIANT, MUTANT }
 
 data class FarmPlot(
     val id: String,
     val growthDays: Int = -1,
-    val harvestYield: Int = 2
+    val harvestYield: Int = 2,
+    val variant: CropVariant = CropVariant.NORMAL
 ) {
     init {
         require(id.isNotBlank())
@@ -167,16 +169,35 @@ object FarmSimulation {
         return FarmResult(plot.copy(growthDays = 0), nextInventory)
     }
 
-    fun waterAndGrow(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
+    /**
+     * Each watering has a small mutation roll. A roll below 0.8% creates a mutant crop;
+     * the next 2.5% creates a giant crop. Pass a seeded roll in tests for deterministic outcomes.
+     */
+    fun waterAndGrow(
+        plot: FarmPlot,
+        inventory: ColonyInventory,
+        mutationRoll: Float = 1f
+    ): FarmResult? {
+        require(mutationRoll in 0f..1f)
         if (plot.stage != CropStage.GROWING) return null
         val nextInventory = inventory.consume(mapOf(ColonyItem.WATER to 1)) ?: return null
-        return FarmResult(plot.copy(growthDays = plot.growthDays + 1), nextInventory)
+        val variant = if (plot.variant != CropVariant.NORMAL) plot.variant else when {
+            mutationRoll < 0.008f -> CropVariant.MUTANT
+            mutationRoll < 0.033f -> CropVariant.GIANT
+            else -> CropVariant.NORMAL
+        }
+        return FarmResult(plot.copy(growthDays = plot.growthDays + 1, variant = variant), nextInventory)
     }
 
     fun harvest(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
         if (plot.stage != CropStage.MATURE) return null
-        val nextInventory = inventory.add(mapOf(ColonyItem.RAW_CROP to plot.harvestYield))
-        return FarmResult(plot.copy(growthDays = -1), nextInventory)
+        val produce = when (plot.variant) {
+            CropVariant.NORMAL -> mapOf(ColonyItem.RAW_CROP to plot.harvestYield)
+            CropVariant.GIANT -> mapOf(ColonyItem.RAW_CROP to plot.harvestYield * 4)
+            CropVariant.MUTANT -> mapOf(ColonyItem.MUTANT_CROP to plot.harvestYield)
+        }
+        val nextInventory = inventory.add(produce)
+        return FarmResult(plot.copy(growthDays = -1, variant = CropVariant.NORMAL), nextInventory)
     }
 }
 

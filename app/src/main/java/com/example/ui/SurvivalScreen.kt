@@ -295,6 +295,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
 
                     var cropHarvested = 0
+                    var giantHarvested = 0
+                    var mutantHarvested = 0
                     if (farmLevel > 0 && farmHands > 0) {
                         val desiredPlots = farmLevel * 2
                         while (farmPlots.size < desiredPlots) {
@@ -307,7 +309,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 if (result != null) {
                                     farmPlots[index] = result.plot
                                     colonyInventory = result.inventory
-                                    cropHarvested += plot.harvestYield
+                                    when (plot.variant) {
+                                        com.example.game.CropVariant.GIANT -> { cropHarvested += plot.harvestYield * 4; giantHarvested++ }
+                                        com.example.game.CropVariant.MUTANT -> { mutantHarvested++; cropHarvested += plot.harvestYield }
+                                        com.example.game.CropVariant.NORMAL -> cropHarvested += plot.harvestYield
+                                    }
                                 }
                             } else {
                                 if (plot.stage == CropStage.EMPTY) {
@@ -318,7 +324,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                     }
                                 }
                                 if (plot.stage == CropStage.GROWING) {
-                                    val grown = FarmSimulation.waterAndGrow(plot, colonyInventory)
+                                    val grown = FarmSimulation.waterAndGrow(plot, colonyInventory, Random.nextFloat())
                                     if (grown != null) {
                                         plot = grown.plot
                                         colonyInventory = grown.inventory
@@ -364,6 +370,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                     if (message.isBlank() || message.startsWith("欢迎")) {
                         message = when {
+                            mutantHarvested > 0 -> "🧬 收获了 $mutantHarvested 株变异作物！特殊作物已存入库存。"
+                            giantHarvested > 0 -> "🌟 收获了 $giantHarvested 株巨型作物，共 $cropHarvested 份作物入库！"
                             cropHarvested > 0 -> "🌾 农场收获了 $cropHarvested 份作物，已存入公共库存。"
                             farmLevel > 0 && farmHands > 0 -> "🌱 农田已检查：播种、浇水与生长按库存材料推进。"
                             else -> "☀️ 天亮了！居民们开始忙碌起来。"
@@ -1082,7 +1090,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
             Text("居民 ${residents.size}/$residentCapacity · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
-            Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap · 种子 ${colonyInventory[ColonyItem.SEED]} / 水 ${colonyInventory[ColonyItem.WATER]} / 作物 ${colonyInventory[ColonyItem.RAW_CROP]} / 熟食 ${colonyInventory[ColonyItem.FOOD]}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+            Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap · 种子 ${colonyInventory[ColonyItem.SEED]} / 水 ${colonyInventory[ColonyItem.WATER]} / 普通作物 ${colonyInventory[ColonyItem.RAW_CROP]} · 变异作物 ${colonyInventory[ColonyItem.MUTANT_CROP]} / 熟食 ${colonyInventory[ColonyItem.FOOD]}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(onClick = { buildSettlement(0) }, modifier = Modifier.weight(1f), enabled = dormLevel < 3) { Text("🛏️ 宿舍 Lv.$dormLevel") }
                 Button(onClick = { buildSettlement(1) }, modifier = Modifier.weight(1f), enabled = farmLevel < 3) { Text("🌱 农场 Lv.$farmLevel") }
@@ -1092,7 +1100,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { buildSettlement(3) }, modifier = Modifier.weight(1f), enabled = cafeteriaLevel < 3) { Text("🍲 食堂 Lv.$cafeteriaLevel") }
             }
             Text("宿舍增加人口上限 · 农场种植作物 · 工坊制作装备 · 食堂供餐 · 居民白天工作施工、夜晚回家", color = Color(0xFFD4E0C9))
-            if (farmPlots.isNotEmpty()) Text("🌱 农田：" + farmPlots.joinToString(" · ") { plot -> "${plot.id}：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/3"; CropStage.MATURE -> "成熟待收" }}" }, color = Color(0xFFB9D7E8))
+            if (farmPlots.isNotEmpty()) Text("🌱 农田：" + farmPlots.joinToString(" · ") { plot ->
+                val variantLabel = when (plot.variant) {
+                    com.example.game.CropVariant.GIANT -> "🌟巨型"
+                    com.example.game.CropVariant.MUTANT -> "🧬变异"
+                    com.example.game.CropVariant.NORMAL -> "普通"
+                }
+                "${plot.id} $variantLabel：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/3"; CropStage.MATURE -> "成熟待收" }}"
+            }, color = Color(0xFFB9D7E8))
             if (cafeteriaLevel > 0 && cafeteriaWorkers > 0) {
                 val kitchenStatus = residents.filter { it.assignment == 2 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
                     val progress = kitchenProgress[worker.id] ?: 0f

@@ -123,6 +123,32 @@ class ColonySimulationTest {
     }
 
     @Test
+    fun rareGrowthRollsCreateGiantAndMutantCrops() {
+        val plot = FarmPlot("field-rare", growthDays = 0)
+        val water = ColonyInventory(mapOf(ColonyItem.WATER to 1))
+        assertEquals(CropVariant.GIANT, FarmSimulation.waterAndGrow(plot, water, 0.02f)?.plot?.variant)
+        assertEquals(CropVariant.MUTANT, FarmSimulation.waterAndGrow(plot, water, 0.004f)?.plot?.variant)
+        assertEquals(CropVariant.NORMAL, FarmSimulation.waterAndGrow(plot, water, 0.5f)?.plot?.variant)
+    }
+
+    @Test
+    fun giantCropHarvestProducesFourTimesAndResetsVariant() {
+        val plot = FarmPlot("giant", growthDays = 3, harvestYield = 2, variant = CropVariant.GIANT)
+        val harvested = FarmSimulation.harvest(plot, ColonyInventory())
+        assertEquals(8, harvested?.inventory?.get(ColonyItem.RAW_CROP))
+        assertEquals(CropVariant.NORMAL, harvested?.plot?.variant)
+        assertEquals(CropStage.EMPTY, harvested?.plot?.stage)
+    }
+
+    @Test
+    fun mutantCropHarvestAddsSpecialProduceWithoutNormalCrop() {
+        val plot = FarmPlot("mutant", growthDays = 3, harvestYield = 2, variant = CropVariant.MUTANT)
+        val harvested = FarmSimulation.harvest(plot, ColonyInventory())
+        assertEquals(2, harvested?.inventory?.get(ColonyItem.MUTANT_CROP))
+        assertEquals(0, harvested?.inventory?.get(ColonyItem.RAW_CROP))
+    }
+
+    @Test
     fun matureCropHarvestAddsProduceAndResetsPlot() {
         val plot = FarmPlot("field-1", growthDays = 3, harvestYield = 2)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())
