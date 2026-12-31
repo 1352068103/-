@@ -21,6 +21,7 @@ import com.example.game.FarmPlot
 import com.example.game.FarmSimulation
 import com.example.game.CropStage
 import com.example.game.CropVariant
+import com.example.game.CropType
 import com.example.game.ColonyRecipes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
@@ -150,9 +151,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }.getOrNull()?.let { file to it }
         }.toMap()
     }
-    val cropAtlas = remember(assetContext) {
+    val cropSpeciesAtlas = remember(assetContext) {
         runCatching {
-            assetContext.assets.open("world/crops/crops_atlas.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            assetContext.assets.open("world/crops/crops_species_atlas.png").use { BitmapFactory.decodeStream(it).asImageBitmap() }
         }.getOrNull()
     }
     val residentSprites = remember(assetContext) {
@@ -323,7 +324,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 }
                             } else {
                                 if (plot.stage == CropStage.EMPTY) {
-                                    val planted = FarmSimulation.plant(plot, colonyInventory)
+                                    val nextCrop = CropType.values().firstOrNull { colonyInventory[it.seedItem] > 0 }
+                                    val planted = nextCrop?.let { FarmSimulation.plant(plot, colonyInventory, it) }
                                     if (planted != null) {
                                         plot = planted.plot
                                         colonyInventory = planted.inventory
@@ -917,24 +919,28 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         val top = h * cy - tileH / 2f
                         drawRoundRect(Color(0xFF76543A), Offset(left, top + tileH * 0.54f), androidx.compose.ui.geometry.Size(tileW, tileH * 0.42f), androidx.compose.ui.geometry.CornerRadius(5f))
                         if (plot.stage != CropStage.EMPTY) {
-                            val variantRow = when (plot.variant) {
-                                CropVariant.NORMAL -> 0
-                                CropVariant.GIANT -> 1
-                                CropVariant.MUTANT -> 2
+                            val stageScale = when (plot.stage) {
+                                CropStage.EMPTY -> 0f
+                                CropStage.GROWING -> if (plot.growthDays <= 1) 0.62f else 0.82f
+                                CropStage.MATURE -> 1f
                             }
-                            val stageColumn = when (plot.stage) {
-                                CropStage.EMPTY -> 0
-                                CropStage.GROWING -> if (plot.growthDays <= 1) 0 else 1
-                                CropStage.MATURE -> 2
-                            }
-                            cropAtlas?.let { atlas ->
+                            val variantScale = if (plot.variant == CropVariant.GIANT) 1.18f else 1f
+                            val drawW = tileW * stageScale * variantScale
+                            val drawH = tileH * stageScale * variantScale
+                            val drawLeft = w * cx - drawW / 2f
+                            val drawTop = h * cy - drawH / 2f
+                            cropSpeciesAtlas?.let { atlas ->
+                                val speciesIndex = plot.cropType.ordinal
                                 drawImage(
                                     image = atlas,
-                                    srcOffset = IntOffset(stageColumn * 64, variantRow * 64),
-                                    srcSize = IntSize(64, 64),
-                                    dstOffset = IntOffset(left.toInt(), top.toInt()),
-                                    dstSize = IntSize(tileW.toInt(), tileH.toInt())
+                                    srcOffset = IntOffset((speciesIndex % 6) * 48, (speciesIndex / 6) * 48),
+                                    srcSize = IntSize(48, 48),
+                                    dstOffset = IntOffset(drawLeft.toInt(), drawTop.toInt()),
+                                    dstSize = IntSize(drawW.toInt(), drawH.toInt())
                                 )
+                            }
+                            if (plot.variant == CropVariant.MUTANT) {
+                                drawCircle(Color(0xFFB58BFF), 4f, Offset(w * cx + tileW * 0.34f, h * cy - tileH * 0.34f))
                             }
                         }
                     }
@@ -1210,7 +1216,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 3, ColonyItem.WATER to 12)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }

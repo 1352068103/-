@@ -6,7 +6,14 @@ package com.example.game
  */
 enum class ColonyItem {
     WOOD, STONE, SCRAP, SEED, RAW_CROP, MUTANT_CROP, WATER, FOOD, AMMO, MEDKIT,
-    CLOTH, MEDICINE, BASIC_EQUIPMENT
+    CLOTH, MEDICINE, BASIC_EQUIPMENT,
+    CARROT_SEED, SWEET_POTATO_SEED, WHEAT_SEED, TOMATO_SEED, CORN_SEED,
+    CABBAGE_SEED, LETTUCE_SEED, CUCUMBER_SEED, PUMPKIN_SEED, ONION_SEED,
+    GARLIC_SEED, CHILI_SEED, EGGPLANT_SEED, RADISH_SEED, SPINACH_SEED,
+    GREEN_BEAN_SEED, STRAWBERRY_SEED,
+    POTATO, CARROT, SWEET_POTATO, WHEAT, TOMATO, CORN, CABBAGE, LETTUCE,
+    CUCUMBER, PUMPKIN, ONION, GARLIC, CHILI, EGGPLANT, RADISH, SPINACH,
+    GREEN_BEAN, STRAWBERRY
 }
 
 data class ColonyInventory(
@@ -139,10 +146,39 @@ object ResidentTaskScheduler {
 enum class CropStage { EMPTY, GROWING, MATURE }
 enum class CropVariant { NORMAL, GIANT, MUTANT }
 
+/** Each crop owns its seed, produce, growth duration and base harvest yield. */
+enum class CropType(
+    val displayName: String,
+    val seedItem: ColonyItem,
+    val produceItem: ColonyItem,
+    val growthDays: Int,
+    val harvestYield: Int
+) {
+    POTATO("土豆", ColonyItem.SEED, ColonyItem.POTATO, 3, 3),
+    CARROT("胡萝卜", ColonyItem.CARROT_SEED, ColonyItem.CARROT, 3, 3),
+    SWEET_POTATO("红薯", ColonyItem.SWEET_POTATO_SEED, ColonyItem.SWEET_POTATO, 4, 3),
+    WHEAT("小麦", ColonyItem.WHEAT_SEED, ColonyItem.WHEAT, 4, 5),
+    TOMATO("番茄", ColonyItem.TOMATO_SEED, ColonyItem.TOMATO, 5, 4),
+    CORN("玉米", ColonyItem.CORN_SEED, ColonyItem.CORN, 5, 3),
+    CABBAGE("白菜", ColonyItem.CABBAGE_SEED, ColonyItem.CABBAGE, 4, 2),
+    LETTUCE("生菜", ColonyItem.LETTUCE_SEED, ColonyItem.LETTUCE, 2, 3),
+    CUCUMBER("黄瓜", ColonyItem.CUCUMBER_SEED, ColonyItem.CUCUMBER, 4, 4),
+    PUMPKIN("南瓜", ColonyItem.PUMPKIN_SEED, ColonyItem.PUMPKIN, 6, 2),
+    ONION("洋葱", ColonyItem.ONION_SEED, ColonyItem.ONION, 4, 3),
+    GARLIC("大蒜", ColonyItem.GARLIC_SEED, ColonyItem.GARLIC, 5, 2),
+    CHILI("辣椒", ColonyItem.CHILI_SEED, ColonyItem.CHILI, 5, 4),
+    EGGPLANT("茄子", ColonyItem.EGGPLANT_SEED, ColonyItem.EGGPLANT, 5, 3),
+    RADISH("萝卜", ColonyItem.RADISH_SEED, ColonyItem.RADISH, 3, 3),
+    SPINACH("菠菜", ColonyItem.SPINACH_SEED, ColonyItem.SPINACH, 3, 3),
+    GREEN_BEAN("豆角", ColonyItem.GREEN_BEAN_SEED, ColonyItem.GREEN_BEAN, 4, 4),
+    STRAWBERRY("草莓", ColonyItem.STRAWBERRY_SEED, ColonyItem.STRAWBERRY, 5, 4)
+}
+
 data class FarmPlot(
     val id: String,
     val growthDays: Int = -1,
-    val harvestYield: Int = 2,
+    val harvestYield: Int = cropType.harvestYield,
+    val cropType: CropType = CropType.POTATO,
     val variant: CropVariant = CropVariant.NORMAL
 ) {
     init {
@@ -154,7 +190,7 @@ data class FarmPlot(
     val stage: CropStage
         get() = when {
             growthDays < 0 -> CropStage.EMPTY
-            growthDays >= 3 -> CropStage.MATURE
+            growthDays >= cropType.growthDays -> CropStage.MATURE
             else -> CropStage.GROWING
         }
 }
@@ -163,10 +199,14 @@ data class FarmResult(val plot: FarmPlot, val inventory: ColonyInventory)
 
 /** Resource-backed crop lifecycle. Every growth day consumes one unit of water. */
 object FarmSimulation {
-    fun plant(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
+    fun plant(
+        plot: FarmPlot,
+        inventory: ColonyInventory,
+        cropType: CropType = plot.cropType
+    ): FarmResult? {
         if (plot.stage != CropStage.EMPTY) return null
-        val nextInventory = inventory.consume(mapOf(ColonyItem.SEED to 1)) ?: return null
-        return FarmResult(plot.copy(growthDays = 0), nextInventory)
+        val nextInventory = inventory.consume(mapOf(cropType.seedItem to 1)) ?: return null
+        return FarmResult(plot.copy(growthDays = 0, cropType = cropType, harvestYield = cropType.harvestYield), nextInventory)
     }
 
     /**
@@ -192,8 +232,8 @@ object FarmSimulation {
     fun harvest(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
         if (plot.stage != CropStage.MATURE) return null
         val produce = when (plot.variant) {
-            CropVariant.NORMAL -> mapOf(ColonyItem.RAW_CROP to plot.harvestYield)
-            CropVariant.GIANT -> mapOf(ColonyItem.RAW_CROP to plot.harvestYield * 4)
+            CropVariant.NORMAL -> mapOf(plot.cropType.produceItem to plot.harvestYield)
+            CropVariant.GIANT -> mapOf(plot.cropType.produceItem to plot.harvestYield * 4)
             CropVariant.MUTANT -> mapOf(ColonyItem.MUTANT_CROP to plot.harvestYield)
         }
         val nextInventory = inventory.add(produce)
@@ -222,7 +262,7 @@ data class RecipeResult(val recipeId: String, val inventory: ColonyInventory)
 object ColonyRecipes {
     val SIMPLE_MEAL = ColonyRecipe(
         id = "simple-meal",
-        ingredients = mapOf(ColonyItem.RAW_CROP to 2, ColonyItem.WATER to 1),
+        ingredients = mapOf(ColonyItem.POTATO to 2, ColonyItem.WATER to 1),
         products = mapOf(ColonyItem.FOOD to 2),
         requiredKitchenLevel = 1
     )
