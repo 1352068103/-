@@ -39,12 +39,14 @@ private fun DrawScope.drawPaperCharacter(
     val cy = y
     // Soft ground shadow and tiny boots.
     drawOval(Color(0x550F1714), Offset(cx - 13f*s, cy + 15f*s), androidx.compose.ui.geometry.Size(26f*s, 6f*s))
-    drawRoundRect(Color(0xFF24262A), Offset(cx - 8f*s, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
-    drawRoundRect(Color(0xFF24262A), Offset(cx + 2f*s, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    val step = walkPhase * 2.2f * s
+    drawRoundRect(Color(0xFF24262A), Offset(cx - 8f*s - step, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    drawRoundRect(Color(0xFF24262A), Offset(cx + 2f*s + step, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
     // Paper-doll coat, arms and collar.
     drawRoundRect(coat, Offset(cx - 9f*s, cy - 7f*s), androidx.compose.ui.geometry.Size(18f*s, 17f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
-    drawRoundRect(hair, Offset(cx - 13f*s, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
-    drawRoundRect(hair, Offset(cx + 7f*s, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    val armReach = if (attackPose) 8f*s else 0f
+    drawRoundRect(hair, Offset(cx - 13f*s - armReach * facing, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s + armReach, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    drawRoundRect(hair, Offset(cx + 7f*s, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s + armReach, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
     drawRoundRect(Color(0xFFE8DCC8), Offset(cx - 4f*s, cy - 8f*s), androidx.compose.ui.geometry.Size(8f*s, 5f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
     // Oversized head, fringe and face details.
     drawCircle(Color(0xFFE8CDBB), 9f*s, Offset(cx, cy - 15f*s))
@@ -88,7 +90,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var turretCount by remember { mutableIntStateOf(0) }
     var buildMode by remember { mutableIntStateOf(0) }
     val turretPositions = remember { mutableStateListOf<Offset>() }
-    var elapsed by remember { mutableIntStateOf(0) }\n    var playerStep by remember { mutableIntStateOf(0) }
+    var elapsed by remember { mutableIntStateOf(0) }
+    var playerStep by remember { mutableIntStateOf(0) }
     val searchedPlaces = remember { mutableStateListOf<String>() }
     val lootCrates = remember {
         mutableStateListOf(
@@ -183,6 +186,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (hp <= 0) return
         px = (px + dx).coerceIn(0.05f, 0.95f)
         py = (py + dy).coerceIn(0.08f, 0.92f)
+        playerStep++
     }
     fun attack() {
         if (ammo <= 0 || attackCooldown > 0 || hp <= 0) { message = "弹药不足或正在装填！"; return }
@@ -339,7 +343,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 // Three specialist paper-doll residents stay around the safehouse.
-                val residentBob = if (elapsed % 2 == 0) 0f else 2f\n                val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f\n                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f
+                val residentBob = if (elapsed % 2 == 0) 0f else 2f
+                val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f
+                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f\n                val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f\n                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f
                 drawPaperCharacter(
                     x = w * 0.435f, y = h * 0.49f + residentBob, scale = 0.68f,
                     coat = Color(0xFFE8E8DC), hair = Color(0xFFB8C9D8)
@@ -369,13 +375,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val radius = when (it.kind) { 2 -> 16f; 1 -> 9f; else -> 11f }
                     drawPaperCharacter(
                         x = w * it.x, y = h * it.y, scale = if (it.kind == 2) 1.05f else 0.78f,
-                        coat = bodyColor, hair = Color(0xFF59615A), zombie = true
+                        coat = bodyColor, hair = Color(0xFF59615A), zombie = true,
+                    walkPhase = if (elapsed % 2 == 0) -0.7f else 0.7f,
+                    attackPose = night && hypot(it.x - 0.5f, it.y - 0.5f) < 0.055f
                     )
                 }
                 if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.38f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
                 drawPaperCharacter(
-                    x = w * px, y = h * py, scale = 0.92f,
-                    coat = Color(0xFF343B4A), hair = Color(0xFF24232D)
+                    x = w * px, y = h * py + if (playerStep % 2 == 0) 0f else -1.8f, scale = 0.92f,
+                    coat = Color(0xFF343B4A), hair = Color(0xFF24232D),
+                    walkPhase = if (playerStep % 2 == 0) -0.8f else 0.8f
                 )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
