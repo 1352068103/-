@@ -120,6 +120,21 @@ private data class SurvivorHome(val x: Float, val y: Float, val level: Int = 1)
 @Composable
 fun SurvivalScreen(onExit: () -> Unit) {
     val assetContext = LocalContext.current
+    val buildingSprites = remember(assetContext) {
+        listOf(
+            "buildings_and_turrets_006.png",
+            "buildings_and_turrets_007.png",
+            "buildings_and_turrets_009.png",
+            "buildings_and_turrets_010.png",
+            "buildings_and_turrets_011.png",
+            "buildings_and_turrets_012.png"
+        ).mapNotNull { file ->
+            runCatching {
+                assetContext.assets.open("world/survival_art_pack_v2/sprites/buildings_and_turrets/$file")
+                    .use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()?.let { file to it }
+        }.toMap()
+    }
     val residentSprites = remember(assetContext) {
         listOf("linya.png", "zhouyan.png", "xuzhao.png", "bailu.png", "kuli.png", "miaonao.png").mapNotNull { file ->
             runCatching {
@@ -648,25 +663,34 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val h = size.height
                 for (i in 0..12) drawLine(Color(0x22502F25), Offset(w * i / 12f, 0f), Offset(w * i / 12f, h), 1f)
                 for (i in 0..10) drawLine(Color(0x22502F25), Offset(0f, h * i / 10f), Offset(w, h * i / 10f), 1f)
-                drawRoundRect(Color(0xFF8B7356), Offset(w * 0.29f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(18f))
+                fun sprite(file: String, cx: Float, cy: Float, width: Float, height: Float) {
+                    val bitmap = buildingSprites[file] ?: return
+                    drawImage(
+                        image = bitmap,
+                        dstOffset = IntOffset((w * cx - width / 2f).toInt(), (h * cy - height / 2f).toInt()),
+                        dstSize = IntSize(width.toInt(), height.toInt())
+                    )
+                }
+                // Main safehouse uses the full illustrated command-post sprite.
+                sprite("buildings_and_turrets_006.png", 0.5f, 0.49f, w * 0.34f, h * 0.31f)
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
-                // Built settlement facilities are visible directly on the map.
-                fun hut(cx: Float, cy: Float, tint: Color, level: Int, field: Boolean = false) {
+                // Built facilities use individual transparent sprites, not stretched sprite sheets.
+                fun hut(cx: Float, cy: Float, level: Int, file: String, width: Float = w * 0.19f, height: Float = h * 0.17f) {
                     if (level <= 0) return
-                    val x = w * cx; val y = h * cy
-                    drawRoundRect(Color(0xFF463A31), Offset(x - 18f, y - 7f), androidx.compose.ui.geometry.Size(36f, 25f), androidx.compose.ui.geometry.CornerRadius(4f))
-                    drawRoundRect(tint, Offset(x - 15f, y - 10f), androidx.compose.ui.geometry.Size(30f, 21f), androidx.compose.ui.geometry.CornerRadius(4f))
-                    val roof = Path().apply { moveTo(x - 20f, y - 9f); lineTo(x, y - 25f); lineTo(x + 20f, y - 9f); close() }
-                    drawPath(roof, Color(0xFF8B5544))
-                    drawRoundRect(Color(0xFF463A31), Offset(x - 4f, y + 1f), androidx.compose.ui.geometry.Size(8f, 11f), androidx.compose.ui.geometry.CornerRadius(2f))
-                    if (field) repeat(3) { n -> drawLine(Color(0xFF9ACB78), Offset(x - 12f + n * 12f, y + 17f), Offset(x - 12f + n * 12f, y + 24f), 3f) }
-                    drawCircle(Color.White, 2.5f + level, Offset(x + 12f, y - 17f))
+                    sprite(file, cx, cy, width, height)
+                    drawCircle(Color(0xFFFFE8A0), 2.5f + level, Offset(w * cx + width * 0.30f, h * cy - height * 0.34f))
+                    if (level > 1) drawCircle(Color(0xFF8ED081), 3f, Offset(w * cx - width * 0.30f, h * cy - height * 0.34f))
                 }
-                hut(0.22f, 0.22f, Color(0xFFB99B79), dormLevel)
-                hut(0.78f, 0.22f, Color(0xFF7FA66B), farmLevel, true)
-                hut(0.22f, 0.84f, Color(0xFF718B9A), workshopLevel)
-                hut(0.78f, 0.84f, Color(0xFFD6A66D), cafeteriaLevel)
+                hut(0.22f, 0.22f, dormLevel, "buildings_and_turrets_010.png")
+                // Farm keeps its crop rows, paired with the lookout sprite as a visible field outpost.
+                if (farmLevel > 0) {
+                    sprite("buildings_and_turrets_007.png", 0.78f, 0.22f, w * 0.16f, h * 0.22f)
+                    repeat(3) { n -> drawLine(Color(0xFF9ACB78), Offset(w * 0.78f - 18f + n * 18f, h * 0.22f + 23f), Offset(w * 0.78f - 18f + n * 18f, h * 0.22f + 34f), 3f) }
+                    drawCircle(Color(0xFFFFE8A0), 2.5f + farmLevel, Offset(w * 0.78f + 22f, h * 0.22f - 28f))
+                }
+                hut(0.22f, 0.84f, workshopLevel, "buildings_and_turrets_011.png")
+                hut(0.78f, 0.84f, cafeteriaLevel, "buildings_and_turrets_010.png", w * 0.17f, h * 0.15f)
                 // Residents render at their simulated, smoothly moving positions.
                 npcConstruction?.let { site ->
                     val sx = w * site.x; val sy = h * site.y
