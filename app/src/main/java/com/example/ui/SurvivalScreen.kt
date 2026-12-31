@@ -66,9 +66,10 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0)
+private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球")
 private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
 private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星")
+private val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
 private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
@@ -88,10 +89,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var night by remember { mutableStateOf(false) }
     var foggy by remember { mutableStateOf(false) }
     var kills by remember { mutableIntStateOf(0) }
-    var message by remember { mutableStateOf("白天搜集物资，夜晚守住安全屋！") }
+    var message by remember { mutableStateOf("欢迎来到新家园计划！先捡些材料，把这片废墟收拾成能住人的地方吧！") }
     var attackCooldown by remember { mutableIntStateOf(0) }
     val zombies = remember { mutableStateListOf<SurvivorZombie>() }
-    val residents = remember { mutableStateListOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2)) }
+    val residents = remember { mutableStateListOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代")) }
     var nextResidentId by remember { mutableIntStateOf(4) }
     var selectedResidentId by remember { mutableIntStateOf(1) }
     var storyStage by remember { mutableIntStateOf(0) }
@@ -203,10 +204,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             // Story chapters unlock over several days; only one conversation can be pending.
             if (activeStory == null && !night && elapsed % 24 == 2) {
                 val event = when {
-                    day >= 2 && storyStage == 0 -> SurvivorStoryEvent(1, "雨夜敲门", "天刚亮，安全屋门外传来三下敲门声。一个浑身湿透的年轻人抱着旧相机，身后似乎还有脚步声。林芽低声说：‘先别开门，我们不知道他有没有被咬。’", "让林芽检查伤口", "先给他食物和水")
-                    day >= 3 && storyStage == 1 -> SurvivorStoryEvent(2, "失踪的药箱", "周砚发现仓库少了一只急救箱。陈默说昨夜看见有人靠近围墙，却没有看清脸。居民们开始互相猜疑。", "公开盘点仓库", "私下调查脚印")
-                    day >= 4 && storyStage == 2 -> SurvivorStoryEvent(3, "电台里的求救声", "旧电台突然收到断断续续的求救信号：‘北边……桥下……还有孩子。’守卫建议天黑前派人确认。", "派守卫小队搜救", "暂时保全营地")
-                    day >= 5 && storyStage == 3 -> SurvivorStoryEvent(4, "相机里的秘密", "那名陌生人终于交出相机。照片里是安全屋附近的旧地图，背面写着一串坐标，还有一句话：‘真正的避难所不在地图上。’", "相信照片里的线索", "留下相机，暂不行动")
+                    day >= 2 && storyStage == 0 -> SurvivorStoryEvent(1, "今天又有新人掉下来了", "清晨，屋顶传来一声巨响。一个抱着旧相机的年轻人连人带行李掉进了晾衣区。他自称季遥，来自地球，上一秒还在便利店挑饭团。周砚抬头看了看破洞：‘看来得把屋顶也列进维修计划。’", "先检查伤势，邀请加入", "给他水和食物，慢慢聊")
+                    day >= 3 && storyStage == 1 -> SurvivorStoryEvent(2, "仓库里的异世界零食", "仓库少了一箱补给。追查后发现，是新来的星际工程师把罐头、魔法莓果和矮人麦酒混在一起，试图制作‘跨世界营养餐’。厨房现在闻起来像一场小型传送事故。", "让大家一起试吃", "没收实验材料，先整理仓库")
+                    day >= 4 && storyStage == 2 -> SurvivorStoryEvent(3, "来自天上的快递", "一只冒着烟的迷你飞船迫降在北边桥下。驾驶员在公共频道里大喊：‘请问这里有人会修星际导航吗？我好像把回家的路撞没了！’陈默已经拿起工具箱，周砚则兴奋得两眼发光。", "派工程师去接人", "先让守卫确认安全")
+                    day >= 5 && storyStage == 3 -> SurvivorStoryEvent(4, "世界来客登记处", "季遥整理了大家的经历：有人睡醒就到了这里，有人传送失败，有人从飞船残骸里爬出来。所有人的来历都不同，唯一相同的是他们都把这里当成了意外的终点。季遥提议建一面‘来客留言墙’，说不定能找到回家的线索。", "建立来客档案墙", "先扩建宿舍，接纳更多人")
                     else -> null
                 }
                 if (event != null) activeStory = event
@@ -371,10 +372,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
         scrap -= 8
         val role = Random.nextInt(3)
         val name = residentNames.filterNot { candidate -> residents.any { it.name == candidate } }.randomOrNull() ?: "新来者${nextResidentId}"
-        residents.add(SurvivorResident(nextResidentId++, name, role, level = Random.nextInt(1, 3), hp = Random.nextInt(65, 101)))
+        val origin = visitorOrigins.random()
+        residents.add(SurvivorResident(nextResidentId++, name, role, level = Random.nextInt(1, 3), hp = Random.nextInt(65, 101), origin = origin))
         val roleName = when (role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
         val newcomer = residents.last()
-        message = "🤝 $name 加入安全屋！职业：$roleName，等级 ${newcomer.level}，状态 ${newcomer.hp}/100。"
+        message = "🌀 $name 从「$origin」意外抵达！职业：$roleName，Lv.${newcomer.level}。欢迎新住民！"
     }
 
     fun restResident() {
@@ -475,8 +477,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
-                    Text("🧟 末日幸存者", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Black)
-                    Text("第 $day 天 · ${if (night) "夜晚尸潮" else "白天探索"}", color = Color.White)
+                    Text("🏡 异世界废土生活指南", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Black)
+                    Text("聚落建设 · 第 $day 天 · ${if (night) "夜间防卫" else "白天探索"}", color = Color.White)
                 }
                 Button(onClick = onExit, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF53645B))) { Text("返回") }
             }
@@ -490,7 +492,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(message, color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Text("🎒 背包 $bagUsed/$bagCapacity · 🩹 急救包 $medkits · ${nearbyPlace?.name ?: "附近没有可搜索地点"}", color = Color(0xFFD4E0C9))
-            Text("🏕️ 聚落士气 $campMorale/100 · 外界信任 $trustScore · 故事章节 $storyStage/4", color = Color(0xFFB9D7E8))
+            Text("🏡 聚落人气 $campMorale/100 · 新来者口碑 $trustScore · 世界来客档案 $storyStage/4", color = Color(0xFFB9D7E8))
             if (activeStory != null) {
                 Column(Modifier.fillMaxWidth().background(Color(0xFF35483F), RoundedCornerShape(12.dp)).border(1.dp, Color(0xFFFFD36E), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("📖 ${activeStory!!.title}", color = Color(0xFFFFD36E), fontWeight = FontWeight.Black)
@@ -600,7 +602,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (selectedResident != null) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
-                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜忠诚 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${if (selectedResident.onDuty) "在岗" else "休养中"}｜岗位效率 ${if (selectedResident.onDuty) selectedResident.hp else 0}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                Text("📋 ${selectedResident.name}｜${selectedResident.origin}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜好感 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${if (selectedResident.onDuty) "在岗" else "休养中"}｜岗位效率 ${if (selectedResident.onDuty) selectedResident.hp else 0}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 val skillEffect = when (selectedResident.role) {
                     0 -> "每级技能：治疗脉冲额外恢复 1 点生命"
                     1 -> "技能达到 Lv.2：安全屋维修间隔缩短"
@@ -619,7 +621,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
