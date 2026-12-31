@@ -134,6 +134,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }.getOrNull()?.let { file to it }
         }.toMap()
     }
+    val zombieSprites = remember(assetContext) {
+        listOf("zombie_01.png", "exploder_idle.png", "armored_king_idle.png", "broodmother_idle.png").mapNotNull { file ->
+            runCatching {
+                val folder = if (file.startsWith("zombie_")) "npc/characters" else "npc/zombies"
+                assetContext.assets.open("$folder/$file").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()?.let { file to it }
+        }.toMap()
+    }
     var px by remember { mutableFloatStateOf(0.5f) }
     var py by remember { mutableFloatStateOf(0.55f) }
     var hp by remember { mutableIntStateOf(100) }
@@ -696,7 +704,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         5 -> "kuli.png"
                         else -> "miaonao.png"
                     }
-                    val portrait = residentSprites[residentFile]
+                    val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
+                    val portrait = residentSprites[residentFile] ?: roleSprites[roleFile]
                     if (portrait != null) {
                         val portraitHeight = 62
                         val portraitWidth = (portrait.width.toFloat() / portrait.height * portraitHeight).toInt().coerceAtLeast(24)
@@ -731,13 +740,24 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 turretPositions.forEach { p -> drawCircle(Color(0xFFB9D7E8), 12f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))); drawCircle(Color(0xFF38566A), 5f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))) }
                 zombies.forEach {
                     val bodyColor = when (it.kind) { 1 -> Color(0xFFFFB45C); 2 -> Color(0xFF777C83); else -> Color(0xFF9DBB78) }
-                    val radius = when (it.kind) { 2 -> 16f; 1 -> 9f; else -> 11f }
-                    drawPaperCharacter(
-                        x = w * it.x, y = h * it.y, scale = if (it.kind == 2) 1.05f else 0.78f,
-                        coat = bodyColor, hair = Color(0xFF59615A), zombie = true,
-                    walkPhase = if (elapsed % 2 == 0) -0.7f else 0.7f,
-                    attackPose = night && hypot(it.x - 0.5f, it.y - 0.5f) < 0.055f
-                    )
+                    val spriteFile = when (it.kind) { 1 -> "exploder_idle.png"; 2 -> "armored_king_idle.png"; else -> "zombie_01.png" }
+                    val sprite = zombieSprites[spriteFile]
+                    if (sprite != null) {
+                        val spriteHeight = if (it.kind == 2) 48 else 36
+                        val spriteWidth = (sprite.width.toFloat() / sprite.height * spriteHeight).toInt().coerceAtLeast(24)
+                        drawImage(
+                            image = sprite,
+                            dstOffset = IntOffset((w * it.x - spriteWidth / 2f).toInt(), (h * it.y - spriteHeight + 8f).toInt()),
+                            dstSize = IntSize(spriteWidth, spriteHeight)
+                        )
+                    } else {
+                        drawPaperCharacter(
+                            x = w * it.x, y = h * it.y, scale = if (it.kind == 2) 1.05f else 0.78f,
+                            coat = bodyColor, hair = Color(0xFF59615A), zombie = true,
+                            walkPhase = if (elapsed % 2 == 0) -0.7f else 0.7f,
+                            attackPose = night && hypot(it.x - 0.5f, it.y - 0.5f) < 0.055f
+                        )
+                    }
                 }
                 if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.38f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
                 drawPaperCharacter(
