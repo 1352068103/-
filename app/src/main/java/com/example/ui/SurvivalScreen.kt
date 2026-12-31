@@ -806,11 +806,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             1 -> Color(0xFFE6B45F)
                             else -> Color(0xFFE47C72)
                         }
-                        drawCircle(markerColor, 5.5f, Offset(w * rx + portraitWidth / 2f - 2f, h * ry - 48f + bob))
-                        if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 4f, Offset(w * rx - portraitWidth / 2f + 2f, h * ry - 48f + bob))
+                        drawCircle(markerColor, 5.5f, Offset(w * rx + portraitWidth / 2f * resident.facing - 2f, h * ry - 48f + bob))
+                        if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 4f, Offset(w * rx - portraitWidth / 2f * resident.facing + 2f, h * ry - 48f + bob))
                         // Activity badge: a tiny readable cue for what each survivor is doing.
                         if (!homebound && resident.hp >= 40) {
-                            val bx = w * rx + portraitWidth / 2f - 1f
+                            val bx = w * rx + portraitWidth / 2f * resident.facing - 1f
                             val by = h * ry - 37f + bob
                             drawCircle(Color(0xEE26352C), 7f, Offset(bx, by))
                             when (actionPose) {
@@ -930,7 +930,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (selectedResident != null) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
-                val activity = when { night -> "回家休息"; !selectedResident.onDuty -> "休养中"; npcConstruction?.builderId == selectedResident.id -> "建造小屋"; selectedResident.assignment == 0 -> "种田"; selectedResident.assignment == 1 -> "制作装备"; selectedResident.assignment == 2 -> "食堂做饭"; else -> "自由活动" }
+                val activity = when (selectedResident.action) {
+                    ResidentAction.INJURED -> "受伤休养中"
+                    ResidentAction.REST -> if (night) "回家休息" else "安排休养"
+                    ResidentAction.WALK -> "前往工作地点"
+                    ResidentAction.BUILD -> "建造小屋"
+                    ResidentAction.FARM -> "种田"
+                    ResidentAction.CRAFT -> "制作装备"
+                    ResidentAction.COOK -> "食堂做饭"
+                    ResidentAction.IDLE -> "自由活动"
+                }
                 Text("📋 ${selectedResident.name}｜${selectedResident.origin}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜好感 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${activity}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 val skillEffect = when (selectedResident.role) {
                     0 -> "每级技能：治疗脉冲额外恢复 1 点生命"
