@@ -70,3 +70,34 @@ class ColonySimulationTest {
         assertNull(claimed.claim(4))
     }
 }
+
+    @Test
+    fun plantingConsumesASeedAndRejectsEmptySeedStock() {
+        val plot = FarmPlot("field-1")
+        val inventory = ColonyInventory(mapOf(ColonyItem.SEED to 1))
+        val planted = FarmSimulation.plant(plot, inventory)
+        assertEquals(CropStage.GROWING, planted?.plot?.stage)
+        assertEquals(0, planted?.inventory?.get(ColonyItem.SEED) ?: -1)
+        assertNull(FarmSimulation.plant(plot, ColonyInventory()))
+    }
+
+    @Test
+    fun cropNeedsWaterForEachGrowthDay() {
+        val plot = FarmPlot("field-1", growthDays = 0)
+        val dry = FarmSimulation.waterAndGrow(plot, ColonyInventory())
+        assertNull(dry)
+        val watered = FarmSimulation.waterAndGrow(
+            plot, ColonyInventory(mapOf(ColonyItem.WATER to 1))
+        )
+        assertEquals(1, watered?.plot?.growthDays)
+        assertEquals(0, watered?.inventory?.get(ColonyItem.WATER) ?: -1)
+    }
+
+    @Test
+    fun matureCropHarvestAddsProduceAndResetsPlot() {
+        val plot = FarmPlot("field-1", growthDays = 3, harvestYield = 2)
+        val harvested = FarmSimulation.harvest(plot, ColonyInventory())
+        assertEquals(CropStage.EMPTY, harvested?.plot?.stage)
+        assertEquals(2, harvested?.inventory?.get(ColonyItem.RAW_CROP) ?: -1)
+        assertNull(FarmSimulation.harvest(FarmPlot("young", growthDays = 1), ColonyInventory()))
+    }

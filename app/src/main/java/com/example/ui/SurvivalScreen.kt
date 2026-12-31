@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import com.example.game.ColonyInventory
 import com.example.game.ColonyItem
+import com.example.game.FarmPlot
+import com.example.game.FarmSimulation
+import com.example.game.CropStage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -182,7 +185,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     ColonyItem.SCRAP to 6,
                     ColonyItem.AMMO to 30,
                     ColonyItem.MEDKIT to 1,
-                    ColonyItem.FOOD to 8
+                    ColonyItem.FOOD to 8,
+                    ColonyItem.SEED to 3,
+                    ColonyItem.WATER to 12
                 )
             )
         )
@@ -223,6 +228,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var campMorale by remember { mutableIntStateOf(65) }
     var dormLevel by remember { mutableIntStateOf(0) }
     var farmLevel by remember { mutableIntStateOf(0) }
+    val farmPlots = remember { mutableStateListOf<FarmPlot>() }
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
     val residentCapacity = 10 + dormLevel * 2
@@ -277,7 +283,92 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) { day++; searchedPlaces.clear(); foggy = false; val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }; val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }; val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }; val harvest = farmLevel * 2 + farmHands; if (harvest > 0) addResources(mapOf(ColonyItem.WOOD to harvest)); val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands; if (cooked > 0) addResources(mapOf(ColonyItem.FOOD to cooked)); if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) { val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD]); spendResource(ColonyItem.FOOD, meals); campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100) } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0); if (workshopHands > 0 && colonyInventory[ColonyItem.SCRAP] >= 4) { val worker = residents.indices.firstOrNull { residents[it].assignment == 1 && residents[it].onDuty && residents[it].hp > 0 && residents[it].gear < 3 }; if (worker != null) { spendResource(ColonyItem.SCRAP, 4); residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1); message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！" } }; if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } && npcHomes.size < 6 && colonyInventory[ColonyItem.WOOD] >= 8) { val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }; if (builder != null) { spendResource(ColonyItem.WOOD, 8); val spots = listOf(0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f, 0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f); val (hx, hy) = spots[npcHomes.size]; npcConstruction = SurvivorConstruction(hx, hy, builder.id); message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……" } }; if (cafeteriaLevel > 0 || kitchenHands > 0) campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100); if (message.isBlank() || message.startsWith("欢迎")) message = if (harvest > 0) "🌱 农场收成！获得 $harvest 木材。" else "☀️ 天亮了！居民们开始忙碌起来。" }
+                if (!night) {
+                    day++
+                    searchedPlaces.clear()
+                    foggy = false
+                    val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
+                    val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
+                    val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
+
+                    var cropHarvested = 0
+                    if (farmLevel > 0 && farmHands > 0) {
+                        val desiredPlots = farmLevel * 2
+                        while (farmPlots.size < desiredPlots) {
+                            farmPlots.add(FarmPlot("field-${farmPlots.size + 1}"))
+                        }
+                        farmPlots.indices.forEach { index ->
+                            var plot = farmPlots[index]
+                            if (plot.stage == CropStage.MATURE) {
+                                val result = FarmSimulation.harvest(plot, colonyInventory)
+                                if (result != null) {
+                                    farmPlots[index] = result.plot
+                                    colonyInventory = result.inventory
+                                    cropHarvested += plot.harvestYield
+                                }
+                            } else {
+                                if (plot.stage == CropStage.EMPTY) {
+                                    val planted = FarmSimulation.plant(plot, colonyInventory)
+                                    if (planted != null) {
+                                        plot = planted.plot
+                                        colonyInventory = planted.inventory
+                                    }
+                                }
+                                if (plot.stage == CropStage.GROWING) {
+                                    val grown = FarmSimulation.waterAndGrow(plot, colonyInventory)
+                                    if (grown != null) {
+                                        plot = grown.plot
+                                        colonyInventory = grown.inventory
+                                    }
+                                }
+                                farmPlots[index] = plot
+                            }
+                        }
+                    }
+
+                    val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands
+                    if (cooked > 0) addResources(mapOf(ColonyItem.FOOD to cooked))
+                    if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
+                        val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD])
+                        spendResource(ColonyItem.FOOD, meals)
+                        campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100)
+                    } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0)
+
+                    if (workshopHands > 0 && colonyInventory[ColonyItem.SCRAP] >= 4) {
+                        val worker = residents.indices.firstOrNull {
+                            residents[it].assignment == 1 && residents[it].onDuty &&
+                                residents[it].hp > 0 && residents[it].gear < 3
+                        }
+                        if (worker != null && spendResource(ColonyItem.SCRAP, 4)) {
+                            residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1)
+                            message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！"
+                        }
+                    }
+                    if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } &&
+                        npcHomes.size < 6 && colonyInventory[ColonyItem.WOOD] >= 8
+                    ) {
+                        val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }
+                        if (builder != null && spendResource(ColonyItem.WOOD, 8)) {
+                            val spots = listOf(
+                                0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f,
+                                0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f
+                            )
+                            val (hx, hy) = spots[npcHomes.size]
+                            npcConstruction = SurvivorConstruction(hx, hy, builder.id)
+                            message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……"
+                        }
+                    }
+                    if (cafeteriaLevel > 0 || kitchenHands > 0) {
+                        campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100)
+                    }
+                    if (message.isBlank() || message.startsWith("欢迎")) {
+                        message = when {
+                            cropHarvested > 0 -> "🌾 农场收获了 $cropHarvested 份作物，已存入公共库存。"
+                            farmLevel > 0 && farmHands > 0 -> "🌱 农田已检查：播种、浇水与生长按库存材料推进。"
+                            else -> "☀️ 天亮了！居民们开始忙碌起来。"
+                        }
+                    }
+                }
                 if (night) message = "🌙 第 $day 天夜袭！守住安全屋！"
                 if (night) {
                     if (hp > 0 && baseHp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
@@ -934,7 +1025,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
             Text("居民 ${residents.size}/$residentCapacity · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
-            Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+            Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap · 种子 ${colonyInventory[ColonyItem.SEED]} / 水 ${colonyInventory[ColonyItem.WATER]} / 作物 ${colonyInventory[ColonyItem.RAW_CROP]}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(onClick = { buildSettlement(0) }, modifier = Modifier.weight(1f), enabled = dormLevel < 3) { Text("🛏️ 宿舍 Lv.$dormLevel") }
                 Button(onClick = { buildSettlement(1) }, modifier = Modifier.weight(1f), enabled = farmLevel < 3) { Text("🌱 农场 Lv.$farmLevel") }
@@ -943,7 +1034,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { buildSettlement(2) }, modifier = Modifier.weight(1f), enabled = workshopLevel < 3) { Text("⚒️ 工坊 Lv.$workshopLevel") }
                 Button(onClick = { buildSettlement(3) }, modifier = Modifier.weight(1f), enabled = cafeteriaLevel < 3) { Text("🍲 食堂 Lv.$cafeteriaLevel") }
             }
-            Text("宿舍增加人口上限 · 农场产木 · 工坊自动制作装备 · 食堂自动做饭 · 居民白天工作施工、夜晚回家", color = Color(0xFFD4E0C9))
+            Text("宿舍增加人口上限 · 农场种植作物 · 工坊制作装备 · 食堂供餐 · 居民白天工作施工、夜晚回家", color = Color(0xFFD4E0C9))
+            if (farmPlots.isNotEmpty()) Text("🌱 农田：" + farmPlots.joinToString(" · ") { plot -> "${plot.id}：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/3"; CropStage.MATURE -> "成熟待收" }}" }, color = Color(0xFFB9D7E8))
             Text(if (npcConstruction != null) "🏗️ 施工中：${(npcConstruction!!.progress * 100).toInt()}% · 建造者 ${residents.firstOrNull { it.id == npcConstruction!!.builderId }?.name ?: "居民"}" else "🏡 已建小屋 ${npcHomes.size}/6 · ${if (npcHomes.size < 6) "材料充足时自动开工" else "聚落小屋已满"}", color = Color(0xFFFFD18A))
             Text("专属装备强化职业支援：医疗箱提升治疗、维修工具强化基地、武器提升守卫火力。", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -992,7 +1084,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8)); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 3, ColonyItem.WATER to 12)); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }

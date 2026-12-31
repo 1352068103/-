@@ -134,3 +134,48 @@ object ResidentTaskScheduler {
         }
     }
 }
+
+
+enum class CropStage { EMPTY, GROWING, MATURE }
+
+data class FarmPlot(
+    val id: String,
+    val growthDays: Int = -1,
+    val harvestYield: Int = 2
+) {
+    init {
+        require(id.isNotBlank())
+        require(growthDays >= -1)
+        require(harvestYield > 0)
+    }
+
+    val stage: CropStage
+        get() = when {
+            growthDays < 0 -> CropStage.EMPTY
+            growthDays >= 3 -> CropStage.MATURE
+            else -> CropStage.GROWING
+        }
+}
+
+data class FarmResult(val plot: FarmPlot, val inventory: ColonyInventory)
+
+/** Resource-backed crop lifecycle. Every growth day consumes one unit of water. */
+object FarmSimulation {
+    fun plant(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
+        if (plot.stage != CropStage.EMPTY) return null
+        val nextInventory = inventory.consume(mapOf(ColonyItem.SEED to 1)) ?: return null
+        return FarmResult(plot.copy(growthDays = 0), nextInventory)
+    }
+
+    fun waterAndGrow(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
+        if (plot.stage != CropStage.GROWING) return null
+        val nextInventory = inventory.consume(mapOf(ColonyItem.WATER to 1)) ?: return null
+        return FarmResult(plot.copy(growthDays = plot.growthDays + 1), nextInventory)
+    }
+
+    fun harvest(plot: FarmPlot, inventory: ColonyInventory): FarmResult? {
+        if (plot.stage != CropStage.MATURE) return null
+        val nextInventory = inventory.add(mapOf(ColonyItem.RAW_CROP to plot.harvestYield))
+        return FarmResult(plot.copy(growthDays = -1), nextInventory)
+    }
+}
