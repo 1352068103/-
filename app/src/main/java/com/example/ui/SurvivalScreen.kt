@@ -263,8 +263,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (wood < woodCost || scrap < scrapCost) { message = "升级安全屋需要木材 $woodCost、废铁 $scrapCost！"; return }
         wood -= woodCost; scrap -= scrapCost
         baseLevel++
-        baseHp = (baseHp + 50).coerceAtMost(baseMaxHp)
-        message = "🏠 安全屋升级至 Lv.$baseLevel！最大耐久提升至 $baseMaxHp。"
+        baseHp += 50
+        message = "🏠 安全屋升级至 Lv.$baseLevel！最大耐久提升至 ${100 + (baseLevel - 1) * 50}。"
     }
 
     fun reinforceWalls() {
