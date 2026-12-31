@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.hypot
 import kotlin.random.Random
 
-private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f)
+private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
 private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
 private data class SurvivorPlace(val id: String, val name: String, val x: Float, val y: Float, val tint: Color)
@@ -68,6 +68,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val bagUsed = wood + scrap + ammo + medkits
     val nearbyPlace = places.minByOrNull { hypot(it.x - px, it.y - py) }?.takeIf { hypot(it.x - px, it.y - py) < 0.17f }
 
+    fun spawnZombie() {
+        val roll = Random.nextInt(100)
+        val kind = when {
+            day >= 3 && roll < 16 -> 2
+            night && roll < 42 -> 1
+            roll < 22 -> 1
+            else -> 0
+        }
+        val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; else -> 3f }
+        zombies.add(SurvivorZombie(Random.nextFloat().coerceIn(0.04f, 0.96f), if (Random.nextBoolean()) 0.03f else 0.97f, hp, kind))
+    }
+
     LaunchedEffect(Unit) {
         while (true) {
             delay(500)
@@ -77,9 +89,21 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 night = !night
                 if (!night) { day++; searchedPlaces.clear() }
                 message = if (night) "🌙 第 $day 天夜袭！守住安全屋！" else "☀️ 天亮了！出去搜刮物资！"
-                if (night) repeat(3 + day) { zombies.add(SurvivorZombie(Random.nextFloat(), if (Random.nextBoolean()) 0.03f else 0.97f)) }
+                if (night) {
+                    repeat(3 + day) { spawnZombie() }
+                    when (Random.nextInt(3)) {
+                        0 -> { repeat(4 + day) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
+                        1 -> message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！"
+                        else -> {
+                            val x = Random.nextFloat().coerceIn(0.08f, 0.92f)
+                            val y = Random.nextFloat().coerceIn(0.12f, 0.88f)
+                            lootCrates.add(SurvivorLoot(x, y, 2, 3, 5, if (Random.nextBoolean()) 1 else 0))
+                            message = "🚚 夜间发现补给车残骸！地图上出现了新的补给箱。"
+                        }
+                    }
+                }
             }
-            if (night && elapsed % 4 == 0) zombies.add(SurvivorZombie(Random.nextFloat(), if (Random.nextBoolean()) 0.02f else 0.98f))
+            if (night && elapsed % 4 == 0) spawnZombie()
             zombies.forEach { z ->
                 val dx = px - z.x
                 val dy = py - z.y
@@ -226,7 +250,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 walls.forEach { drawRoundRect(Color(0xFFB88B54), Offset(w * it.x, h * it.y), androidx.compose.ui.geometry.Size(20f, 15f), androidx.compose.ui.geometry.CornerRadius(4f)) }
                 turretPositions.forEach { p -> drawCircle(Color(0xFFB9D7E8), 12f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))); drawCircle(Color(0xFF38566A), 5f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))) }
-                zombies.forEach { drawCircle(Color(0xFF9DBB78), 11f, Offset(w * it.x, h * it.y)); drawCircle(Color(0xFF3B2424), 3f, Offset(w * it.x - 4f, h * it.y - 2f)) }
+                zombies.forEach {
+                    val bodyColor = when (it.kind) { 1 -> Color(0xFFFFB45C); 2 -> Color(0xFF777C83); else -> Color(0xFF9DBB78) }
+                    val radius = when (it.kind) { 2 -> 16f; 1 -> 9f; else -> 11f }
+                    drawCircle(bodyColor, radius, Offset(w * it.x, h * it.y))
+                    drawCircle(Color(0xFF3B2424), 3f, Offset(w * it.x - 4f, h * it.y - 2f))
+                }
                 drawCircle(Color(0xFFFFD36E), 13f, Offset(w * px, h * py))
                 drawCircle(Color(0xFF553B29), 5f, Offset(w * px, h * py - 3f))
             }
