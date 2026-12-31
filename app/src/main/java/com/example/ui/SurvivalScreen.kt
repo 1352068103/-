@@ -700,16 +700,17 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                     val phase = if (actionPose in 2..5) if (elapsed % 4 < 2) -0.7f else 0.7f else if (elapsed % 2 == 0) -0.45f else 0.45f
                     if (resident.id == selectedResidentId) drawCircle(Color(0xFFFFD36E), 22f, Offset(w * rx, h * ry - 8f + bob), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f))
-                    val residentFile = when (resident.id % 6) {
-                        1 -> "linya.png"
-                        2 -> "zhouyan.png"
-                        3 -> "xuzhao.png"
-                        4 -> "bailu.png"
-                        5 -> "kuli.png"
-                        else -> "miaonao.png"
+                    val residentFile = when (resident.name) {
+                        "林芽" -> "linya.png"
+                        "周砚" -> "zhouyan.png"
+                        "许照" -> "xuzhao.png"
+                        "白露" -> "bailu.png"
+                        "小满", "阿禾", "喵闹" -> "kuli.png"
+                        "苏木", "宁宁" -> "miaonao.png"
+                        else -> null
                     }
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
-                    val portrait = residentSprites[residentFile] ?: roleSprites[roleFile]
+                    val portrait = residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
                     if (portrait != null) {
                         val portraitHeight = 62
                         val portraitWidth = (portrait.width.toFloat() / portrait.height * portraitHeight).toInt().coerceAtLeast(24)
@@ -718,6 +719,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             dstOffset = IntOffset((w * rx - portraitWidth / 2f).toInt(), (h * ry + bob - portraitHeight + 12f).toInt()),
                             dstSize = IntSize(portraitWidth, portraitHeight)
                         )
+                        // Small role/status markers keep the sprite readable without covering its face.
+                        val markerColor = when (resident.role) {
+                            0 -> Color(0xFF75BCE5)
+                            1 -> Color(0xFFE6B45F)
+                            else -> Color(0xFFE47C72)
+                        }
+                        drawCircle(markerColor, 5.5f, Offset(w * rx + portraitWidth / 2f - 2f, h * ry - 48f + bob))
+                        if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 4f, Offset(w * rx - portraitWidth / 2f + 2f, h * ry - 48f + bob))
                     } else {
                         drawPaperCharacter(
                             x = w * rx, y = h * ry + bob, scale = 0.68f,
