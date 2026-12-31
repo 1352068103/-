@@ -174,6 +174,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
                 }
             }
+            // Night raids can injure residents; daylight allows slow recovery.
+            if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && residents.isNotEmpty()) {
+                val victimIndex = Random.nextInt(residents.size)
+                val victim = residents[victimIndex]
+                residents[victimIndex] = victim.copy(hp = (victim.hp - Random.nextInt(8, 19)).coerceAtLeast(1))
+                message = "🩸 夜袭波及了 ${victim.name}！需要安排休养。"
+            }
+            if (!night && elapsed % 8 == 0) {
+                residents.indices.forEach { index ->
+                    val resident = residents[index]
+                    if (resident.hp < 100) residents[index] = resident.copy(hp = (resident.hp + 1).coerceAtMost(100))
+                }
+            }
             // Each living specialist contributes to the safehouse.
             val doctors = residents.count { it.role == 0 && it.hp > 0 }
             val engineers = residents.count { it.role == 1 && it.hp > 0 }
@@ -322,6 +335,28 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "🤝 $name 加入安全屋！职业：$roleName，等级 ${newcomer.level}，状态 ${newcomer.hp}/100。"
     }
 
+    fun restResident() {
+        val index = residents.indices.minByOrNull { residents[it].hp }
+        if (index == null || residents[index].hp >= 100) { message = "所有居民状态良好，无需休养。"; return }
+        if (medkits <= 0) { message = "急救包不足，无法安排居民休养！"; return }
+        val resident = residents[index]
+        medkits--
+        residents[index] = resident.copy(hp = (resident.hp + 35).coerceAtMost(100))
+        message = "🩹 ${resident.name}接受治疗，恢复 35 点状态！"
+    }
+
+    fun trainResident() {
+        if (residents.isEmpty()) return
+        if (scrap < 10) { message = "废铁不足，训练需要 10 废铁。"; return }
+        val index = residents.indices.minByOrNull { residents[it].level }
+        if (index == null) return
+        val resident = residents[index]
+        if (resident.level >= 5) { message = "居民等级已达到上限 Lv.5！"; return }
+        scrap -= 10
+        residents[index] = resident.copy(level = resident.level + 1, hp = (resident.hp + 10).coerceAtMost(100))
+        message = "⭐ ${resident.name}训练完成！升至 Lv.${resident.level + 1}，状态恢复 10 点。"
+    }
+
     fun repairBase() {
         if (hp <= 0 || baseHp <= 0) return
         if (baseHp >= 100) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
@@ -425,7 +460,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
             Text("居民 ${residents.size}/6 · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
-            Text("居民支援按在岗人数叠加：治疗、维修与近距离守卫火力。", color = Color(0xFFD4E0C9))
+            Text("居民支援按在岗人数叠加：治疗、维修与近距离守卫火力。夜袭会造成伤势，白天自动恢复。", color = Color(0xFFD4E0C9))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = ::restResident, modifier = Modifier.weight(1f), enabled = medkits > 0 && residents.any { it.hp < 100 }) { Text("🩹 休养最伤居民") }
+                Button(onClick = ::trainResident, modifier = Modifier.weight(1f), enabled = scrap >= 10 && residents.any { it.level < 5 }) { Text("⭐ 训练居民 · 10废铁") }
+            }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"} ${it.hp}HP" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
             if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2))); nextResidentId = 4; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
