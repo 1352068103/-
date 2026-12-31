@@ -183,12 +183,34 @@ class ColonySimulationTest {
         assertEquals(ColonyItem.STRAWBERRY, CropType.STRAWBERRY.produceItem)
     }
 
+
+    @Test
+    fun everyCropUsesItsOwnSeedAndProducesItsOwnHarvest() {
+        CropType.values().forEach { crop ->
+            val stock = ColonyInventory(mapOf(crop.seedItem to 1, ColonyItem.WATER to crop.growthDays))
+            val planted = FarmSimulation.plant(FarmPlot("field-${crop.name}"), stock, crop)
+            assertNotNull("Should plant ${crop.displayName}", planted)
+            assertEquals(0, planted!!.inventory[crop.seedItem])
+            var plot = planted.plot
+            var inventory = planted.inventory
+            repeat(crop.growthDays) {
+                val watered = FarmSimulation.waterAndGrow(plot, inventory, 1f)
+                assertNotNull("Should grow ${crop.displayName}", watered)
+                plot = watered!!.plot
+                inventory = watered.inventory
+            }
+            val harvested = FarmSimulation.harvest(plot, inventory)
+            assertNotNull("Should harvest ${crop.displayName}", harvested)
+            assertEquals(crop.harvestYield, harvested!!.inventory[crop.produceItem])
+        }
+    }
+
     @Test
     fun matureCropHarvestAddsProduceAndResetsPlot() {
         val plot = FarmPlot("field-1", growthDays = 3, harvestYield = 2)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())
         assertEquals(CropStage.EMPTY, harvested?.plot?.stage)
-        assertEquals(3, harvested?.inventory?.get(ColonyItem.POTATO) ?: -1)
+        assertEquals(2, harvested?.inventory?.get(ColonyItem.POTATO) ?: -1)
         assertNull(FarmSimulation.harvest(FarmPlot("young", growthDays = 1), ColonyInventory()))
     }
 }

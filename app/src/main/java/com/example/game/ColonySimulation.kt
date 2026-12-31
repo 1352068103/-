@@ -177,7 +177,7 @@ enum class CropType(
 data class FarmPlot(
     val id: String,
     val growthDays: Int = -1,
-    val harvestYield: Int = cropType.harvestYield,
+    val harvestYield: Int = 3,
     val cropType: CropType = CropType.POTATO,
     val variant: CropVariant = CropVariant.NORMAL
 ) {
