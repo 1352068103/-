@@ -31,21 +31,19 @@ jobs:
           unzip -oq zombie_mutant_sprite_pack.zip -d /tmp/art-import/mutants
           find /tmp/art-import/residents -maxdepth 1 -type f -iname '*.png' -exec cp {} app/src/main/assets/npc/residents/ \;
           find /tmp/art-import/characters -type f -path '*/characters/*.png' -exec cp {} app/src/main/assets/npc/characters/ \;
-          find /tmp/art-import/characters -type f -path '*/characters/*.png' -exec cp {} app/src/main/assets/npc/zombies/ \;
+          find /tmp/art-import/characters -type f -path '*/characters/zombie_*.png' -exec cp {} app/src/main/assets/npc/zombies/ \;
           find /tmp/art-import/mutants -type f -path '*/zombie_sprites/*.png' -exec cp {} app/src/main/assets/npc/zombies/ \;
-          find /tmp/art-import/art -type f -path '*/sprites/*/*.png' -exec cp --parents {} /tmp/art-import/flattened/ \;
-          if [ -d /tmp/art-import/flattened ]; then
-            find /tmp/art-import/flattened -type f -name '*.png' -print0 | while IFS= read -r -d '' file; do
-              rel="${file#/tmp/art-import/flattened/}"
-              mkdir -p "app/src/main/assets/world/$(dirname "$rel")"
-              cp "$file" "app/src/main/assets/world/$rel"
-            done
-          fi
+          find app/src/main/assets/npc/zombies -type f \( -name 'doctor_*.png' -o -name 'engineer_*.png' -o -name 'guard_*.png' -o -name 'player_*.png' \) -delete
+          while IFS= read -r -d '' file; do
+            rel="${file#/tmp/art-import/art/}"
+            mkdir -p "app/src/main/assets/world/$(dirname "$rel")"
+            cp "$file" "app/src/main/assets/world/$rel"
+          done < <(find /tmp/art-import/art -type f -path '*/sprites/*/*.png' -print0)
           cat > app/src/main/assets/npc/ASSET_INDEX.md <<'EOF'
           # NPC and world art assets
           - residents/: six named resident portraits
-          - characters/: doctor, guard, player and engineer character variants
-          - zombies/: standard zombie variants and three mutant animation sets
+          - characters/: doctor, guard, player, engineer and common zombie variants
+          - zombies/: three mutant animation sets and mutant atlas
           - world/: terrain, props, UI and effects sprites from the art pack
           All files are stored as Android assets and can be loaded with AssetManager.
           EOF
