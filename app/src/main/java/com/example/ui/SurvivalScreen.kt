@@ -156,8 +156,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) { day++; searchedPlaces.clear(); foggy = false; if (farmLevel > 0) { wood += farmLevel * 2; message = "🌱 农场收成！获得 ${farmLevel * 2} 木材，大家开始新一天啦。" }; if (cafeteriaLevel > 0) campMorale = (campMorale + cafeteriaLevel * 2).coerceAtMost(100) }
-                message = if (night) "🌙 第 $day 天夜袭！守住安全屋！" else "☀️ 天亮了！出去搜刮物资！"
+                if (!night) { day++; searchedPlaces.clear(); foggy = false; val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }; val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }; val harvest = farmLevel * 2 + farmHands; if (harvest > 0) wood += harvest; if (cafeteriaLevel > 0 || kitchenHands > 0) campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100); message = if (harvest > 0) "🌱 农场收成！获得 $harvest 木材，$farmHands 位居民参与劳作。" else "☀️ 天亮了！出去搜刮物资！" }
+                if (night) message = "🌙 第 $day 天夜袭！守住安全屋！"
                 if (night) {
                     if (hp > 0 && baseHp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
                     foggy = false
