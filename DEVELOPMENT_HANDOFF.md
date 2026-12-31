@@ -94,10 +94,11 @@
 - `bea1a823e906c5d257b592d0809e86066fd76292`：居民档案活动文字和状态标记改为读取同一动作状态，避免 UI 显示与角色行为不一致。
 
 ### 最新 CI
-- `195100b` 对应 Actions run `52986858592` 最终为 `cancelled`，其 Unit tests 与 Build and upload APK 均被取消；不可视为通过或失败。
-- `c1cc6ae` 对应 run `52987399205`（run #273），最近查询为 `in_progress`。
-- `bea1a82` 对应 run `52987488554`（run #274），最近查询为 `pending`。
-- 两个新 run 尚无最终 conclusion；后续窗口先检查这两个 run 的状态与 jobs，确认哪个提交最终被构建验证。
+- `195100b` 对应 run `52986858592`（#271）已 cancelled。
+- `c1cc6ae` 对应 run `52987399205`（#273）已 cancelled。
+- `bea1a82` 对应 run `52987488554`（#274）第一次尝试被取消；随后触发的重跑也因后续 push 排队/取消，不能作为成功构建。
+- 接力文档提交 `c409f61` 对应 run `52987565927`（#275）；第一次尝试被后续 push 取消，第二次尝试启动后正在执行 Unit tests。由于 workflow 设置 `cancel-in-progress: true`，连续 push 会取消旧构建。
+- 本次接力文档修订预计触发下一次 Actions run（#276）。之后不要再连续 push；等待最新 run 完成后再做下一批提交，以免构建一直被取消。
 - 上一个已确认通过的建筑贴图提交 `f44e754` 对应 run `52985342735`：Unit tests 与 Build and upload APK 均 success。
 - 最新 Actions 入口：
   https://github.com/1352068103/-/actions
