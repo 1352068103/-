@@ -137,6 +137,16 @@ fun GameMapCanvas(
             BitmapFactory.decodeResource(context.resources, R.drawable.zombie_mutants_atlas)?.asImageBitmap()
         }.getOrNull()
     }
+    val zombieEliteSprite = remember(context) {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.img_monster_elite)?.asImageBitmap()
+        }.getOrNull()
+    }
+    val zombieBossSprite = remember(context) {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, R.drawable.img_monster_boss)?.asImageBitmap()
+        }.getOrNull()
+    }
     val baseTile = remember(canvasSize, map.cols, map.rows) {
         if (canvasSize.width == 0 || canvasSize.height == 0) 48f
         else max(canvasSize.height.toFloat() / map.rows, canvasSize.width.toFloat() / map.cols)
@@ -873,7 +883,9 @@ fun GameMapCanvas(
                 drawMonsterFancy(
                     cx, cy, tilePx, m, frameTick,
                     monsterSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieSpriteSheet else null,
-                    mutantSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieMutantAtlas else null
+                    mutantSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieMutantAtlas else null,
+                    eliteSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieEliteSprite else null,
+                    bossSprite = if (snapshot.difficulty == com.example.game.DifficultyMode.ZOMBIE) zombieBossSprite else null
                 )
             }
 
