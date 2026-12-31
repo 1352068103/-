@@ -259,6 +259,14 @@
 - 四阶段作物图已从生成图去除棋盘背景并切成 192×864 RGBA atlas（18 行×4 列）；尚未上传到仓库或接入绘制。
 
 
+### 2027-01-01：18 种作物四阶段图集上传与 CI 修复
+
+- 用户已将透明 PNG 上传到仓库根目录，文件名为 `crops_32_64(1).png`；确认 PNG 签名有效、尺寸为 128×576、8-bit 调色板色彩类型，符合 18 行×4 列、32×32 单格布局。
+- 将同一 Git blob 移动到 `app/src/main/assets/world/crops/crops_species_atlas.png`，并从仓库根目录移除临时上传副本，避免重复素材。
+- SurvivalScreen 原有图集绘制代码把 `val stageColumn` 错放在 `drawImage(...)` 参数列表中，导致 Actions #292 编译失败（SurvivalScreen.kt:937）；现将阶段列计算移到函数调用前，保留 32×32 源区域。
+- 图集代码接入与编译错误修复均已准备提交；尚未经过本次修复后的 CI，也未进行 Android 设备游戏内实测。此前 Actions #292 Unit tests 因 Kotlin 语法错误失败，APK job skipped。
+- 图集素材现已在仓库目标路径，仍需 CI 确认 APK 打包，并在设备上确认实际加载/渲染。
+
 ### 2027-01-01：多作物测试修复与图集绘制坐标整理
 
 - 修复提交 `ba23e39f4ba7f9f9a9e43507c26d25165879840b` 的 Actions run `53009879466`：重跑 Unit tests 成功（76 tests）；初次失败是 Robolectric 外部依赖下载 I/O 错误，重跑后恢复。APK Build and upload job仍在运行，尚未确认。

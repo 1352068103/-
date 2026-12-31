@@ -931,14 +931,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             val drawTop = h * cy - drawH / 2f
                             cropSpeciesAtlas?.let { atlas ->
                                 val speciesIndex = plot.cropType.ordinal
+                                // Atlas layout: one crop per row, four columns (seed, seedling, growing, mature).
+                                val stageColumn = when {
+                                    plot.stage == CropStage.MATURE -> 3
+                                    plot.growthDays <= 0 -> 1
+                                    else -> 2
+                                }
                                 drawImage(
                                     image = atlas,
-                                    // Atlas layout: one crop per row, four columns (seed, seedling, growing, mature).
-                                    val stageColumn = when {
-                                        plot.stage == CropStage.MATURE -> 3
-                                        plot.growthDays <= 0 -> 1
-                                        else -> 2
-                                    }
                                     srcOffset = IntOffset(stageColumn * 32, speciesIndex * 32),
                                     srcSize = IntSize(32, 32),
                                     dstOffset = IntOffset(drawLeft.toInt(), drawTop.toInt()),
