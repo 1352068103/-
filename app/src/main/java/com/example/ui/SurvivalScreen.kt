@@ -15,6 +15,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import com.example.game.ColonyInventory
+import com.example.game.ColonyItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -172,11 +174,35 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var py by remember { mutableFloatStateOf(0.55f) }
     var hp by remember { mutableIntStateOf(100) }
     var baseHp by remember { mutableIntStateOf(100) }
-    var wood by remember { mutableIntStateOf(12) }
-    var scrap by remember { mutableIntStateOf(6) }
-    var ammo by remember { mutableIntStateOf(30) }
-    var medkits by remember { mutableIntStateOf(1) }
-    var food by remember { mutableIntStateOf(8) }
+    var colonyInventory by remember {
+        mutableStateOf(
+            ColonyInventory(
+                mapOf(
+                    ColonyItem.WOOD to 12,
+                    ColonyItem.SCRAP to 6,
+                    ColonyItem.AMMO to 30,
+                    ColonyItem.MEDKIT to 1,
+                    ColonyItem.FOOD to 8
+                )
+            )
+        )
+    }
+    // Read-only snapshots are refreshed on every Compose recomposition.
+    val wood = colonyInventory[ColonyItem.WOOD]
+    val scrap = colonyInventory[ColonyItem.SCRAP]
+    val ammo = colonyInventory[ColonyItem.AMMO]
+    val medkits = colonyInventory[ColonyItem.MEDKIT]
+    val food = colonyInventory[ColonyItem.FOOD]
+
+    fun addResources(items: Map<ColonyItem, Int>) {
+        if (items.isNotEmpty()) colonyInventory = colonyInventory.add(items)
+    }
+
+    fun spendResource(item: ColonyItem, amount: Int): Boolean {
+        val updated = colonyInventory.consume(mapOf(item to amount)) ?: return false
+        colonyInventory = updated
+        return true
+    }
     val npcHomes = remember { mutableStateListOf<SurvivorHome>() }
     var npcConstruction by remember { mutableStateOf<SurvivorConstruction?>(null) }
     var day by remember { mutableIntStateOf(1) }
@@ -251,7 +277,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) { day++; searchedPlaces.clear(); foggy = false; val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }; val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }; val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }; val harvest = farmLevel * 2 + farmHands; if (harvest > 0) wood += harvest; val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands; if (cooked > 0) food += cooked; if (food > 0 && residents.isNotEmpty()) { val meals = residents.size.coerceAtMost(food); food -= meals; campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100) } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0); if (workshopHands > 0 && scrap >= 4) { val worker = residents.indices.firstOrNull { residents[it].assignment == 1 && residents[it].onDuty && residents[it].hp > 0 && residents[it].gear < 3 }; if (worker != null) { scrap -= 4; residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1); message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！" } }; if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } && npcHomes.size < 6 && wood >= 8) { val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }; if (builder != null) { wood -= 8; val spots = listOf(0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f, 0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f); val (hx, hy) = spots[npcHomes.size]; npcConstruction = SurvivorConstruction(hx, hy, builder.id); message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……" } }; if (cafeteriaLevel > 0 || kitchenHands > 0) campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100); if (message.isBlank() || message.startsWith("欢迎")) message = if (harvest > 0) "🌱 农场收成！获得 $harvest 木材。" else "☀️ 天亮了！居民们开始忙碌起来。" }
+                if (!night) { day++; searchedPlaces.clear(); foggy = false; val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }; val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }; val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }; val harvest = farmLevel * 2 + farmHands; if (harvest > 0) addResources(mapOf(ColonyItem.WOOD to harvest)); val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands; if (cooked > 0) addResources(mapOf(ColonyItem.FOOD to cooked)); if (food > 0 && residents.isNotEmpty()) { val meals = residents.size.coerceAtMost(food); spendResource(ColonyItem.FOOD, meals); campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100) } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0); if (workshopHands > 0 && scrap >= 4) { val worker = residents.indices.firstOrNull { residents[it].assignment == 1 && residents[it].onDuty && residents[it].hp > 0 && residents[it].gear < 3 }; if (worker != null) { spendResource(ColonyItem.SCRAP, 4); residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1); message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！" } }; if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } && npcHomes.size < 6 && wood >= 8) { val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }; if (builder != null) { spendResource(ColonyItem.WOOD, 8); val spots = listOf(0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f, 0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f); val (hx, hy) = spots[npcHomes.size]; npcConstruction = SurvivorConstruction(hx, hy, builder.id); message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……" } }; if (cafeteriaLevel > 0 || kitchenHands > 0) campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100); if (message.isBlank() || message.startsWith("欢迎")) message = if (harvest > 0) "🌱 农场收成！获得 $harvest 木材。" else "☀️ 天亮了！居民们开始忙碌起来。" }
                 if (night) message = "🌙 第 $day 天夜袭！守住安全屋！"
                 if (night) {
                     if (hp > 0 && baseHp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
@@ -414,7 +440,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 zombies.removeAll(dead.toSet())
                 kills += dead.size
                 val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
-                scrap += dead.size.coerceAtMost(freeSlots)
+                addResources(mapOf(ColonyItem.SCRAP to dead.size.coerceAtMost(freeSlots)))
             }
             if (hp == 0 || baseHp == 0) message = if (baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $day 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $day 天，击杀 $kills 只丧尸。"
         }
@@ -428,7 +454,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
     fun attack() {
         if (ammo <= 0 || attackCooldown > 0 || hp <= 0) { message = "弹药不足或正在装填！"; return }
-        ammo--
+        spendResource(ColonyItem.AMMO, 1)
         attackCooldown = 2
         val target = zombies.minByOrNull { hypot(it.x - px, it.y - py) }
         if (target != null && hypot(target.x - px, target.y - py) < 0.42f) {
@@ -437,9 +463,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 zombies.remove(target)
                 kills++
                 val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
-                if (freeSlots > 0) scrap++
+                if (freeSlots > 0) addResources(mapOf(ColonyItem.SCRAP to 1))
                 val afterScrap = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
-                if (afterScrap > 0) wood++
+                if (afterScrap > 0) addResources(mapOf(ColonyItem.WOOD to 1))
             }
             message = "🔫 命中！弹药 -1"
         } else message = "🔫 开火！附近没有目标"
@@ -459,12 +485,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
         }
         if (buildMode == 1) {
             if (wood < 3) { message = "木材不足，需要 3 木材"; return }
-            wood -= 3
+            spendResource(ColonyItem.WOOD, 3)
             walls.add(SurvivorWall(x, y, 0))
             message = "🪵 木墙放置成功！丧尸会先攻击墙壁。"
         } else {
             if (scrap < 5) { message = "废铁不足，需要 5 废铁"; return }
-            scrap -= 5
+            spendResource(ColonyItem.SCRAP, 5)
             turretCount++
             turretPositions.add(Offset(x * 10000f, y * 10000f))
             message = "🔫 自动炮塔部署成功！"
@@ -513,7 +539,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val addScrap = foundScrap.coerceAtMost(left); left -= addScrap
         val addAmmo = foundAmmo.coerceAtMost(left); left -= addAmmo
         val addMedkits = foundMedkits.coerceAtMost(left)
-        wood += addWood; scrap += addScrap; ammo += addAmmo; medkits += addMedkits
+        addResources(mapOf(ColonyItem.WOOD to addWood, ColonyItem.SCRAP to addScrap, ColonyItem.AMMO to addAmmo, ColonyItem.MEDKIT to addMedkits))
         message = "🎒 ${place.name}搜索完成：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
     }
     fun collectLoot() {
@@ -528,7 +554,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val addScrap = crate.scrap.coerceAtMost(left); left -= addScrap
         val addAmmo = crate.ammo.coerceAtMost(left); left -= addAmmo
         val addMedkits = crate.medkits.coerceAtMost(left)
-        wood += addWood; scrap += addScrap; ammo += addAmmo; medkits += addMedkits
+        addResources(mapOf(ColonyItem.WOOD to addWood, ColonyItem.SCRAP to addScrap, ColonyItem.AMMO to addAmmo, ColonyItem.MEDKIT to addMedkits))
         lootCrates.remove(crate)
         message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
     }
@@ -537,7 +563,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (hp <= 0 || baseHp <= 0) { message = "安全屋已失守，无法招募幸存者。"; return }
         if (residents.size >= residentCapacity) { message = "床位不足！先扩建居民宿舍，每级增加2个床位。"; return }
         if (scrap < 8) { message = "废铁不足，招募需要 8 废铁。"; return }
-        scrap -= 8
+        spendResource(ColonyItem.SCRAP, 8)
         val role = Random.nextInt(3)
         val name = residentNames.filterNot { candidate -> residents.any { it.name == candidate } }.randomOrNull() ?: "新来者${nextResidentId}"
         val origin = visitorOrigins.random()
@@ -552,7 +578,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (index < 0 || residents[index].hp >= 100) { message = "选中的居民状态良好，无需休养。"; return }
         if (medkits <= 0) { message = "急救包不足，无法安排居民休养！"; return }
         val resident = residents[index]
-        medkits--
+        spendResource(ColonyItem.MEDKIT, 1)
         residents[index] = resident.copy(hp = (resident.hp + 35).coerceAtMost(100))
         message = "🩹 ${resident.name}接受治疗，恢复 35 点状态！"
     }
@@ -581,7 +607,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (index == null) return
         val resident = residents[index]
         if (resident.level >= 5) { message = "居民等级已达到上限 Lv.5！"; return }
-        scrap -= 10
+        spendResource(ColonyItem.SCRAP, 10)
         residents[index] = resident.copy(level = resident.level + 1, hp = (resident.hp + 10).coerceAtMost(100))
         message = "⭐ ${resident.name}训练完成！升至 Lv.${resident.level + 1}，状态恢复 10 点。"
     }
@@ -593,7 +619,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (scrap < equipCost) { message = "废铁不足，制作专属装备需要 $equipCost 废铁。"; return }
         if (residents[index].gear >= 3) { message = "该居民装备已达到最高级！"; return }
         val resident = residents[index]
-        scrap -= equipCost
+        spendResource(ColonyItem.SCRAP, equipCost)
         residents[index] = resident.copy(gear = resident.gear + 1)
         val item = when (resident.role) { 0 -> "医疗箱"; 1 -> "维修工具"; else -> "强化武器" }
         message = "🧰 ${resident.name}装备升级：${item} Lv.${resident.gear + 1}！职业支援增强。"
@@ -605,7 +631,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val resident = residents[index]
         if (resident.level >= 5) { message = "${resident.name} 已达到 Lv.5！"; return }
         if (scrap < 10) { message = "训练需要 10 废铁。"; return }
-        scrap -= 10
+        spendResource(ColonyItem.SCRAP, 10)
         residents[index] = resident.copy(level = resident.level + 1, hp = (resident.hp + 10).coerceAtMost(100))
         message = "⭐ ${resident.name} 升至 Lv.${resident.level + 1}！"
     }
@@ -616,7 +642,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val resident = residents[index]
         if (resident.skill >= 3) { message = "专属技能已达到最高级！"; return }
         if (scrap < 8) { message = "技能训练需要 8 废铁。"; return }
-        scrap -= 8
+        spendResource(ColonyItem.SCRAP, 8)
         residents[index] = resident.copy(skill = resident.skill + 1)
         val skillName = when (resident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
         message = "✨ ${resident.name} 学会 ${skillName} Lv.${resident.skill + 1}！"
@@ -626,7 +652,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (hp <= 0 || baseHp <= 0) return
         if (baseHp >= 100) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
         if (wood < 2) { message = "木材不足，维修安全屋需要 2 木材！"; return }
-        wood -= 2
+        spendResource(ColonyItem.WOOD, 2)
         val restored = (100 - baseHp).coerceAtMost(20)
         baseHp += restored
         message = "🔨 消耗 2 木材，安全屋修复 $restored 点耐久！"
@@ -634,17 +660,17 @@ fun SurvivalScreen(onExit: () -> Unit) {
 
     fun buildSettlement(building: Int) {
         when (building) {
-            0 -> { if (dormLevel >= 3) { message = "宿舍已经升到最高等级！"; return }; val cost = 6 + dormLevel * 5; if (wood < cost) { message = "木材不足，宿舍升级需要 $cost 木材。"; return }; wood -= cost; dormLevel++; campMorale = (campMorale + 3).coerceAtMost(100); message = "🛏️ 宿舍扩建完成！居民容量提升至 $residentCapacity 人。" }
-            1 -> { if (farmLevel >= 3) { message = "农场已经升到最高等级！"; return }; val cost = 5 + farmLevel * 4; if (wood < cost) { message = "木材不足，农场升级需要 $cost 木材。"; return }; wood -= cost; farmLevel++; message = "🌱 农场升级到 Lv.$farmLevel！每天清晨额外产出 ${farmLevel * 2} 木材。" }
-            2 -> { if (workshopLevel >= 3) { message = "工坊已经升到最高等级！"; return }; val cost = 6 + workshopLevel * 5; if (scrap < cost) { message = "废铁不足，工坊升级需要 $cost 废铁。"; return }; scrap -= cost; workshopLevel++; message = "⚒️ 跨界工坊升级到 Lv.$workshopLevel！工程师们有了更好的工作台。" }
-            3 -> { if (cafeteriaLevel >= 3) { message = "食堂已经升到最高等级！"; return }; val cost = 5 + cafeteriaLevel * 4; if (wood < cost) { message = "木材不足，食堂升级需要 $cost 木材。"; return }; wood -= cost; cafeteriaLevel++; campMorale = (campMorale + 8).coerceAtMost(100); message = "🍲 食堂升级到 Lv.$cafeteriaLevel！每天清晨聚落人气额外提升 ${cafeteriaLevel * 2}。" }
+            0 -> { if (dormLevel >= 3) { message = "宿舍已经升到最高等级！"; return }; val cost = 6 + dormLevel * 5; if (wood < cost) { message = "木材不足，宿舍升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); dormLevel++; campMorale = (campMorale + 3).coerceAtMost(100); message = "🛏️ 宿舍扩建完成！居民容量提升至 $residentCapacity 人。" }
+            1 -> { if (farmLevel >= 3) { message = "农场已经升到最高等级！"; return }; val cost = 5 + farmLevel * 4; if (wood < cost) { message = "木材不足，农场升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); farmLevel++; message = "🌱 农场升级到 Lv.$farmLevel！每天清晨额外产出 ${farmLevel * 2} 木材。" }
+            2 -> { if (workshopLevel >= 3) { message = "工坊已经升到最高等级！"; return }; val cost = 6 + workshopLevel * 5; if (scrap < cost) { message = "废铁不足，工坊升级需要 $cost 废铁。"; return }; spendResource(ColonyItem.SCRAP, cost); workshopLevel++; message = "⚒️ 跨界工坊升级到 Lv.$workshopLevel！工程师们有了更好的工作台。" }
+            3 -> { if (cafeteriaLevel >= 3) { message = "食堂已经升到最高等级！"; return }; val cost = 5 + cafeteriaLevel * 4; if (wood < cost) { message = "木材不足，食堂升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); cafeteriaLevel++; campMorale = (campMorale + 8).coerceAtMost(100); message = "🍲 食堂升级到 Lv.$cafeteriaLevel！每天清晨聚落人气额外提升 ${cafeteriaLevel * 2}。" }
         }
     }
     fun heal() {
         if (hp <= 0) return
         if (medkits <= 0) { message = "没有急救包！去医院或其他地点搜刮。"; return }
         if (hp >= 100) { message = "生命值已经满了，不需要治疗。"; return }
-        medkits--
+        spendResource(ColonyItem.MEDKIT, 1)
         val restored = (100 - hp).coerceAtMost(35)
         hp += restored
         message = "🩹 使用急救包，恢复 $restored 点生命！"
@@ -680,8 +706,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             when (event.id) {
                                 1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < residentCapacity) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75, origin = "地球·现代")); rescuedStranger = true }; message = "🩺 检查确认季遥没有受伤。季遥加入聚落，来客档案新增一页！" }
                                 2 -> { residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty + 8).coerceAtMost(100)) }; campMorale = (campMorale + 8).coerceAtMost(100); message = "🥫 大家勇敢试吃跨世界营养餐！味道难以描述，但聚落气氛热闹了不少。" }
-                                3 -> { if (residents.any { it.role == 1 }) { scrap += 4; trustScore += 2; residents.indices.firstOrNull { residents[it].role == 1 }?.let { i -> residents[i] = residents[i].copy(bond = (residents[i].bond + 2).coerceAtMost(100)) }; message = "🛠️ 工程师成功接回飞船驾驶员，还带回4废铁！" } else { scrap += 1; message = "🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。" } }
-                                4 -> { wood += 3; trustScore += 2; campMorale = (campMorale + 5).coerceAtMost(100); message = "📌 来客档案墙建成！大家贴上故乡的照片和留言，聚落气氛更热闹了。" }
+                                3 -> { if (residents.any { it.role == 1 }) { addResources(mapOf(ColonyItem.SCRAP to 4)); trustScore += 2; residents.indices.firstOrNull { residents[it].role == 1 }?.let { i -> residents[i] = residents[i].copy(bond = (residents[i].bond + 2).coerceAtMost(100)) }; message = "🛠️ 工程师成功接回飞船驾驶员，还带回4废铁！" } else { addResources(mapOf(ColonyItem.SCRAP to 1)); message = "🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。" } }
+                                4 -> { addResources(mapOf(ColonyItem.WOOD to 3)); trustScore += 2; campMorale = (campMorale + 5).coerceAtMost(100); message = "📌 来客档案墙建成！大家贴上故乡的照片和留言，聚落气氛更热闹了。" }
                             }
                             storyStage = event.id
                             activeStory = null
@@ -689,10 +715,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         Button(onClick = {
                             val event = activeStory ?: return@Button
                             when (event.id) {
-                                1 -> { wood += 2; campMorale = (campMorale + 2).coerceAtMost(100); message = "🥫 你先提供食物。陌生人留下了名字，却暂时没有加入。" }
+                                1 -> { addResources(mapOf(ColonyItem.WOOD to 2)); campMorale = (campMorale + 2).coerceAtMost(100); message = "🥫 你先提供食物。陌生人留下了名字，却暂时没有加入。" }
                                 2 -> { trustScore += 1; residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty - 2).coerceAtLeast(0)) }; message = "🔍 私下调查找到脚印，但居民察觉到彼此不被信任。" }
-                                3 -> { scrap += 2; campMorale = (campMorale - 3).coerceAtLeast(0); message = "🛡️ 你选择守住营地，暂时没有人员损失。" }
-                                4 -> { trustScore -= 1; scrap += 2; trustScore += 1; wood += 2; message = "🛏️ 先扩建临时宿舍，腾出位置迎接下一位迷路的朋友！" }
+                                3 -> { addResources(mapOf(ColonyItem.SCRAP to 2)); campMorale = (campMorale - 3).coerceAtLeast(0); message = "🛡️ 你选择守住营地，暂时没有人员损失。" }
+                                4 -> { trustScore -= 1; addResources(mapOf(ColonyItem.SCRAP to 2)); trustScore += 1; addResources(mapOf(ColonyItem.WOOD to 2)); message = "🛏️ 先扩建临时宿舍，腾出位置迎接下一位迷路的朋友！" }
                             }
                             storyStage = event.id
                             activeStory = null
@@ -966,7 +992,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; food = 8; npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8)); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
