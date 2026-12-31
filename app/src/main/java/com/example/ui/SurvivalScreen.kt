@@ -94,7 +94,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             delay(500)
             elapsed++
             if (attackCooldown > 0) attackCooldown--
-            if (!night && elapsed % 8 == 0 && hp in 1..99) hp = (hp + medBayLevel).coerceAtMost(100)
+            if (!night && baseHp > 0 && elapsed % 8 == 0 && hp in 1..99) hp = (hp + medBayLevel).coerceAtMost(100)
             if (elapsed % 24 == 0) {
                 night = !night
                 if (!night) { day++; searchedPlaces.clear(); foggy = false }
@@ -414,8 +414,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { upgradeRoom("医疗室") }, modifier = Modifier.weight(1f), enabled = medBayLevel < 3 && hp > 0 && baseHp > 0) { Text("🏥医疗室") }
                 Button(onClick = { upgradeRoom("仓库") }, modifier = Modifier.weight(1f), enabled = storageLevel < 3 && hp > 0 && baseHp > 0) { Text("📦仓库") }
                 Button(onClick = { upgradeRoom("工作台") }, modifier = Modifier.weight(1f), enabled = workbenchLevel < 3 && hp > 0 && baseHp > 0) { Text("🔧工作台") }
-                Button(onClick = ::craftAmmo, enabled = hp > 0 && baseHp > 0 && wood >= 1 && scrap >= 2) { Text("造弹药") }
             }
+            Button(onClick = ::craftAmmo, modifier = Modifier.fillMaxWidth(), enabled = hp > 0 && baseHp > 0 && wood >= 1 && scrap >= 2) { Text("🔧 制作弹药（木材 1 · 废铁 2，获得 5 发）") }
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
             if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; baseLevel = 1; wallLevel = 1; turretLevel = 1; medBayLevel = 1; storageLevel = 1; workbenchLevel = 1; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
