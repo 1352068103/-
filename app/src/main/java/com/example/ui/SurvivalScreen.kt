@@ -501,10 +501,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         Button(onClick = {
                             val event = activeStory ?: return@Button
                             when (event.id) {
-                                1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < 10) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75)); rescuedStranger = true }; message = "🩺 林芽确认对方没有咬伤。季遥加入聚落，带来一条重要线索。" }
-                                2 -> { residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty + 8).coerceAtMost(100)) }; campMorale = (campMorale + 8).coerceAtMost(100); message = "📦 公开盘点让误会消散，居民信任提升。" }
-                                3 -> { if (residents.any { it.role == 2 }) { scrap += 4; trustScore += 2; message = "🧭 搜救小队带回4废铁和一张避难所地图。" } else { hp = (hp - 8).coerceAtLeast(1); message = "搜救缺少守卫，队伍遭遇袭击，玩家受伤。" } }
-                                4 -> { wood += 3; trustScore += 2; message = "🗺️ 你决定相信线索，地图标记出一处隐蔽补给点。" }
+                                1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < 10) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75)); rescuedStranger = true }; message = "🩺 检查确认季遥没有受伤。季遥加入聚落，来客档案新增一页！" }
+                                2 -> { residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty + 8).coerceAtMost(100)) }; campMorale = (campMorale + 8).coerceAtMost(100); message = "🥫 大家勇敢试吃跨世界营养餐！味道难以描述，但聚落气氛热闹了不少。" }
+                                3 -> { if (residents.any { it.role == 1 }) { scrap += 4; trustScore += 2; residents.indices.firstOrNull { residents[it].role == 1 }?.let { i -> residents[i] = residents[i].copy(bond = (residents[i].bond + 2).coerceAtMost(100)) }; message = "🛠️ 工程师成功接回飞船驾驶员，还带回4废铁！" } else { scrap += 1; message = "🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。" } }
+                                4 -> { wood += 3; trustScore += 2; campMorale = (campMorale + 5).coerceAtMost(100); message = "📌 来客档案墙建成！大家贴上故乡的照片和留言，聚落气氛更热闹了。" }
                             }
                             storyStage = event.id
                             activeStory = null
@@ -515,7 +515,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 1 -> { wood += 2; campMorale = (campMorale + 2).coerceAtMost(100); message = "🥫 你先提供食物。陌生人留下了名字，却暂时没有加入。" }
                                 2 -> { trustScore += 1; residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty - 2).coerceAtLeast(0)) }; message = "🔍 私下调查找到脚印，但居民察觉到彼此不被信任。" }
                                 3 -> { scrap += 2; campMorale = (campMorale - 3).coerceAtLeast(0); message = "🛡️ 你选择守住营地，暂时没有人员损失。" }
-                                4 -> { trustScore -= 1; scrap += 2; message = "📷 你留下相机研究，拆下零件获得2废铁。" }
+                                4 -> { trustScore -= 1; scrap += 2; trustScore += 1; wood += 2; message = "🛏️ 先扩建临时宿舍，腾出位置迎接下一位迷路的朋友！" }
                             }
                             storyStage = event.id
                             activeStory = null
