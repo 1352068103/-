@@ -64,6 +64,8 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
+private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100)
+private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟")
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
 private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
@@ -86,6 +88,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var message by remember { mutableStateOf("白天搜集物资，夜晚守住安全屋！") }
     var attackCooldown by remember { mutableIntStateOf(0) }
     val zombies = remember { mutableStateListOf<SurvivorZombie>() }
+    val residents = remember { mutableStateListOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2)) }
+    var nextResidentId by remember { mutableIntStateOf(4) }
     val walls = remember { mutableStateListOf<SurvivorWall>() }
     var turretCount by remember { mutableIntStateOf(0) }
     var buildMode by remember { mutableIntStateOf(0) }
@@ -170,18 +174,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
                 }
             }
-            // Specialist residents provide passive support around the safehouse.
-            if (hp > 0 && elapsed % 6 == 0 && hp < 100) {
-                hp = (hp + 1).coerceAtMost(100)
-            }
-            if (baseHp > 0 && elapsed % 8 == 0 && baseHp < 100) {
-                baseHp = (baseHp + 1).coerceAtMost(100)
-            }
-            if (baseHp > 0 && elapsed % 2 == 0) {
+            // Each living specialist contributes to the safehouse.
+            val doctors = residents.count { it.role == 0 && it.hp > 0 }
+            val engineers = residents.count { it.role == 1 && it.hp > 0 }
+            val guards = residents.count { it.role == 2 && it.hp > 0 }
+            if (hp > 0 && elapsed % 6 == 0 && hp < 100 && doctors > 0) hp = (hp + doctors.coerceAtMost(3)).coerceAtMost(100)
+            if (baseHp > 0 && elapsed % 8 == 0 && baseHp < 100 && engineers > 0) baseHp = (baseHp + engineers.coerceAtMost(3)).coerceAtMost(100)
+            if (baseHp > 0 && elapsed % 2 == 0 && guards > 0) {
                 val guardTarget = zombies.minByOrNull { hypot(it.x - 0.5f, it.y - 0.5f) }
-                if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < 0.38f) {
-                    guardTarget.hp -= 0.65f
-                }
+                if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < 0.38f) guardTarget.hp -= guards * 0.45f
             }
             walls.removeAll { it.hp <= 0 }
             val dead = zombies.filter { it.hp <= 0f }
@@ -308,6 +309,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
     }
 
+    fun recruitResident() {
+        if (hp <= 0 || baseHp <= 0) { message = "安全屋已失守，无法招募幸存者。"; return }
+        if (residents.size >= 6) { message = "居民已达到 6 人上限！"; return }
+        if (scrap < 8) { message = "废铁不足，招募需要 8 废铁。"; return }
+        scrap -= 8
+        val role = Random.nextInt(3)
+        val name = residentNames.random()
+        residents.add(SurvivorResident(nextResidentId++, name, role, level = Random.nextInt(1, 3), hp = Random.nextInt(65, 101)))
+        val roleName = when (role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
+        val newcomer = residents.last()
+        message = "🤝 $name 加入安全屋！职业：$roleName，等级 ${newcomer.level}，状态 ${newcomer.hp}/100。"
+    }
+
     fun repairBase() {
         if (hp <= 0 || baseHp <= 0) return
         if (baseHp >= 100) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
@@ -355,25 +369,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 drawRoundRect(Color(0xFF8B7356), Offset(w * 0.29f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(18f))
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
-                // Three specialist paper-doll residents stay around the safehouse.
-                val residentBob = if (elapsed % 2 == 0) 0f else 2f
-                val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f
-                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f
-                drawPaperCharacter(
-                    x = w * 0.435f, y = h * 0.49f + residentBob, scale = 0.68f,
-                    coat = Color(0xFFE8E8DC), hair = Color(0xFFB8C9D8)
-                )
-                drawCircle(Color(0xFFB9D7E8), 3.5f, Offset(w * 0.435f, h * 0.49f - 24f + residentBob))
-                drawPaperCharacter(
-                    x = w * 0.565f, y = h * 0.49f - residentBob2, scale = 0.68f,
-                    coat = Color(0xFF657D68), hair = Color(0xFF5B493E)
-                )
-                drawRoundRect(Color(0xFFE0B56F), Offset(w * 0.555f, h * 0.49f - 27f - residentBob2), androidx.compose.ui.geometry.Size(7f, 3f), androidx.compose.ui.geometry.CornerRadius(1f))
-                drawPaperCharacter(
-                    x = w * 0.50f, y = h * 0.72f + residentBob3, scale = 0.72f,
-                    coat = Color(0xFF536C8C), hair = Color(0xFF34303A)
-                )
-                drawCircle(Color(0xFFFFD36E), 3f, Offset(w * 0.50f, h * 0.72f - 25f + residentBob3))
+                // Recruitable residents gather around the safehouse.
+                residents.forEachIndexed { index, resident ->
+                    val positions = listOf(0.435f to 0.49f, 0.565f to 0.49f, 0.50f to 0.72f, 0.38f to 0.68f, 0.62f to 0.68f, 0.50f to 0.82f)
+                    val (rx, ry) = positions[index.coerceAtMost(positions.lastIndex)]
+                    val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
+                    val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
+                    val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
+                    drawPaperCharacter(x = w * rx, y = h * ry + bob, scale = 0.68f, coat = coat, hair = hair)
+                    if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 3f, Offset(w * rx, h * ry - 28f + bob))
+                }
                 places.forEach { place ->
                     drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
                     drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
@@ -414,13 +419,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::buildTurret, modifier = Modifier.weight(1f)) { Text("🔫 建炮塔") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.size < 6 && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
                 Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
-            Text("居民支援：医生每 3 秒治疗 1 点 · 工程师每 4 秒修复 1 点 · 守卫自动攻击近处丧尸", color = Color(0xFFB9D7E8))
+            Text("居民 ${residents.size}/6 · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
+            Text("居民支援按在岗人数叠加：治疗、维修与近距离守卫火力。", color = Color(0xFFD4E0C9))
+            Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"} ${it.hp}HP" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2))); nextResidentId = 4; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
