@@ -317,6 +317,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             // Workshop workers delegate material reservation, hauling completion and crafting
             // transactions to ResidentWorkshopSystem; movement coordinates stay in the screen.
             residents.forEachIndexed { index, resident ->
+                val previousOrder = workshopOrders[resident.id]
                 val workColumn = index % 5
                 val workRow = index / 5
                 val benchX = 0.43f + workColumn * 0.03f
@@ -339,7 +340,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     ResidentWorkshopEvent.MATERIALS_COLLECTED ->
                         message = "📦 ${resident.name}领取了工坊材料，准备制作${result.order?.recipe?.id}。"
                     ResidentWorkshopEvent.CRAFTED ->
-                        message = "⚒️ ${resident.name}完成制作，装备已入库！"
+                        message = "⚒️ ${resident.name}完成${previousOrder?.recipe?.id}，装备已入库！"
                     ResidentWorkshopEvent.MATERIALS_RETURNED ->
                         message = "⚠️ ${resident.name}的工坊订单已取消，材料已退回。"
                     ResidentWorkshopEvent.NONE -> Unit
