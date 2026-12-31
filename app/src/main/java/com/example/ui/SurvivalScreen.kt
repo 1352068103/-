@@ -238,13 +238,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var farmLevel by remember { mutableIntStateOf(0) }
     var selectedCropType by remember { mutableStateOf(CropType.POTATO) }
     var selectedKitchenRecipe by remember { mutableIntStateOf(0) }
-    val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
-    val activeKitchenRecipe = unlockedKitchenRecipes[selectedKitchenRecipe.coerceIn(0, unlockedKitchenRecipes.lastIndex)]
     val farmPlots = remember { mutableStateListOf<FarmPlot>() }
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
+    val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
+    val activeKitchenRecipe = unlockedKitchenRecipes[selectedKitchenRecipe.coerceIn(0, unlockedKitchenRecipes.lastIndex)]
     val residentCapacity = 10 + dormLevel * 2
     val farmWorkers = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
     val workshopWorkers = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
