@@ -66,8 +66,9 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true)
-private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟")
+private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0)
+private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
+private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星")
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
 private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
@@ -93,6 +94,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val residents = remember { mutableStateListOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2)) }
     var nextResidentId by remember { mutableIntStateOf(4) }
     var selectedResidentId by remember { mutableIntStateOf(1) }
+    var storyStage by remember { mutableIntStateOf(0) }
+    var activeStory by remember { mutableStateOf<SurvivorStoryEvent?>(null) }
+    var storyChoice by remember { mutableIntStateOf(0) }
+    var rescuedStranger by remember { mutableStateOf(false) }
+    var trustScore by remember { mutableIntStateOf(0) }
+    var campMorale by remember { mutableIntStateOf(65) }
     val selectedResident = residents.firstOrNull { it.id == selectedResidentId } ?: residents.firstOrNull()
     val walls = remember { mutableStateListOf<SurvivorWall>() }
     var turretCount by remember { mutableIntStateOf(0) }
@@ -188,8 +195,21 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (!night && elapsed % 8 == 0) {
                 residents.indices.forEach { index ->
                     val resident = residents[index]
-                    if (resident.hp < 100) residents[index] = resident.copy(hp = (resident.hp + 1).coerceAtMost(100))
+                    if (resident.hp < 100) residents[index] = resident.copy(hp = (resident.hp + if (resident.onDuty) 1 else 3).coerceAtMost(100))
+                    if (resident.loyalty < 100 && Random.nextInt(4) == 0) residents[index] = residents[index].copy(loyalty = (residents[index].loyalty + 1).coerceAtMost(100))
                 }
+                campMorale = (campMorale + if (residents.any { it.hp < 40 }) -1 else 1).coerceIn(0, 100)
+            }
+            // Story chapters unlock over several days; only one conversation can be pending.
+            if (activeStory == null && !night && elapsed % 24 == 2) {
+                val event = when {
+                    day >= 2 && storyStage == 0 -> SurvivorStoryEvent(1, "雨夜敲门", "天刚亮，安全屋门外传来三下敲门声。一个浑身湿透的年轻人抱着旧相机，身后似乎还有脚步声。林芽低声说：‘先别开门，我们不知道他有没有被咬。’", "让林芽检查伤口", "先给他食物和水")
+                    day >= 3 && storyStage == 1 -> SurvivorStoryEvent(2, "失踪的药箱", "周砚发现仓库少了一只急救箱。陈默说昨夜看见有人靠近围墙，却没有看清脸。居民们开始互相猜疑。", "公开盘点仓库", "私下调查脚印")
+                    day >= 4 && storyStage == 2 -> SurvivorStoryEvent(3, "电台里的求救声", "旧电台突然收到断断续续的求救信号：‘北边……桥下……还有孩子。’守卫建议天黑前派人确认。", "派守卫小队搜救", "暂时保全营地")
+                    day >= 5 && storyStage == 3 -> SurvivorStoryEvent(4, "相机里的秘密", "那名陌生人终于交出相机。照片里是安全屋附近的旧地图，背面写着一串坐标，还有一句话：‘真正的避难所不在地图上。’", "相信照片里的线索", "留下相机，暂不行动")
+                    else -> null
+                }
+                if (event != null) activeStory = event
             }
             // Role skills now change behavior, while level and gear provide the shared base strength.
             val doctors = residents.filter { it.role == 0 && it.hp > 0 && it.onDuty }
@@ -346,11 +366,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
 
     fun recruitResident() {
         if (hp <= 0 || baseHp <= 0) { message = "安全屋已失守，无法招募幸存者。"; return }
-        if (residents.size >= 6) { message = "居民已达到 6 人上限！"; return }
+        if (residents.size >= 10) { message = "聚落已达到 10 人上限！"; return }
         if (scrap < 8) { message = "废铁不足，招募需要 8 废铁。"; return }
         scrap -= 8
         val role = Random.nextInt(3)
-        val name = residentNames.random()
+        val name = residentNames.filterNot { candidate -> residents.any { it.name == candidate } }.randomOrNull() ?: "新来者${nextResidentId}"
         residents.add(SurvivorResident(nextResidentId++, name, role, level = Random.nextInt(1, 3), hp = Random.nextInt(65, 101)))
         val roleName = when (role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
         val newcomer = residents.last()
@@ -470,6 +490,37 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(message, color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Text("🎒 背包 $bagUsed/$bagCapacity · 🩹 急救包 $medkits · ${nearbyPlace?.name ?: "附近没有可搜索地点"}", color = Color(0xFFD4E0C9))
+            Text("🏕️ 聚落士气 $campMorale/100 · 外界信任 $trustScore · 故事章节 $storyStage/4", color = Color(0xFFB9D7E8))
+            if (activeStory != null) {
+                Column(Modifier.fillMaxWidth().background(Color(0xFF35483F), RoundedCornerShape(12.dp)).border(1.dp, Color(0xFFFFD36E), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("📖 ${activeStory!!.title}", color = Color(0xFFFFD36E), fontWeight = FontWeight.Black)
+                    Text(activeStory!!.text, color = Color.White)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            val event = activeStory ?: return@Button
+                            when (event.id) {
+                                1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < 10) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75)); rescuedStranger = true }; message = "🩺 林芽确认对方没有咬伤。季遥加入聚落，带来一条重要线索。" }
+                                2 -> { residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty + 8).coerceAtMost(100)) }; campMorale = (campMorale + 8).coerceAtMost(100); message = "📦 公开盘点让误会消散，居民信任提升。" }
+                                3 -> { if (residents.any { it.role == 2 }) { scrap += 4; trustScore += 2; message = "🧭 搜救小队带回4废铁和一张避难所地图。" } else { hp = (hp - 8).coerceAtLeast(1); message = "搜救缺少守卫，队伍遭遇袭击，玩家受伤。" } }
+                                4 -> { wood += 3; trustScore += 2; message = "🗺️ 你决定相信线索，地图标记出一处隐蔽补给点。" }
+                            }
+                            storyStage = event.id
+                            activeStory = null
+                        }, modifier = Modifier.weight(1f)) { Text(activeStory!!.choiceA) }
+                        Button(onClick = {
+                            val event = activeStory ?: return@Button
+                            when (event.id) {
+                                1 -> { wood += 2; campMorale = (campMorale + 2).coerceAtMost(100); message = "🥫 你先提供食物。陌生人留下了名字，却暂时没有加入。" }
+                                2 -> { trustScore += 1; residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty - 2).coerceAtLeast(0)) }; message = "🔍 私下调查找到脚印，但居民察觉到彼此不被信任。" }
+                                3 -> { scrap += 2; campMorale = (campMorale - 3).coerceAtLeast(0); message = "🛡️ 你选择守住营地，暂时没有人员损失。" }
+                                4 -> { trustScore -= 1; scrap += 2; message = "📷 你留下相机研究，拆下零件获得2废铁。" }
+                            }
+                            storyStage = event.id
+                            activeStory = null
+                        }, modifier = Modifier.weight(1f)) { Text(activeStory!!.choiceB) }
+                    }
+                }
+            }
             Canvas(Modifier.weight(1f).fillMaxWidth().border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
@@ -532,12 +583,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::buildTurret, modifier = Modifier.weight(1f)) { Text("🔫 建炮塔") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.size < 6 && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
+                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.size < 10 && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
                 Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
-            Text("居民 ${residents.size}/6 · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
+            Text("居民 ${residents.size}/10 · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
             Text("专属装备强化职业支援：医疗箱提升治疗、维修工具强化基地、武器提升守卫火力。", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 residents.forEach { resident ->
@@ -549,7 +600,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (selectedResident != null) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
-                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${if (selectedResident.onDuty) "在岗" else "休养中"}｜岗位效率 ${if (selectedResident.onDuty) selectedResident.hp else 0}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜忠诚 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${if (selectedResident.onDuty) "在岗" else "休养中"}｜岗位效率 ${if (selectedResident.onDuty) selectedResident.hp else 0}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 val skillEffect = when (selectedResident.role) {
                     0 -> "每级技能：治疗脉冲额外恢复 1 点生命"
                     1 -> "技能达到 Lv.2：安全屋维修间隔缩短"
