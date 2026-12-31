@@ -39,6 +39,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var medBayLevel by remember { mutableIntStateOf(1) }
     var storageLevel by remember { mutableIntStateOf(1) }
     var workbenchLevel by remember { mutableIntStateOf(1) }
+    var residents by remember { mutableIntStateOf(0) }
     val baseMaxHp = 100 + (baseLevel - 1) * 50
     var wood by remember { mutableIntStateOf(12) }
     var scrap by remember { mutableIntStateOf(6) }
@@ -95,6 +96,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
             elapsed++
             if (attackCooldown > 0) attackCooldown--
             if (!night && baseHp > 0 && elapsed % 8 == 0 && hp in 1..99) hp = (hp + medBayLevel).coerceAtMost(100)
+            if (!night && baseHp > 0 && elapsed % 12 == 0 && baseHp < baseMaxHp && residents > 0) baseHp = (baseHp + residents).coerceAtMost(baseMaxHp)
+            if (!night && elapsed % 12 == 0 && residents > 0) walls.filter { it.hp < it.maxHp }.take(residents).forEach { it.hp = (it.hp + 1).coerceAtMost(it.maxHp) }
             if (elapsed % 24 == 0) {
                 night = !night
                 if (!night) { day++; searchedPlaces.clear(); foggy = false }
@@ -132,7 +135,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 if (elapsed % 3 == 0) {
                     val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
-                    if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f * turretLevel
+                    if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f * turretLevel * (1f + residents * 0.12f)
                 }
             }
             walls.removeAll { it.hp <= 0 }
@@ -306,6 +309,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "🛠️ $room升级至 Lv.${level + 1}！"
     }
 
+    fun recruitResident() {
+        if (hp <= 0 || baseHp <= 0) return
+        if (night) { message = "夜晚不能招募居民，白天再安排新成员加入！"; return }
+        if (residents >= 3) { message = "避难所已经住满 3 位居民！"; return }
+        if (wood < 8 || scrap < 5) { message = "招募居民需要木材 8、废铁 5！"; return }
+        wood -= 8; scrap -= 5; residents++
+        message = "🧑‍🔧 新居民加入！居民会协助修复安全屋和围墙，并提升炮塔效率。"
+    }
+
     fun craftAmmo() {
         if (hp <= 0 || baseHp <= 0) return
         val batches = if (workbenchLevel >= 3) 2 else 1
@@ -403,7 +415,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < baseMaxHp && wood >= 2) { Text("🔨 维修安全屋") }
             }
             Text("安全屋 Lv.$baseLevel · 围墙 Lv.$wallLevel · 炮塔 Lv.$turretLevel", color = Color(0xFFFFD18A))
-            Text("🏥 医疗室 Lv.$medBayLevel（白天自动恢复） · 📦 仓库 Lv.$storageLevel（容量 $bagCapacity） · 🔧 工作台 Lv.$workbenchLevel", color = Color(0xFFD4E0C9))
+            Text("🏥 医疗室 Lv.$medBayLevel（白天自动恢复） · 📦 仓库 Lv.$storageLevel（容量 $bagCapacity） · 🔧 工作台 Lv.$workbenchLevel · 🧑‍🔧 居民 $residents/3", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(onClick = ::upgradeBase, modifier = Modifier.weight(1f), enabled = baseLevel < 3 && hp > 0 && baseHp > 0) { Text("🏠基地升级") }
                 Button(onClick = ::reinforceWalls, modifier = Modifier.weight(1f), enabled = wallLevel < 3 && hp > 0 && baseHp > 0) { Text("🧱围墙强化") }
@@ -415,9 +427,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { upgradeRoom("仓库") }, modifier = Modifier.weight(1f), enabled = storageLevel < 3 && hp > 0 && baseHp > 0) { Text("📦仓库") }
                 Button(onClick = { upgradeRoom("工作台") }, modifier = Modifier.weight(1f), enabled = workbenchLevel < 3 && hp > 0 && baseHp > 0) { Text("🔧工作台") }
             }
-            Button(onClick = ::craftAmmo, modifier = Modifier.fillMaxWidth(), enabled = hp > 0 && baseHp > 0 && wood >= 1 && scrap >= 2) { Text("🔧 制作弹药（木材 1 · 废铁 2，获得 5 发）") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents < 3 && !night && hp > 0 && baseHp > 0) { Text("🧑‍🔧 招募居民") }
+                Button(onClick = ::craftAmmo, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && wood >= 1 && scrap >= 2) { Text("🔧 制作弹药") }
+            }
+            Text("招募消耗木材 8、废铁 5 · 居民协助修复基地与围墙，并提升炮塔效率", color = Color(0xFFD4E0C9))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; baseLevel = 1; wallLevel = 1; turretLevel = 1; medBayLevel = 1; storageLevel = 1; workbenchLevel = 1; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; baseLevel = 1; wallLevel = 1; turretLevel = 1; medBayLevel = 1; storageLevel = 1; workbenchLevel = 1; residents = 0; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
