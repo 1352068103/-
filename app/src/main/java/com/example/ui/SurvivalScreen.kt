@@ -195,6 +195,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     ColonyItem.MEDKIT to 1,
                     ColonyItem.FOOD to 8,
                     ColonyItem.SEED to 3,
+                    ColonyItem.SOYBEAN_SEED to 2,
                     ColonyItem.WATER to 12
                 )
             )
@@ -936,19 +937,32 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             val drawTop = h * cy - drawH / 2f
                             cropSpeciesAtlas?.let { atlas ->
                                 val speciesIndex = plot.cropType.ordinal
-                                // Atlas layout: one crop per row, four columns (seed, seedling, growing, mature).
+                                // The uploaded atlas has 18 rows; the newer soybean crop uses a small vector fallback.
                                 val stageColumn = when {
                                     plot.stage == CropStage.MATURE -> 3
                                     plot.growthDays <= 0 -> 1
                                     else -> 2
                                 }
-                                drawImage(
-                                    image = atlas,
-                                    srcOffset = IntOffset(stageColumn * 32, speciesIndex * 32),
-                                    srcSize = IntSize(32, 32),
-                                    dstOffset = IntOffset(drawLeft.toInt(), drawTop.toInt()),
-                                    dstSize = IntSize(drawW.toInt(), drawH.toInt())
-                                )
+                                if (speciesIndex < atlas.height / 32) {
+                                    drawImage(
+                                        image = atlas,
+                                        srcOffset = IntOffset(stageColumn * 32, speciesIndex * 32),
+                                        srcSize = IntSize(32, 32),
+                                        dstOffset = IntOffset(drawLeft.toInt(), drawTop.toInt()),
+                                        dstSize = IntSize(drawW.toInt(), drawH.toInt())
+                                    )
+                                } else {
+                                    val stemX = w * cx
+                                    val stemTop = drawTop + drawH * 0.28f
+                                    val stemBottom = drawTop + drawH * 0.88f
+                                    drawLine(Color(0xFF4F8B43), Offset(stemX, stemTop), Offset(stemX, stemBottom), drawW * 0.07f)
+                                    drawCircle(Color(0xFF79B85A), drawW * 0.19f, Offset(stemX - drawW * 0.19f, stemTop + drawH * 0.16f))
+                                    drawCircle(Color(0xFF8BCB68), drawW * 0.18f, Offset(stemX + drawW * 0.20f, stemTop + drawH * 0.30f))
+                                    drawCircle(Color(0xFF6FA94F), drawW * 0.16f, Offset(stemX - drawW * 0.14f, stemTop + drawH * 0.48f))
+                                    val podColor = if (plot.stage == CropStage.MATURE) Color(0xFF9CBF54) else Color(0xFF78A94A)
+                                    drawCircle(podColor, drawW * 0.10f, Offset(stemX + drawW * 0.12f, stemTop + drawH * 0.57f))
+                                    drawCircle(podColor, drawW * 0.10f, Offset(stemX + drawW * 0.25f, stemTop + drawH * 0.70f))
+                                }
                             }
                             if (plot.variant == CropVariant.MUTANT) {
                                 drawCircle(Color(0xFFB58BFF), 4f, Offset(w * cx + tileW * 0.34f, h * cy - tileH * 0.34f))
@@ -1168,7 +1182,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         val current = options.indexOf(selectedCropType)
                         selectedCropType = options[(current + 1).mod(options.size)]
                     }, modifier = Modifier.weight(1f), enabled = availableCrops.isNotEmpty()) { Text("🌱 切换作物") }
-                    Text("可种 ${availableCrops.size}/18 种", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
+                    Text("可种 ${availableCrops.size}/${CropType.values().size} 种", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
                 }
             }
             if (farmPlots.isNotEmpty()) Text("🌱 农田：" + farmPlots.joinToString(" · ") { plot ->
@@ -1247,7 +1261,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }

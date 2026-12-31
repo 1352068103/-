@@ -133,7 +133,7 @@ class ColonySimulationTest {
 
     @Test
     fun giantCropHarvestProducesFourTimesAndResetsVariant() {
-        val plot = FarmPlot("giant", growthDays = 3, harvestYield = 2, variant = CropVariant.GIANT)
+        val plot = FarmPlot("giant", growthDays = 4, harvestYield = 2, variant = CropVariant.GIANT)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())
         assertEquals(8, harvested?.inventory?.get(ColonyItem.POTATO))
         assertEquals(CropVariant.NORMAL, harvested?.plot?.variant)
@@ -142,7 +142,7 @@ class ColonySimulationTest {
 
     @Test
     fun mutantCropHarvestAddsSpecialProduceWithoutNormalCrop() {
-        val plot = FarmPlot("mutant", growthDays = 3, harvestYield = 2, variant = CropVariant.MUTANT)
+        val plot = FarmPlot("mutant", growthDays = 4, harvestYield = 2, variant = CropVariant.MUTANT)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())
         assertEquals(2, harvested?.inventory?.get(ColonyItem.MUTANT_CROP))
         assertEquals(0, harvested?.inventory?.get(ColonyItem.POTATO))
@@ -150,17 +150,20 @@ class ColonySimulationTest {
 
     @Test
     fun cropCatalogContainsEighteenDistinctCommonCrops() {
-        assertEquals(18, CropType.values().size)
+        assertEquals(19, CropType.values().size)
         assertEquals("土豆", CropType.POTATO.displayName)
         assertEquals("胡萝卜", CropType.CARROT.displayName)
         assertEquals("红薯", CropType.SWEET_POTATO.displayName)
         assertEquals("小麦", CropType.WHEAT.displayName)
+        assertEquals("黄豆", CropType.SOYBEAN.displayName)
+        assertEquals(ColonyItem.SOYBEAN_SEED, CropType.SOYBEAN.seedItem)
+        assertEquals(ColonyItem.SOYBEAN, CropType.SOYBEAN.produceItem)
     }
 
     @Test
     fun eachCropConsumesItsOwnSeedAndHarvestsItsOwnProduce() {
         val plot = FarmPlot("carrot-field")
-        val stock = ColonyInventory(mapOf(ColonyItem.CARROT_SEED to 1, ColonyItem.WATER to 3))
+        val stock = ColonyInventory(mapOf(ColonyItem.CARROT_SEED to 1, ColonyItem.WATER to CropType.CARROT.growthDays))
         val planted = FarmSimulation.plant(plot, stock, CropType.CARROT)!!
         assertEquals(0, planted.inventory[ColonyItem.CARROT_SEED])
         var growing = planted.plot
@@ -210,9 +213,10 @@ class ColonySimulationTest {
 
     @Test
     fun recipeBookContainsEightRecipesWithProgressiveKitchenLevels() {
-        assertEquals(8, ColonyRecipes.ALL.size)
+        assertEquals(9, ColonyRecipes.ALL.size)
         assertEquals(1, ColonyRecipes.SIMPLE_MEAL.requiredKitchenLevel)
         assertEquals(3, ColonyRecipes.STRAWBERRY_JAM.requiredKitchenLevel)
+        assertEquals(mapOf(ColonyItem.SOYBEAN to 2, ColonyItem.WATER to 1), ColonyRecipes.SOY_MILK.ingredients)
         assertTrue(ColonyRecipes.ALL.all { it.ingredients.isNotEmpty() && it.products[ColonyItem.FOOD]!! > 0 })
     }
 
@@ -232,7 +236,7 @@ class ColonySimulationTest {
 
     @Test
     fun matureCropHarvestAddsProduceAndResetsPlot() {
-        val plot = FarmPlot("field-1", growthDays = 3, harvestYield = 2)
+        val plot = FarmPlot("field-1", growthDays = 4, harvestYield = 2)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())
         assertEquals(CropStage.EMPTY, harvested?.plot?.stage)
         assertEquals(2, harvested?.inventory?.get(ColonyItem.POTATO) ?: -1)

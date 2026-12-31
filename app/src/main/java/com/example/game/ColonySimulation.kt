@@ -10,10 +10,10 @@ enum class ColonyItem {
     CARROT_SEED, SWEET_POTATO_SEED, WHEAT_SEED, TOMATO_SEED, CORN_SEED,
     CABBAGE_SEED, LETTUCE_SEED, CUCUMBER_SEED, PUMPKIN_SEED, ONION_SEED,
     GARLIC_SEED, CHILI_SEED, EGGPLANT_SEED, RADISH_SEED, SPINACH_SEED,
-    GREEN_BEAN_SEED, STRAWBERRY_SEED,
+    GREEN_BEAN_SEED, STRAWBERRY_SEED, SOYBEAN_SEED,
     POTATO, CARROT, SWEET_POTATO, WHEAT, TOMATO, CORN, CABBAGE, LETTUCE,
     CUCUMBER, PUMPKIN, ONION, GARLIC, CHILI, EGGPLANT, RADISH, SPINACH,
-    GREEN_BEAN, STRAWBERRY
+    GREEN_BEAN, STRAWBERRY, SOYBEAN
 }
 
 data class ColonyInventory(
@@ -172,7 +172,8 @@ enum class CropType(
     RADISH("萝卜", ColonyItem.RADISH_SEED, ColonyItem.RADISH, 3, 3),
     SPINACH("菠菜", ColonyItem.SPINACH_SEED, ColonyItem.SPINACH, 6, 3),
     GREEN_BEAN("豆角", ColonyItem.GREEN_BEAN_SEED, ColonyItem.GREEN_BEAN, 12, 4),
-    STRAWBERRY("草莓", ColonyItem.STRAWBERRY_SEED, ColonyItem.STRAWBERRY, 18, 4)
+    STRAWBERRY("草莓", ColonyItem.STRAWBERRY_SEED, ColonyItem.STRAWBERRY, 18, 4),
+    SOYBEAN("黄豆", ColonyItem.SOYBEAN_SEED, ColonyItem.SOYBEAN, 19, 4)
 }
 
 data class FarmPlot(
@@ -309,7 +310,13 @@ object ColonyRecipes {
         products = mapOf(ColonyItem.FOOD to 6),
         requiredKitchenLevel = 3
     )
-    val ALL = listOf(SIMPLE_MEAL, VEGETABLE_SOUP, ROASTED_SWEET_POTATO, TOMATO_STEW, CORN_BREAD, STUFFED_EGGPLANT, CHILI_STIR_FRY, STRAWBERRY_JAM)
+    val SOY_MILK = ColonyRecipe(
+        id = "soy-milk",
+        ingredients = mapOf(ColonyItem.SOYBEAN to 2, ColonyItem.WATER to 1),
+        products = mapOf(ColonyItem.FOOD to 3),
+        requiredKitchenLevel = 1
+    )
+    val ALL = listOf(SIMPLE_MEAL, VEGETABLE_SOUP, ROASTED_SWEET_POTATO, TOMATO_STEW, CORN_BREAD, STUFFED_EGGPLANT, CHILI_STIR_FRY, STRAWBERRY_JAM, SOY_MILK)
 }
 
 /** Ingredients are deducted atomically; no partial cooking or free output. */
