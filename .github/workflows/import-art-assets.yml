@@ -1,0 +1,67 @@
+name: Import game art assets
+
+on:
+  push:
+    paths:
+      - ".github/workflows/import-art-assets.yml"
+      - "yiworld_resident_sprites.zip"
+      - "survival_character_sprites_v3.zip"
+      - "survival_art_pack_v2.zip"
+      - "zombie_mutant_sprite_pack.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Extract and organize PNG assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/npc/residents
+          mkdir -p app/src/main/assets/npc/characters
+          mkdir -p app/src/main/assets/npc/zombies
+          mkdir -p app/src/main/assets/world
+          mkdir -p /tmp/art-import/residents /tmp/art-import/characters /tmp/art-import/art /tmp/art-import/mutants
+          unzip -oq yiworld_resident_sprites.zip -d /tmp/art-import/residents
+          unzip -oq survival_character_sprites_v3.zip -d /tmp/art-import/characters
+          unzip -oq survival_art_pack_v2.zip -d /tmp/art-import/art
+          unzip -oq zombie_mutant_sprite_pack.zip -d /tmp/art-import/mutants
+          find /tmp/art-import/residents -maxdepth 1 -type f -iname '*.png' -exec cp {} app/src/main/assets/npc/residents/ \;
+          find /tmp/art-import/characters -type f -path '*/characters/*.png' -exec cp {} app/src/main/assets/npc/characters/ \;
+          find /tmp/art-import/characters -type f -path '*/characters/*.png' -exec cp {} app/src/main/assets/npc/zombies/ \;
+          find /tmp/art-import/mutants -type f -path '*/zombie_sprites/*.png' -exec cp {} app/src/main/assets/npc/zombies/ \;
+          find /tmp/art-import/art -type f -path '*/sprites/*/*.png' -exec cp --parents {} /tmp/art-import/flattened/ \;
+          if [ -d /tmp/art-import/flattened ]; then
+            find /tmp/art-import/flattened -type f -name '*.png' -print0 | while IFS= read -r -d '' file; do
+              rel="${file#/tmp/art-import/flattened/}"
+              mkdir -p "app/src/main/assets/world/$(dirname "$rel")"
+              cp "$file" "app/src/main/assets/world/$rel"
+            done
+          fi
+          cat > app/src/main/assets/npc/ASSET_INDEX.md <<'EOF'
+          # NPC and world art assets
+          - residents/: six named resident portraits
+          - characters/: doctor, guard, player and engineer character variants
+          - zombies/: standard zombie variants and three mutant animation sets
+          - world/: terrain, props, UI and effects sprites from the art pack
+          All files are stored as Android assets and can be loaded with AssetManager.
+          EOF
+      - name: Commit organized assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets
+          if git diff --cached --quiet; then
+            echo "No asset changes."
+          else
+            git commit -m "Organize NPC and survival art assets"
+            git push
+          fi
