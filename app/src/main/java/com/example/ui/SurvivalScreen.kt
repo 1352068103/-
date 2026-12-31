@@ -17,6 +17,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.game.ColonyInventory
 import com.example.game.ColonyItem
 import com.example.game.FarmPlot
@@ -45,6 +47,8 @@ import kotlin.random.Random
 
 @Composable
 fun SurvivalScreen(onExit: () -> Unit) {
+    val survivalViewModel: SurvivalViewModel = viewModel()
+    val survivalState by survivalViewModel.state.collectAsStateWithLifecycle()
     val assetContext = LocalContext.current
     val buildingSprites = remember(assetContext) {
         listOf(
@@ -127,8 +131,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
         colonyInventory = updated
         return true
     }
-    val npcHomes = remember { mutableStateListOf<SurvivorHome>() }
-    var npcConstruction by remember { mutableStateOf<SurvivorConstruction?>(null) }
+    val npcHomes = survivalState.homes
+    val npcConstruction = survivalState.construction
     var day by remember { mutableIntStateOf(1) }
     var night by remember { mutableStateOf(false) }
     var foggy by remember { mutableStateOf(false) }
@@ -233,7 +237,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f
                             )
                             val (hx, hy) = spots[npcHomes.size]
-                            npcConstruction = SurvivorConstruction(hx, hy, builder.id)
+                            survivalViewModel.startConstruction(SurvivorConstruction(hx, hy, builder.id))
                             message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……"
                         }
                     }
@@ -391,20 +395,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
-            // Work progresses in daylight; resting or injured builders pause construction.
-            npcConstruction?.let { site ->
-                val builderIndex = residents.indexOfFirst { it.id == site.builderId }
-                if (!night && builderIndex >= 0 && residents[builderIndex].onDuty && residents[builderIndex].hp >= 40) {
-                    val builder = residents[builderIndex]
-                    val reachedSite = hypot(builder.x - site.x, builder.y - site.y) < 0.035f
-                    val progress = (site.progress + if (reachedSite) 0.0125f else 0f).coerceAtMost(1f)
-                    if (progress >= 1f) {
-                        npcHomes.add(SurvivorHome(site.x, site.y))
-                        message = "🏡 ${residents[builderIndex].name}盖好了一间新小屋！居民们终于有新家啦。"
-                        npcConstruction = null
-                    } else npcConstruction = site.copy(progress = progress)
-                }
-            }
+            // Construction progression is owned by the simulation/ViewModel, not the Compose screen.
+            survivalViewModel.advanceConstruction(night, residents)?.let { message = it }
             if (hp > 0 && baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) spawnZombie()
             zombies.forEach { z ->
                 if (hp <= 0 || baseHp <= 0) return@forEach
@@ -1197,7 +1189,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); farmLastWorkedDay.clear(); kitchenProgress.clear(); kitchenCargo.clear(); kitchenRecipeByResident.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); farmLastWorkedDay.clear(); kitchenProgress.clear(); kitchenCargo.clear(); kitchenRecipeByResident.clear(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }

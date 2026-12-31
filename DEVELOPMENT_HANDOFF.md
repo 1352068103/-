@@ -407,3 +407,12 @@
 - [~] 已建立纯 Kotlin 的 `game/survival/SurvivalState.kt`，集中定义居民、丧尸、墙体、补给、房屋、施工、剧情等模拟数据，并建立覆盖库存、昼夜、居民、农业、厨房、工坊、战斗和剧情字段的不可变 `SurvivalState` 快照。
 - [~] 已将居民动作/居民数据与 Compose 绘制文件分离；居民移动策略迁入 `game/survival` 包，屏幕仅保留绘制实现。
 - [ ] 尚未把现有 500ms 主循环完整迁入 `SurvivalSimulation`，也尚未接入 ViewModel；不得将本阶段标记为完成。下一步继续抽离 tick、日夜结算、农场、厨房、施工与丧尸逻辑，并为其增加测试。
+
+
+### 2027-01-01：生存模拟解耦第一段接线：施工状态与进度
+
+- 新增 SurvivalSimulation.advanceConstruction，将施工进度、夜间暂停、施工者在岗/健康门槛、到达距离、完成后生成房屋及原提示文案迁入纯 Kotlin 模拟层；保留原每 tick +0.0125f、距离阈值 0.035f 与 HP 40 门槛。
+- 新增 SurvivalViewModel，通过 StateFlow<SurvivalState> 持有施工状态和已建房屋；SurvivalScreen 已实际观察该状态，并通过 ViewModel 启动、推进、重置施工，不再直接修改 Compose 本地施工列表。
+- 新增 4 项施工模拟测试，覆盖夜间暂停、受伤/离岗暂停、原进度增量与完工建房。
+- 任务 1 仍未完成：500ms 主循环的大部分（日夜、农场、厨房、工坊、丧尸、居民恢复/职业支援等）仍在 SurvivalScreen.kt；SurvivalState 其余字段尚未全面成为界面唯一数据源。该提交仅完成一个真实接线的迁移切片，不代表主循环已整体搬出。
+- 等待本次 Actions 的 Unit tests 与 APK 构建；未进行 Android 实机验证。
