@@ -244,6 +244,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
     val kitchenRecipeByResident = remember { mutableStateMapOf<Int, com.example.game.ColonyRecipe>() }
+    val workshopCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
+    val workshopProgress = remember { mutableStateMapOf<Int, Float>() }
+    val workshopRecipeByResident = remember { mutableStateMapOf<Int, com.example.game.ColonyEquipmentRecipe>() }
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
     val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
@@ -305,7 +308,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     searchedPlaces.clear()
                     foggy = false
                     val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
-                    val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
 
                     if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
                         val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD])
@@ -313,16 +315,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100)
                     } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0)
 
-                    if (workshopHands > 0 && colonyInventory[ColonyItem.SCRAP] >= 4) {
-                        val worker = residents.indices.firstOrNull {
-                            residents[it].assignment == 1 && residents[it].onDuty &&
-                                residents[it].hp > 0 && residents[it].gear < 3
-                        }
-                        if (worker != null && spendResource(ColonyItem.SCRAP, 4)) {
-                            residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1)
-                            message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！"
-                        }
-                    }
                     if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } &&
                         npcHomes.size < 6 && colonyInventory[ColonyItem.WOOD] >= 8
                     ) {
@@ -384,12 +376,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val kitchenSpot = (0.70f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
                 val stockpileSpot = (0.45f + workColumn * 0.025f) to (0.68f + workRow * 0.025f)
                 val carryingIngredients = kitchenCargo.containsKey(resident.id)
+                val carryingWorkshopMaterials = workshopCargo.containsKey(resident.id)
                 val injured = resident.hp in 1..39
                 val target = when {
                     night || !resident.onDuty || injured || resident.hp <= 0 -> homeX to homeY
                     site?.builderId == resident.id -> site.x to site.y
                     resident.assignment == 0 -> farmSpot
-                    resident.assignment == 1 -> workshopSpot
+                    resident.assignment == 1 -> if (carryingWorkshopMaterials) workshopSpot else stockpileSpot
                     resident.assignment == 2 -> if (carryingIngredients) kitchenSpot else stockpileSpot
                     else -> homeX to homeY
                 }
@@ -399,7 +392,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val action = when {
                     resident.hp <= 0 || injured -> ResidentAction.INJURED
                     night || !resident.onDuty -> ResidentAction.REST
-                    moving -> if (resident.assignment == 2 && carryingIngredients) ResidentAction.HAUL else ResidentAction.WALK
+                    moving -> if ((resident.assignment == 2 && carryingIngredients) || (resident.assignment == 1 && carryingWorkshopMaterials)) ResidentAction.HAUL else ResidentAction.WALK
                     site?.builderId == resident.id -> ResidentAction.BUILD
                     resident.assignment == 0 -> {
                         val farmWorkerIndex = residents.take(index).count { it.assignment == 0 }
@@ -480,6 +473,64 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             }
                             farmPlots[plotIndex] = updatedPlot
                             if (didWork) farmLastWorkedDay[plot.id] = day
+                        }
+                    }
+                }
+            }
+            // Workshop workers reserve real recipe materials, carry them to the bench,
+            // and only add equipment to shared stock after completing the work.
+            residents.forEachIndexed { index, resident ->
+                if (resident.assignment != 1 || workshopLevel <= 0 || !resident.onDuty || resident.hp < 40) {
+                    workshopCargo.remove(resident.id)?.let { cargo -> colonyInventory = colonyInventory.add(cargo) }
+                    workshopRecipeByResident.remove(resident.id)
+                    workshopProgress.remove(resident.id)
+                } else if (!night) {
+                    val workColumn = index % 5
+                    val workRow = index / 5
+                    val benchX = 0.43f + workColumn * 0.03f
+                    val benchY = 0.16f + workRow * 0.035f
+                    val stockpileX = 0.45f + workColumn * 0.025f
+                    val stockpileY = 0.68f + workRow * 0.025f
+                    val cargo = workshopCargo[resident.id]
+                    if (cargo == null) {
+                        val recipe = com.example.game.ColonyEquipmentRecipes.ALL.firstOrNull {
+                            it.requiredWorkshopLevel <= workshopLevel && colonyInventory.canAfford(it.ingredients)
+                        }
+                        val atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f
+                        if (atStockpile && recipe != null) {
+                            val reserved = colonyInventory.consume(recipe.ingredients)
+                            if (reserved != null) {
+                                colonyInventory = reserved
+                                workshopCargo[resident.id] = recipe.ingredients
+                                workshopRecipeByResident[resident.id] = recipe
+                                message = "📦 ${resident.name}领取了工坊材料，准备制作${recipe.id}。"
+                            }
+                        }
+                    } else {
+                        val atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
+                        if (atBench) {
+                            val recipe = workshopRecipeByResident[resident.id]
+                            if (recipe != null) {
+                                val progress = ((workshopProgress[resident.id] ?: 0f) + (0.08f / recipe.workRequired.coerceAtLeast(1f))).coerceAtMost(1f)
+                                workshopProgress[resident.id] = progress
+                                if (progress >= 1f) {
+                                    val result = com.example.game.EquipmentCraftSimulation.craft(
+                                        recipe,
+                                        ColonyInventory(workshopCargo[resident.id] ?: emptyMap()),
+                                        workshopLevel
+                                    )
+                                    if (result != null) {
+                                        colonyInventory = colonyInventory.add(mapOf(result.craftedItem to result.quantity))
+                                        message = "⚒️ ${resident.name}完成${recipe.id}，装备已入库！"
+                                    } else {
+                                        colonyInventory = colonyInventory.add(workshopCargo[resident.id] ?: emptyMap())
+                                        message = "⚠️ ${resident.name}的工坊订单无法完成，材料已退回。"
+                                    }
+                                    workshopCargo.remove(resident.id)
+                                    workshopRecipeByResident.remove(resident.id)
+                                    workshopProgress[resident.id] = 0f
+                                }
+                            }
                         }
                     }
                 }
@@ -1249,6 +1300,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 "${plot.id} $variantLabel：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/${plot.cropType.growthDays}"; CropStage.MATURE -> "成熟待收" }}"
             }, color = Color(0xFFB9D7E8))
+            if (workshopLevel > 0) {
+                val workshopStatus = residents.filter { it.assignment == 1 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
+                    val progress = workshopProgress[worker.id] ?: 0f
+                    when {
+                        workshopCargo.containsKey(worker.id) && worker.action == ResidentAction.HAUL -> "${worker.name} 搬运材料"
+                        workshopCargo.containsKey(worker.id) -> "${worker.name} 制作 ${(progress * 100).toInt()}%"
+                        else -> "${worker.name} 等待材料/领取订单"
+                    }
+                }
+                Text("⚒️ 工坊：$workshopStatus", color = Color(0xFFFFD18A))
+                Text("📦 装备库存：基础 ${colonyInventory[ColonyItem.BASIC_EQUIPMENT]} · 强化 ${colonyInventory[ColonyItem.REINFORCED_EQUIPMENT]} · 护甲 ${colonyInventory[ColonyItem.GUARD_ARMOR]} · 武器 ${colonyInventory[ColonyItem.FIELD_WEAPON]}", color = Color(0xFFB9D7E8))
+            }
             if (cafeteriaLevel > 0) {
                 Text("🍳 当前菜谱：${activeKitchenRecipe.id} · 厨房等级 ${activeKitchenRecipe.requiredKitchenLevel} · 产出熟食 ${activeKitchenRecipe.products[ColonyItem.FOOD] ?: 0}", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
