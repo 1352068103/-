@@ -30,7 +30,9 @@ private fun DrawScope.drawPaperCharacter(
     coat: Color,
     hair: Color,
     zombie: Boolean = false,
-    facing: Float = 1f
+    facing: Float = 1f,
+    walkPhase: Float = 0f,
+    attackPose: Boolean = false
 ) {
     val s = scale
     val cx = x
@@ -86,7 +88,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var turretCount by remember { mutableIntStateOf(0) }
     var buildMode by remember { mutableIntStateOf(0) }
     val turretPositions = remember { mutableStateListOf<Offset>() }
-    var elapsed by remember { mutableIntStateOf(0) }
+    var elapsed by remember { mutableIntStateOf(0) }\n    var playerStep by remember { mutableIntStateOf(0) }
     val searchedPlaces = remember { mutableStateListOf<String>() }
     val lootCrates = remember {
         mutableStateListOf(
@@ -337,22 +339,22 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 // Three specialist paper-doll residents stay around the safehouse.
-                val residentBob = if (elapsed % 2 == 0) 0f else 2f
+                val residentBob = if (elapsed % 2 == 0) 0f else 2f\n                val residentBob2 = if (elapsed % 3 == 0) 1.5f else 0f\n                val residentBob3 = if (elapsed % 4 < 2) 0f else 2.5f
                 drawPaperCharacter(
                     x = w * 0.435f, y = h * 0.49f + residentBob, scale = 0.68f,
                     coat = Color(0xFFE8E8DC), hair = Color(0xFFB8C9D8)
                 )
                 drawCircle(Color(0xFFB9D7E8), 3.5f, Offset(w * 0.435f, h * 0.49f - 24f + residentBob))
                 drawPaperCharacter(
-                    x = w * 0.565f, y = h * 0.49f - residentBob, scale = 0.68f,
+                    x = w * 0.565f, y = h * 0.49f - residentBob2, scale = 0.68f,
                     coat = Color(0xFF657D68), hair = Color(0xFF5B493E)
                 )
-                drawRoundRect(Color(0xFFE0B56F), Offset(w * 0.555f, h * 0.49f - 27f - residentBob), androidx.compose.ui.geometry.Size(7f, 3f), androidx.compose.ui.geometry.CornerRadius(1f))
+                drawRoundRect(Color(0xFFE0B56F), Offset(w * 0.555f, h * 0.49f - 27f - residentBob2), androidx.compose.ui.geometry.Size(7f, 3f), androidx.compose.ui.geometry.CornerRadius(1f))
                 drawPaperCharacter(
-                    x = w * 0.50f, y = h * 0.72f + residentBob, scale = 0.72f,
+                    x = w * 0.50f, y = h * 0.72f + residentBob3, scale = 0.72f,
                     coat = Color(0xFF536C8C), hair = Color(0xFF34303A)
                 )
-                drawCircle(Color(0xFFFFD36E), 3f, Offset(w * 0.50f, h * 0.72f - 25f + residentBob))
+                drawCircle(Color(0xFFFFD36E), 3f, Offset(w * 0.50f, h * 0.72f - 25f + residentBob3))
                 places.forEach { place ->
                     drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
                     drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
