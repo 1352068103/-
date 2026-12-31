@@ -59,7 +59,7 @@ class SurvivalSimulationTest {
     @Test
     fun farmWorkConsumesSeedAndLocksPlotForThatDay() {
         val state = SurvivalSimulation.ensureFarmPlots(SurvivalState(), 1)
-        val inventory = ColonyInventory(mapOf(ColonyItem.POTATO_SEED to 1, ColonyItem.WATER to 2))
+        val inventory = ColonyInventory(mapOf(ColonyItem.SEED to 1, ColonyItem.WATER to 2))
         val result = SurvivalSimulation.workFarmPlot(state, "field-1", inventory, CropType.POTATO, 3, 0.9f)
         assertEquals(CropStage.GROWING, result?.state?.farmPlots?.single()?.stage)
         assertEquals(0, result?.work?.inventory?.get(ColonyItem.POTATO_SEED))
@@ -78,7 +78,7 @@ class SurvivalSimulationTest {
 
     @Test
     fun matureFarmPlotHarvestsIntoInventoryAndResetsPlot() {
-        val mature = FarmPlot("field-1", stage = CropStage.MATURE, cropType = CropType.POTATO, harvestYield = 2)
+        val mature = FarmPlot("field-1", growthDays = CropType.POTATO.growthDays, cropType = CropType.POTATO, harvestYield = 2)
         val state = SurvivalState(farmPlots = listOf(mature))
         val result = SurvivalSimulation.workFarmPlot(state, "field-1", ColonyInventory(), CropType.POTATO, 4, 0f)
         assertEquals(CropStage.EMPTY, result?.state?.farmPlots?.single()?.stage)
