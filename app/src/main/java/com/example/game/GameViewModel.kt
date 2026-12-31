@@ -248,6 +248,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _snapshot.value = engine.snapshot()
     }
 
+    fun navigateToSurvival() {
+        _ui.update { it.copy(screen = AppScreen.SURVIVAL) }
+    }
+
+    fun navigateToTitle() {
+        _ui.update { it.copy(screen = AppScreen.TITLE) }
+    }
+
     fun refreshSnapshot() {
         _snapshot.value = engine.snapshot()
     }

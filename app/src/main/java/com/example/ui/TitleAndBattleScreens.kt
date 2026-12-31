@@ -186,6 +186,7 @@ fun TitleScreen(
     onPlayClick: () -> Unit = {},
     onSelectMap: (String) -> Unit,
     onStartGame: (String) -> Unit,
+    onStartSurvival: () -> Unit = {},
     onOpenShrine: () -> Unit,
     onOpenHub: (HubTab) -> Unit,
     onOpenCodex: () -> Unit
@@ -554,6 +555,21 @@ fun TitleScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    // Separate survival mode entry, independent from classic tower defense.
+                    CarrotJellyButton(
+                        onClick = onStartSurvival,
+                        topColor = Color(0xFF79B95A),
+                        bottomColor = Color(0xFF397C43),
+                        cornerRadius = 16.dp,
+                        borderWidth = 2.dp,
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("start_survival_button")
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Text("🧟 末日幸存者 · 搜刮 / 建造 / 守夜", color = Color.White, fontWeight = FontWeight.Black, maxLines = 1)
                         }
                     }
 
