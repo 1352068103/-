@@ -968,8 +968,10 @@ internal fun DrawScope.drawMonsterFancy(
     tilePx: Float,
     m: Monster,
     tick: Long,
-    @Suppress("UNUSED_PARAMETER") monsterSprite: ImageBitmap? = null,
-    mutantSprite: ImageBitmap? = null
+    monsterSprite: ImageBitmap? = null,
+    mutantSprite: ImageBitmap? = null,
+    eliteSprite: ImageBitmap? = null,
+    bossSprite: ImageBitmap? = null
 ) {
     val boss = m.bossType
     val r = tilePx * (if (boss != null) 0.60f else m.kind.radiusRatio * 1.18f)
@@ -1003,6 +1005,7 @@ internal fun DrawScope.drawMonsterFancy(
     val isFrozen = m.freezeTimer > 0f
     val isStunned = m.stunTimer > 0f
 
+    var usedCustomSprite = false
     scale(scaleX = jellySquash * 1.035f, scaleY = (1f / jellySquash) * 1.035f, pivot = Offset(cx, cyHop + r * 0.62f)) {
         val zombieIndex = when {
             m.isRottingBrute -> 7
@@ -1021,6 +1024,8 @@ internal fun DrawScope.drawMonsterFancy(
             m.isZombieArmoredKing -> 2
             else -> -1
         }
+        val isZombieBoss = m.isZombieInfected && (boss != null || m.kind == MonsterKind.BOSS)
+        val isZombieElite = m.isZombieInfected && m.kind == MonsterKind.ELITE && boss == null
         if (mutantSprite != null && mutantColumn >= 0 && m.isZombieInfected && boss == null) {
             // 3x3 atlas: columns are mutant types, rows are idle/walk animation frames.
             val frame = ((tick / 8L) % 3L).toInt()
@@ -1033,6 +1038,29 @@ internal fun DrawScope.drawMonsterFancy(
                 dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.57f).toInt()),
                 dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
             )
+            usedCustomSprite = true
+        } else if (isZombieBoss && bossSprite != null) {
+            val drawW = r * 3.35f
+            val drawH = r * 3.35f
+            drawImage(
+                image = bossSprite,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(bossSprite.width, bossSprite.height),
+                dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.58f).toInt()),
+                dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
+            )
+            usedCustomSprite = true
+        } else if (isZombieElite && eliteSprite != null) {
+            val drawW = r * 3.15f
+            val drawH = r * 3.15f
+            drawImage(
+                image = eliteSprite,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(eliteSprite.width, eliteSprite.height),
+                dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.58f).toInt()),
+                dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
+            )
+            usedCustomSprite = true
         } else if (monsterSprite != null && m.isZombieInfected && boss == null) {
             val cellW = monsterSprite.width / 4
             val cellH = monsterSprite.height / 2
@@ -1047,6 +1075,7 @@ internal fun DrawScope.drawMonsterFancy(
                 dstOffset = IntOffset((cx - drawW / 2f).toInt(), (cyHop - drawH * 0.57f).toInt()),
                 dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
             )
+            usedCustomSprite = true
         } else if (boss != null) {
             drawBoss3dEmoji(cx, cyHop, r, boss, tick, isHit, isFrozen)
         } else {
@@ -1072,7 +1101,7 @@ internal fun DrawScope.drawMonsterFancy(
                 MonsterKind.BOSS -> EmojiMood.FIERCE_CUTE
             }
         }
-        if (monsterSprite == null || !m.isZombieInfected || boss != null) {
+        if (!usedCustomSprite) {
             val faceY = if (m.kind == MonsterKind.ARMORED && boss == null) cyHop + r * 0.10f else cyHop - r * 0.04f
             val faceScale = if (m.kind == MonsterKind.ARMORED && boss == null) r * 2.0f else r * 2.55f
             drawEmojiFace(cx, faceY, faceScale, mood, tick + m.id * 11L, hasWhiteEyeSclera = (boss != null || m.kind == MonsterKind.SHIELDED || m.kind == MonsterKind.ELITE))
