@@ -1,0 +1,136 @@
+package com.example.game
+
+/**
+ * Shared resource vocabulary for the sandbox colony.
+ * Keep this model UI-free so inventory rules can be tested without Android/Compose.
+ */
+enum class ColonyItem {
+    WOOD, STONE, SCRAP, SEED, RAW_CROP, WATER, FOOD, AMMO, MEDKIT,
+    CLOTH, MEDICINE, BASIC_EQUIPMENT
+}
+
+data class ColonyInventory(
+    val amounts: Map<ColonyItem, Int> = emptyMap()
+) {
+    operator fun get(item: ColonyItem): Int = amounts[item] ?: 0
+
+    fun canAfford(cost: Map<ColonyItem, Int>): Boolean =
+        cost.all { (item, amount) -> amount >= 0 && get(item) >= amount }
+
+    /** Returns null when any requested amount is unavailable. No partial deduction occurs. */
+    fun consume(cost: Map<ColonyItem, Int>): ColonyInventory? {
+        if (cost.values.any { it < 0 } || !canAfford(cost)) return null
+        val next = amounts.toMutableMap()
+        cost.forEach { (item, amount) ->
+            val remaining = get(item) - amount
+            if (remaining == 0) next.remove(item) else next[item] = remaining
+        }
+        return copy(amounts = next)
+    }
+
+    /** Adds a batch atomically. Negative production is rejected. */
+    fun add(items: Map<ColonyItem, Int>): ColonyInventory {
+        require(items.values.all { it >= 0 }) { "Produced item amounts cannot be negative." }
+        val next = amounts.toMutableMap()
+        items.forEach { (item, amount) ->
+            if (amount > 0) next[item] = get(item) + amount
+        }
+        return copy(amounts = next)
+    }
+
+    fun totalItems(): Int = amounts.values.sum()
+}
+
+enum class ColonyWorkType {
+    BUILD, HAUL, PLANT, WATER, HARVEST, COOK, CRAFT, REPAIR
+}
+
+enum class ColonyWorkStatus {
+    OPEN, CLAIMED, IN_PROGRESS, BLOCKED, COMPLETED, CANCELLED
+}
+
+data class ColonyWorkOrder(
+    val id: String,
+    val type: ColonyWorkType,
+    val targetId: String,
+    val priority: Int = 0,
+    val requiredItems: Map<ColonyItem, Int> = emptyMap(),
+    val producedItems: Map<ColonyItem, Int> = emptyMap(),
+    val workRequired: Float = 1f,
+    val progress: Float = 0f,
+    val assignedResidentId: Int? = null,
+    val status: ColonyWorkStatus = ColonyWorkStatus.OPEN
+) {
+    init {
+        require(id.isNotBlank())
+        require(targetId.isNotBlank())
+        require(workRequired > 0f)
+        require(progress >= 0f)
+        require(requiredItems.values.all { it >= 0 })
+        require(producedItems.values.all { it >= 0 })
+    }
+
+    fun claim(residentId: Int): ColonyWorkOrder? {
+        if (status != ColonyWorkStatus.OPEN) return null
+        return copy(status = ColonyWorkStatus.CLAIMED, assignedResidentId = residentId)
+    }
+}
+
+data class ResidentNeeds(
+    val health: Int = 100,
+    val hunger: Int = 0,
+    val fatigue: Int = 0
+) {
+    init {
+        require(health in 0..100)
+        require(hunger in 0..100)
+        require(fatigue in 0..100)
+    }
+}
+
+enum class ResidentPlan {
+    SLEEP, REST, EAT, WORK, IDLE
+}
+
+data class ResidentDecision(
+    val plan: ResidentPlan,
+    val workOrderId: String? = null
+)
+
+/**
+ * Deterministic first-pass scheduler policy.
+ * Survival needs win over ordinary work; claimed work can only be resumed by its owner.
+ */
+object ResidentTaskScheduler {
+    fun decide(
+        residentId: Int,
+        needs: ResidentNeeds,
+        isNight: Boolean,
+        inventory: ColonyInventory,
+        workOrders: List<ColonyWorkOrder>
+    ): ResidentDecision {
+        if (needs.health < 40) return ResidentDecision(ResidentPlan.REST)
+        if (isNight) return ResidentDecision(ResidentPlan.SLEEP)
+        if (needs.hunger >= 80 && inventory[ColonyItem.FOOD] > 0) {
+            return ResidentDecision(ResidentPlan.EAT)
+        }
+        if (needs.fatigue >= 85) return ResidentDecision(ResidentPlan.REST)
+
+        val nextOrder = workOrders.asSequence()
+            .filter { order ->
+                order.status == ColonyWorkStatus.OPEN ||
+                    ((order.status == ColonyWorkStatus.CLAIMED ||
+                        order.status == ColonyWorkStatus.IN_PROGRESS) &&
+                        order.assignedResidentId == residentId)
+            }
+            .filter { inventory.canAfford(it.requiredItems) }
+            .sortedWith(compareByDescending<ColonyWorkOrder> { it.priority }.thenBy { it.id })
+            .firstOrNull()
+
+        return if (nextOrder != null) {
+            ResidentDecision(ResidentPlan.WORK, nextOrder.id)
+        } else {
+            ResidentDecision(ResidentPlan.IDLE)
+        }
+    }
+}
