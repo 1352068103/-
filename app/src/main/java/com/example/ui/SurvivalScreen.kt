@@ -24,7 +24,7 @@ import kotlin.random.Random
 
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
-private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int)
+private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
 private data class SurvivorPlace(val id: String, val name: String, val x: Float, val y: Float, val tint: Color)
 
 @Composable
@@ -35,6 +35,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var wood by remember { mutableIntStateOf(12) }
     var scrap by remember { mutableIntStateOf(6) }
     var ammo by remember { mutableIntStateOf(30) }
+    var medkits by remember { mutableIntStateOf(1) }
     var day by remember { mutableIntStateOf(1) }
     var night by remember { mutableStateOf(false) }
     var kills by remember { mutableIntStateOf(0) }
@@ -49,10 +50,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val searchedPlaces = remember { mutableStateListOf<String>() }
     val lootCrates = remember {
         mutableStateListOf(
-            SurvivorLoot(0.16f, 0.22f, 5, 1, 4),
-            SurvivorLoot(0.82f, 0.22f, 1, 5, 6),
-            SurvivorLoot(0.17f, 0.78f, 2, 2, 10),
-            SurvivorLoot(0.84f, 0.78f, 4, 3, 2)
+            SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1),
+            SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2),
+            SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1),
+            SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0)
         )
     }
     val places = remember {
@@ -64,7 +65,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         )
     }
     val bagCapacity = 60
-    val bagUsed = wood + scrap + ammo
+    val bagUsed = wood + scrap + ammo + medkits
     val nearbyPlace = places.minByOrNull { hypot(it.x - px, it.y - py) }?.takeIf { hypot(it.x - px, it.y - py) < 0.17f }
 
     LaunchedEffect(Unit) {
@@ -156,12 +157,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val foundWood = Random.nextInt(2, 6)
         val foundScrap = Random.nextInt(1, 4)
         val foundAmmo = Random.nextInt(3, 8)
+        val foundMedkits = if (Random.nextInt(100) < 35) 1 else 0
         var left = room
         val addWood = foundWood.coerceAtMost(left); left -= addWood
         val addScrap = foundScrap.coerceAtMost(left); left -= addScrap
-        val addAmmo = foundAmmo.coerceAtMost(left)
-        wood += addWood; scrap += addScrap; ammo += addAmmo
-        message = "🎒 ${place.name}搜索完成：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo"
+        val addAmmo = foundAmmo.coerceAtMost(left); left -= addAmmo
+        val addMedkits = foundMedkits.coerceAtMost(left)
+        wood += addWood; scrap += addScrap; ammo += addAmmo; medkits += addMedkits
+        message = "🎒 ${place.name}搜索完成：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
     }
     fun collectLoot() {
         val crate = lootCrates.minByOrNull { hypot(it.x - px, it.y - py) }
@@ -173,10 +176,21 @@ fun SurvivalScreen(onExit: () -> Unit) {
         var left = room
         val addWood = crate.wood.coerceAtMost(left); left -= addWood
         val addScrap = crate.scrap.coerceAtMost(left); left -= addScrap
-        val addAmmo = crate.ammo.coerceAtMost(left)
-        wood += addWood; scrap += addScrap; ammo += addAmmo
+        val addAmmo = crate.ammo.coerceAtMost(left); left -= addAmmo
+        val addMedkits = crate.medkits.coerceAtMost(left)
+        wood += addWood; scrap += addScrap; ammo += addAmmo; medkits += addMedkits
         lootCrates.remove(crate)
-        message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo"
+        message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
+    }
+
+    fun heal() {
+        if (hp <= 0) return
+        if (medkits <= 0) { message = "没有急救包！去医院或其他地点搜刮。"; return }
+        if (hp >= 100) { message = "生命值已经满了，不需要治疗。"; return }
+        medkits--
+        val restored = (100 - hp).coerceAtMost(35)
+        hp += restored
+        message = "🩹 使用急救包，恢复 $restored 点生命！"
     }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF182A27)) {
@@ -196,7 +210,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("☠️ $kills", color = Color(0xFFFFB3A8))
             }
             Text(message, color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
-            Text("🎒 背包 $bagUsed/$bagCapacity · ${nearbyPlace?.name ?: "附近没有可搜索地点"}", color = Color(0xFFD4E0C9))
+            Text("🎒 背包 $bagUsed/$bagCapacity · 🩹 急救包 $medkits · ${nearbyPlace?.name ?: "附近没有可搜索地点"}", color = Color(0xFFD4E0C9))
             Canvas(Modifier.weight(1f).fillMaxWidth().border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
@@ -222,6 +236,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { move(0.06f, 0f) }) { Text("→") }
                 Button(onClick = { move(0f, 0.06f) }) { Text("↓") }
                 Button(onClick = ::attack, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB94E3D))) { Text("攻击") }
+                Button(onClick = ::heal, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF477F68))) { Text("急救") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = ::scavenge, modifier = Modifier.weight(1f)) { Text("🔎 搜索地点") }
@@ -233,7 +248,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("地点每日可搜索一次 · 金色方块是补给箱", color = Color(0xFFD4E0C9), modifier = Modifier.weight(2f))
             }
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4), SurvivorLoot(0.82f, 0.22f, 1, 5, 6), SurvivorLoot(0.17f, 0.78f, 2, 2, 10), SurvivorLoot(0.84f, 0.78f, 4, 3, 2))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
