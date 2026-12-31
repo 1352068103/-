@@ -78,7 +78,8 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球", val assignment: Int = -1)
+private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球", val assignment: Int = -1, val x: Float = 0.5f, val y: Float = 0.55f)
+private data class SurvivorConstruction(val x: Float, val y: Float, val builderId: Int, val progress: Float = 0f)
 private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
 private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹")
 private val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")
@@ -100,6 +101,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var medkits by remember { mutableIntStateOf(1) }
     var food by remember { mutableIntStateOf(8) }
     val npcHomes = remember { mutableStateListOf<SurvivorHome>() }
+    var npcConstruction by remember { mutableStateOf<SurvivorConstruction?>(null) }
     var day by remember { mutableIntStateOf(1) }
     var night by remember { mutableStateOf(false) }
     var foggy by remember { mutableStateOf(false) }
@@ -171,7 +173,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) { day++; searchedPlaces.clear(); foggy = false; val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }; val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }; val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }; val harvest = farmLevel * 2 + farmHands; if (harvest > 0) wood += harvest; val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands; if (cooked > 0) food += cooked; if (food > 0 && residents.isNotEmpty()) { val meals = residents.size.coerceAtMost(food); food -= meals; campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100) } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0); if (workshopHands > 0 && scrap >= 4) { val worker = residents.indices.firstOrNull { residents[it].assignment == 1 && residents[it].onDuty && residents[it].hp > 0 && residents[it].gear < 3 }; if (worker != null) { scrap -= 4; residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1); message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！" } }; if (residents.any { it.onDuty && it.hp > 0 } && npcHomes.size < 6 && wood >= 8) { wood -= 8; val slot = npcHomes.size; val spots = listOf(0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f, 0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f); val (hx, hy) = spots[slot]; npcHomes.add(SurvivorHome(hx, hy)); message = "🏠 居民们合力盖起了新小屋！消耗 8 木材，家园又热闹了一点。" }; if (cafeteriaLevel > 0 || kitchenHands > 0) campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100); if (message.isBlank() || message.startsWith("欢迎")) message = if (harvest > 0) "🌱 农场收成！获得 $harvest 木材。" else "☀️ 天亮了！居民们开始忙碌起来。" }
+                if (!night) { day++; searchedPlaces.clear(); foggy = false; val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }; val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }; val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }; val harvest = farmLevel * 2 + farmHands; if (harvest > 0) wood += harvest; val cooked = if (cafeteriaLevel > 0) (cafeteriaLevel + kitchenHands).coerceAtLeast(1) else kitchenHands; if (cooked > 0) food += cooked; if (food > 0 && residents.isNotEmpty()) { val meals = residents.size.coerceAtMost(food); food -= meals; campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100) } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0); if (workshopHands > 0 && scrap >= 4) { val worker = residents.indices.firstOrNull { residents[it].assignment == 1 && residents[it].onDuty && residents[it].hp > 0 && residents[it].gear < 3 }; if (worker != null) { scrap -= 4; residents[worker] = residents[worker].copy(gear = residents[worker].gear + 1); message = "⚒️ ${residents[worker].name}在工坊做出了一件专属装备！" } }; if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } && npcHomes.size < 6 && wood >= 8) { val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }; if (builder != null) { wood -= 8; val spots = listOf(0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f, 0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f); val (hx, hy) = spots[npcHomes.size]; npcConstruction = SurvivorConstruction(hx, hy, builder.id); message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……" } }; if (cafeteriaLevel > 0 || kitchenHands > 0) campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100); if (message.isBlank() || message.startsWith("欢迎")) message = if (harvest > 0) "🌱 农场收成！获得 $harvest 木材。" else "☀️ 天亮了！居民们开始忙碌起来。" }
                 if (night) message = "🌙 第 $day 天夜袭！守住安全屋！"
                 if (night) {
                     if (hp > 0 && baseHp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
@@ -186,6 +188,35 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             message = "🚚 夜间发现补给车残骸！地图上出现了新的补给箱。"
                         }
                     }
+                }
+            }
+            // Residents smoothly walk between work, construction and home.
+            residents.indices.forEach { index ->
+                val resident = residents[index]
+                val homeAngle = (index * (2.0 * Math.PI / 16.0) - Math.PI / 2.0).toFloat()
+                val homeX = (0.5f + cos(homeAngle) * 0.235f).coerceIn(0.12f, 0.88f)
+                val homeY = (0.5f + sin(homeAngle) * 0.245f).coerceIn(0.12f, 0.88f)
+                val site = npcConstruction
+                val target = when {
+                    night || !resident.onDuty || resident.hp <= 0 -> homeX to homeY
+                    site?.builderId == resident.id -> site.x to site.y
+                    resident.assignment == 0 -> 0.22f to 0.48f
+                    resident.assignment == 1 -> 0.50f to 0.20f
+                    resident.assignment == 2 -> 0.78f to 0.48f
+                    else -> homeX to homeY
+                }
+                residents[index] = resident.copy(x = resident.x + (target.first - resident.x) * 0.16f, y = resident.y + (target.second - resident.y) * 0.16f)
+            }
+            // Work progresses in daylight; resting or injured builders pause construction.
+            npcConstruction?.let { site ->
+                val builderIndex = residents.indexOfFirst { it.id == site.builderId }
+                if (!night && builderIndex >= 0 && residents[builderIndex].onDuty && residents[builderIndex].hp > 0) {
+                    val progress = (site.progress + 0.0125f).coerceAtMost(1f)
+                    if (progress >= 1f) {
+                        npcHomes.add(SurvivorHome(site.x, site.y))
+                        message = "🏡 \${residents[builderIndex].name}盖好了一间新小屋！居民们终于有新家啦。"
+                        npcConstruction = null
+                    } else npcConstruction = site.copy(progress = progress)
                 }
             }
             if (hp > 0 && baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) spawnZombie()
@@ -579,23 +610,17 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 hut(0.78f, 0.22f, Color(0xFF7FA66B), farmLevel, true)
                 hut(0.22f, 0.84f, Color(0xFF718B9A), workshopLevel)
                 hut(0.78f, 0.84f, Color(0xFFD6A66D), cafeteriaLevel)
-                // Recruitable residents gather around the safehouse.
+                // Residents render at their simulated, smoothly moving positions.
+                npcConstruction?.let { site ->
+                    val sx = w * site.x; val sy = h * site.y
+                    drawRoundRect(Color(0xFF8A7658), Offset(sx - 17f, sy - 7f), androidx.compose.ui.geometry.Size(34f, 18f), androidx.compose.ui.geometry.CornerRadius(3f))
+                    drawRoundRect(Color(0xFF4B4034), Offset(sx - 13f, sy - 11f), androidx.compose.ui.geometry.Size(26f, 5f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    drawRoundRect(Color(0xFF26352C), Offset(sx - 17f, sy - 19f), androidx.compose.ui.geometry.Size(34f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    drawRoundRect(Color(0xFF8ED081), Offset(sx - 17f, sy - 19f), androidx.compose.ui.geometry.Size(34f * site.progress, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
+                }
                 residents.forEachIndexed { index, resident ->
-                    // Arrange up to the full 16-resident capacity around the safehouse.
-                    // The old six fixed slots made every later recruit overlap the sixth resident.
-                    val angle = (index * (2.0 * Math.PI / 16.0) - Math.PI / 2.0).toFloat()
-                    val homeX = (0.5f + cos(angle) * 0.235f).coerceIn(0.12f, 0.88f)
-                    val homeY = (0.5f + sin(angle) * 0.245f).coerceIn(0.12f, 0.88f)
-                    val workSpot = when (resident.assignment) {
-                        0 -> 0.22f to 0.48f
-                        1 -> 0.50f to 0.20f
-                        2 -> 0.78f to 0.48f
-                        else -> homeX to homeY
-                    }
-                    val moving = !night && resident.onDuty && resident.hp > 0 && resident.assignment in 0..2
-                    val workBob = if ((elapsed + index) % 2 == 0) 0.015f else -0.015f
-                    val rx = if (moving) workSpot.first + workBob else homeX
-                    val ry = if (moving) workSpot.second else homeY
+                    val rx = resident.x
+                    val ry = resident.y
                     val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
                     val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
                     val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
@@ -661,7 +686,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { buildSettlement(2) }, modifier = Modifier.weight(1f), enabled = workshopLevel < 3) { Text("⚒️ 工坊 Lv.$workshopLevel") }
                 Button(onClick = { buildSettlement(3) }, modifier = Modifier.weight(1f), enabled = cafeteriaLevel < 3) { Text("🍲 食堂 Lv.$cafeteriaLevel") }
             }
-            Text("宿舍增加人口上限 · 农场产木 · 工坊自动制作装备 · 食堂自动做饭 · 居民会自己攒材料盖小屋", color = Color(0xFFD4E0C9))
+            Text("宿舍增加人口上限 · 农场产木 · 工坊自动制作装备 · 食堂自动做饭 · 居民白天工作施工、夜晚回家", color = Color(0xFFD4E0C9))
+            Text(if (npcConstruction != null) "🏗️ 施工中：${(npcConstruction!!.progress * 100).toInt()}% · 建造者 ${residents.firstOrNull { it.id == npcConstruction!!.builderId }?.name ?: "居民"}" else "🏡 已建小屋 ${npcHomes.size}/6 · ${if (npcHomes.size < 6) "材料充足时自动开工" else "聚落小屋已满"}", color = Color(0xFFFFD18A))
             Text("专属装备强化职业支援：医疗箱提升治疗、维修工具强化基地、武器提升守卫火力。", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 residents.forEach { resident ->
@@ -673,7 +699,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (selectedResident != null) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
-                Text("📋 ${selectedResident.name}｜${selectedResident.origin}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜好感 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${if (selectedResident.onDuty) "在岗" else "休养中"}｜岗位效率 ${if (selectedResident.onDuty) selectedResident.hp else 0}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                val activity = when { night -> "回家休息"; !selectedResident.onDuty -> "休养中"; npcConstruction?.builderId == selectedResident.id -> "建造小屋"; selectedResident.assignment == 0 -> "种田"; selectedResident.assignment == 1 -> "制作装备"; selectedResident.assignment == 2 -> "食堂做饭"; else -> "自由活动" }
+                Text("📋 ${selectedResident.name}｜${selectedResident.origin}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜好感 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${activity}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 val skillEffect = when (selectedResident.role) {
                     0 -> "每级技能：治疗脉冲额外恢复 1 点生命"
                     1 -> "技能达到 Lv.2：安全屋维修间隔缩短"
@@ -699,7 +726,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; food = 8; npcHomes.clear(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; food = 8; npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
