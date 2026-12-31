@@ -426,10 +426,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
     fun equipResident() {
         val index = residents.indexOfFirst { it.id == selectedResidentId }
         if (index < 0) { message = "请先选择一名居民。"; return }
-        if (scrap < 6) { message = "废铁不足，制作专属装备需要 6 废铁。"; return }
+        val equipCost = (6 - workshopLevel).coerceAtLeast(3)
+        if (scrap < equipCost) { message = "废铁不足，制作专属装备需要 $equipCost 废铁。"; return }
         if (residents[index].gear >= 3) { message = "该居民装备已达到最高级！"; return }
         val resident = residents[index]
-        scrap -= 6
+        scrap -= equipCost
         residents[index] = resident.copy(gear = resident.gear + 1)
         val item = when (resident.role) { 0 -> "医疗箱"; 1 -> "维修工具"; else -> "强化武器" }
         message = "🧰 ${resident.name}装备升级：${item} Lv.${resident.gear + 1}！职业支援增强。"
@@ -514,7 +515,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         Button(onClick = {
                             val event = activeStory ?: return@Button
                             when (event.id) {
-                                1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < 10) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75)); rescuedStranger = true }; message = "🩺 检查确认季遥没有受伤。季遥加入聚落，来客档案新增一页！" }
+                                1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < residentCapacity) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75, origin = "地球·现代")); rescuedStranger = true }; message = "🩺 检查确认季遥没有受伤。季遥加入聚落，来客档案新增一页！" }
                                 2 -> { residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty + 8).coerceAtMost(100)) }; campMorale = (campMorale + 8).coerceAtMost(100); message = "🥫 大家勇敢试吃跨世界营养餐！味道难以描述，但聚落气氛热闹了不少。" }
                                 3 -> { if (residents.any { it.role == 1 }) { scrap += 4; trustScore += 2; residents.indices.firstOrNull { residents[it].role == 1 }?.let { i -> residents[i] = residents[i].copy(bond = (residents[i].bond + 2).coerceAtMost(100)) }; message = "🛠️ 工程师成功接回飞船驾驶员，还带回4废铁！" } else { scrap += 1; message = "🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。" } }
                                 4 -> { wood += 3; trustScore += 2; campMorale = (campMorale + 5).coerceAtMost(100); message = "📌 来客档案墙建成！大家贴上故乡的照片和留言，聚落气氛更热闹了。" }
@@ -598,7 +599,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::buildTurret, modifier = Modifier.weight(1f)) { Text("🔫 建炮塔") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.size < 10 && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
+                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.size < residentCapacity && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
                 Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
             }
@@ -644,7 +645,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0), SurvivorResident(2, "周砚", 1), SurvivorResident(3, "陈默", 2))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
