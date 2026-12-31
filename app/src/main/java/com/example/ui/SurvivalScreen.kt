@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 private fun DrawScope.drawPaperCharacter(
@@ -576,8 +578,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 hut(0.78f, 0.84f, Color(0xFFD6A66D), cafeteriaLevel)
                 // Recruitable residents gather around the safehouse.
                 residents.forEachIndexed { index, resident ->
-                    val positions = listOf(0.435f to 0.49f, 0.565f to 0.49f, 0.50f to 0.72f, 0.38f to 0.68f, 0.62f to 0.68f, 0.50f to 0.82f)
-                    val (rx, ry) = positions[index.coerceAtMost(positions.lastIndex)]
+                    // Arrange up to the full 16-resident capacity around the safehouse.
+                    // The old six fixed slots made every later recruit overlap the sixth resident.
+                    val angle = (index * (2.0 * Math.PI / 16.0) - Math.PI / 2.0).toFloat()
+                    val rx = (0.5f + cos(angle) * 0.235f).coerceIn(0.12f, 0.88f)
+                    val ry = (0.5f + sin(angle) * 0.245f).coerceIn(0.12f, 0.88f)
                     val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
                     val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
                     val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
