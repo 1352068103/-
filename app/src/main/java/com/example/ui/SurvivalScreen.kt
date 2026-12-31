@@ -306,7 +306,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             "仓库" -> storageLevel++
             else -> workbenchLevel++
         }
-        message = "🛠️ $room升级至 Lv.${level + 1}！"
+        message = "🛠️ ${room}升级至 Lv.${level + 1}！"
     }
 
     fun recruitResident() {
