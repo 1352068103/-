@@ -152,9 +152,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
     val kitchenRecipeByResident = remember { mutableStateMapOf<Int, com.example.game.ColonyRecipe>() }
-    val workshopCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
-    val workshopProgress = remember { mutableStateMapOf<Int, Float>() }
-    val workshopRecipeByResident = remember { mutableStateMapOf<Int, com.example.game.ColonyEquipmentRecipe>() }
+    val workshopOrders = remember { mutableStateMapOf<Int, ResidentWorkshopOrder>() }
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
     val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
@@ -275,7 +273,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     farmLastWorkedDay = farmLastWorkedDay,
                     day = day,
                     kitchenCargoResidentIds = kitchenCargo.keys,
-                    workshopCargoResidentIds = workshopCargo.keys
+                    workshopCargoResidentIds = workshopOrders.keys
                 )
             }
             // Farm work starts only after a resident reaches their assigned plot.
@@ -316,62 +314,35 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
-            // Workshop workers reserve real recipe materials, carry them to the bench,
-            // and only add equipment to shared stock after completing the work.
+            // Workshop workers delegate material reservation, hauling completion and crafting
+            // transactions to ResidentWorkshopSystem; movement coordinates stay in the screen.
             residents.forEachIndexed { index, resident ->
-                if (resident.assignment != 1 || workshopLevel <= 0 || !resident.onDuty || resident.hp < 40) {
-                    workshopCargo.remove(resident.id)?.let { cargo -> colonyInventory = colonyInventory.add(cargo) }
-                    workshopRecipeByResident.remove(resident.id)
-                    workshopProgress.remove(resident.id)
-                } else if (!night) {
-                    val workColumn = index % 5
-                    val workRow = index / 5
-                    val benchX = 0.43f + workColumn * 0.03f
-                    val benchY = 0.16f + workRow * 0.035f
-                    val stockpileX = 0.45f + workColumn * 0.025f
-                    val stockpileY = 0.68f + workRow * 0.025f
-                    val cargo = workshopCargo[resident.id]
-                    if (cargo == null) {
-                        val recipe = com.example.game.ColonyEquipmentRecipes.ALL.firstOrNull {
-                            it.requiredWorkshopLevel <= workshopLevel && colonyInventory.canAfford(it.ingredients)
-                        }
-                        val atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f
-                        if (atStockpile && recipe != null) {
-                            val reserved = colonyInventory.consume(recipe.ingredients)
-                            if (reserved != null) {
-                                colonyInventory = reserved
-                                workshopCargo[resident.id] = recipe.ingredients
-                                workshopRecipeByResident[resident.id] = recipe
-                                message = "📦 ${resident.name}领取了工坊材料，准备制作${recipe.id}。"
-                            }
-                        }
-                    } else {
-                        val atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
-                        if (atBench) {
-                            val recipe = workshopRecipeByResident[resident.id]
-                            if (recipe != null) {
-                                val progress = ((workshopProgress[resident.id] ?: 0f) + (0.08f / recipe.workRequired.coerceAtLeast(1f))).coerceAtMost(1f)
-                                workshopProgress[resident.id] = progress
-                                if (progress >= 1f) {
-                                    val result = com.example.game.EquipmentCraftSimulation.craft(
-                                        recipe,
-                                        ColonyInventory(workshopCargo[resident.id] ?: emptyMap()),
-                                        workshopLevel
-                                    )
-                                    if (result != null) {
-                                        colonyInventory = colonyInventory.add(mapOf(result.craftedItem to result.quantity))
-                                        message = "⚒️ ${resident.name}完成${recipe.id}，装备已入库！"
-                                    } else {
-                                        colonyInventory = colonyInventory.add(workshopCargo[resident.id] ?: emptyMap())
-                                        message = "⚠️ ${resident.name}的工坊订单无法完成，材料已退回。"
-                                    }
-                                    workshopCargo.remove(resident.id)
-                                    workshopRecipeByResident.remove(resident.id)
-                                    workshopProgress[resident.id] = 0f
-                                }
-                            }
-                        }
-                    }
+                val workColumn = index % 5
+                val workRow = index / 5
+                val benchX = 0.43f + workColumn * 0.03f
+                val benchY = 0.16f + workRow * 0.035f
+                val stockpileX = 0.45f + workColumn * 0.025f
+                val stockpileY = 0.68f + workRow * 0.025f
+                val result = ResidentWorkshopSystem.workAtPosition(
+                    order = workshopOrders[resident.id],
+                    inventory = colonyInventory,
+                    workshopLevel = workshopLevel,
+                    enabled = resident.assignment == 1 && workshopLevel > 0 && resident.onDuty && resident.hp >= 40,
+                    night = night,
+                    atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
+                    atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
+                )
+                colonyInventory = result.inventory
+                if (result.order == null) workshopOrders.remove(resident.id)
+                else workshopOrders[resident.id] = result.order
+                when (result.event) {
+                    ResidentWorkshopEvent.MATERIALS_COLLECTED ->
+                        message = "📦 ${resident.name}领取了工坊材料，准备制作${result.order?.recipe?.id}。"
+                    ResidentWorkshopEvent.CRAFTED ->
+                        message = "⚒️ ${resident.name}完成制作，装备已入库！"
+                    ResidentWorkshopEvent.MATERIALS_RETURNED ->
+                        message = "⚠️ ${resident.name}的工坊订单已取消，材料已退回。"
+                    ResidentWorkshopEvent.NONE -> Unit
                 }
             }
             // Kitchen workers collect real ingredients from the shared stockpile,
@@ -1141,10 +1112,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }, color = Color(0xFFB9D7E8))
             if (workshopLevel > 0) {
                 val workshopStatus = residents.filter { it.assignment == 1 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
-                    val progress = workshopProgress[worker.id] ?: 0f
+                    val order = workshopOrders[worker.id]
+                    val progress = order?.progress ?: 0f
                     when {
-                        workshopCargo.containsKey(worker.id) && worker.action == ResidentAction.HAUL -> "${worker.name} 搬运材料"
-                        workshopCargo.containsKey(worker.id) -> "${worker.name} 制作 ${(progress * 100).toInt()}%"
+                        order != null && worker.action == ResidentAction.HAUL -> "${worker.name} 搬运材料"
+                        order != null -> "${worker.name} 制作 ${(progress * 100).toInt()}%"
                         else -> "${worker.name} 等待材料/领取订单"
                     }
                 }
