@@ -177,7 +177,10 @@ class ColonySimulationTest {
     }
 
     @Test
-    fun cropsHaveDifferentGrowthTimesAndProduceTypes() {
+    fun everyCropHasItsOwnDistinctGrowthTimeAndProduceType() {
+        val growthTimes = CropType.values().map { it.growthDays }
+        assertEquals(CropType.values().size, growthTimes.toSet().size)
+        assertTrue(growthTimes.all { it > 0 })
         assertTrue(CropType.PUMPKIN.growthDays > CropType.LETTUCE.growthDays)
         assertEquals(ColonyItem.WHEAT, CropType.WHEAT.produceItem)
         assertEquals(ColonyItem.STRAWBERRY, CropType.STRAWBERRY.produceItem)
