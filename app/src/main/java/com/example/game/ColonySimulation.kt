@@ -154,25 +154,25 @@ enum class CropType(
     val growthDays: Int,
     val harvestYield: Int
 ) {
-    // Growth is measured in in-game days. Every crop has its own distinct cycle.
-    LETTUCE("生菜", ColonyItem.LETTUCE_SEED, ColonyItem.LETTUCE, 2, 3),
-    RADISH("萝卜", ColonyItem.RADISH_SEED, ColonyItem.RADISH, 3, 3),
+    // Growth is measured in in-game days. Keep this order aligned with the crop atlas rows.
     POTATO("土豆", ColonyItem.SEED, ColonyItem.POTATO, 4, 3),
     CARROT("胡萝卜", ColonyItem.CARROT_SEED, ColonyItem.CARROT, 5, 3),
-    SPINACH("菠菜", ColonyItem.SPINACH_SEED, ColonyItem.SPINACH, 6, 3),
     SWEET_POTATO("红薯", ColonyItem.SWEET_POTATO_SEED, ColonyItem.SWEET_POTATO, 7, 3),
-    CUCUMBER("黄瓜", ColonyItem.CUCUMBER_SEED, ColonyItem.CUCUMBER, 8, 4),
     WHEAT("小麦", ColonyItem.WHEAT_SEED, ColonyItem.WHEAT, 9, 5),
-    CABBAGE("白菜", ColonyItem.CABBAGE_SEED, ColonyItem.CABBAGE, 10, 2),
-    ONION("洋葱", ColonyItem.ONION_SEED, ColonyItem.ONION, 11, 3),
-    GREEN_BEAN("豆角", ColonyItem.GREEN_BEAN_SEED, ColonyItem.GREEN_BEAN, 12, 4),
     TOMATO("番茄", ColonyItem.TOMATO_SEED, ColonyItem.TOMATO, 13, 4),
     CORN("玉米", ColonyItem.CORN_SEED, ColonyItem.CORN, 14, 3),
+    CABBAGE("白菜", ColonyItem.CABBAGE_SEED, ColonyItem.CABBAGE, 10, 2),
+    LETTUCE("生菜", ColonyItem.LETTUCE_SEED, ColonyItem.LETTUCE, 2, 3),
+    CUCUMBER("黄瓜", ColonyItem.CUCUMBER_SEED, ColonyItem.CUCUMBER, 8, 4),
+    PUMPKIN("南瓜", ColonyItem.PUMPKIN_SEED, ColonyItem.PUMPKIN, 20, 2),
+    ONION("洋葱", ColonyItem.ONION_SEED, ColonyItem.ONION, 11, 3),
     GARLIC("大蒜", ColonyItem.GARLIC_SEED, ColonyItem.GARLIC, 15, 2),
-    EGGPLANT("茄子", ColonyItem.EGGPLANT_SEED, ColonyItem.EGGPLANT, 16, 3),
     CHILI("辣椒", ColonyItem.CHILI_SEED, ColonyItem.CHILI, 17, 4),
-    STRAWBERRY("草莓", ColonyItem.STRAWBERRY_SEED, ColonyItem.STRAWBERRY, 18, 4),
-    PUMPKIN("南瓜", ColonyItem.PUMPKIN_SEED, ColonyItem.PUMPKIN, 20, 2)
+    EGGPLANT("茄子", ColonyItem.EGGPLANT_SEED, ColonyItem.EGGPLANT, 16, 3),
+    RADISH("萝卜", ColonyItem.RADISH_SEED, ColonyItem.RADISH, 3, 3),
+    SPINACH("菠菜", ColonyItem.SPINACH_SEED, ColonyItem.SPINACH, 6, 3),
+    GREEN_BEAN("豆角", ColonyItem.GREEN_BEAN_SEED, ColonyItem.GREEN_BEAN, 12, 4),
+    STRAWBERRY("草莓", ColonyItem.STRAWBERRY_SEED, ColonyItem.STRAWBERRY, 18, 4)
 }
 
 data class FarmPlot(
