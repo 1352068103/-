@@ -97,7 +97,7 @@ class SurvivalSimulationTest {
         assertEquals(0, result.inventory[ColonyItem.SOYBEAN])
         assertEquals(0, result.inventory[ColonyItem.WATER])
         assertEquals(com.example.game.ColonyRecipes.SOY_MILK, result.state.kitchenOrders[7]?.recipe)
-        assertEquals(KitchenEvent.MATERIALS_COLLECTED, result.event)
+        assertEquals(SurvivalSimulation.KitchenEvent.MATERIALS_COLLECTED, result.event)
     }
 
     @Test
@@ -133,7 +133,7 @@ class SurvivalSimulationTest {
         assertNull(result.order)
         assertTrue(result.state.kitchenOrders.isEmpty())
         assertEquals(3, result.inventory[ColonyItem.FOOD])
-        assertEquals(KitchenEvent.COOKED, result.event)
+        assertEquals(SurvivalSimulation.KitchenEvent.COOKED, result.event)
     }
 
     @Test
@@ -145,7 +145,7 @@ class SurvivalSimulationTest {
         assertEquals(2, result.inventory[ColonyItem.SOYBEAN])
         assertEquals(1, result.inventory[ColonyItem.WATER])
         assertTrue(result.state.kitchenOrders.isEmpty())
-        assertEquals(KitchenEvent.MATERIALS_RETURNED, result.event)
+        assertEquals(SurvivalSimulation.KitchenEvent.MATERIALS_RETURNED, result.event)
     }
 
     @Test
@@ -166,7 +166,7 @@ class SurvivalSimulationTest {
         )
         assertNull(result.order)
         assertTrue(result.state.kitchenOrders.isEmpty())
-        assertEquals(KitchenEvent.NONE, result.event)
+        assertEquals(SurvivalSimulation.KitchenEvent.NONE, result.event)
     }
 
 }

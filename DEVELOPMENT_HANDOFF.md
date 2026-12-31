@@ -448,3 +448,10 @@
 - `SurvivalScreen` 仍负责居民移动坐标与储料点/厨房距离判断，继续显示原有搬运/进度反馈和原提示文案；厨房工作状态改为从 ViewModel 的订单快照派生。没有调整菜谱、材料数量、坐标、距离阈值或进度增量。
 - 新增 7 项模拟测试，覆盖真实扣料与菜谱锁定、进度增量、夜间/受伤暂停、制作完成入库、换岗退款、食堂关闭退款和材料不足。
 - 本轮尚待 Actions 的 Unit tests 与 Debug APK 构建验证；尚未进行 Android 实机测试。生存模式 500ms 主循环仍有日夜、工坊、战斗、居民恢复/职业支援等逻辑留在屏幕中，任务 1 不得标记完成。
+
+
+### CI #331 修复记录
+
+- `f6cc94a` 的主代码 Kotlin 编译通过，但单元测试编译失败：测试引用了嵌套在 `SurvivalSimulation` 内部的 `KitchenEvent`，漏写限定名。
+- 已将测试中的 4 处引用修正为 `SurvivalSimulation.KitchenEvent`。本次仅修复测试可见性名称，不改模拟逻辑。
+- CI #331 的 APK job 因 Unit tests 失败而跳过；本次修复后必须重新确认 Unit tests 与 APK job。
