@@ -209,6 +209,28 @@ class ColonySimulationTest {
     }
 
     @Test
+    fun recipeBookContainsEightRecipesWithProgressiveKitchenLevels() {
+        assertEquals(8, ColonyRecipes.ALL.size)
+        assertEquals(1, ColonyRecipes.SIMPLE_MEAL.requiredKitchenLevel)
+        assertEquals(3, ColonyRecipes.STRAWBERRY_JAM.requiredKitchenLevel)
+        assertTrue(ColonyRecipes.ALL.all { it.ingredients.isNotEmpty() && it.products[ColonyItem.FOOD]!! > 0 })
+    }
+
+    @Test
+    fun recipesConsumeExactIngredientsAndRespectKitchenLevel() {
+        val recipe = ColonyRecipes.VEGETABLE_SOUP
+        val poorStock = ColonyInventory(mapOf(ColonyItem.CARROT to 2, ColonyItem.WATER to 2))
+        assertEquals(null, RecipeSimulation.cook(recipe, poorStock, 1))
+        val stock = ColonyInventory(mapOf(ColonyItem.CARROT to 2, ColonyItem.CABBAGE to 1, ColonyItem.WATER to 2))
+        assertEquals(null, RecipeSimulation.cook(recipe, stock, 0))
+        val cooked = RecipeSimulation.cook(recipe, stock, 1)!!
+        assertEquals(4, cooked.inventory[ColonyItem.FOOD])
+        assertEquals(0, cooked.inventory[ColonyItem.CARROT])
+        assertEquals(0, cooked.inventory[ColonyItem.CABBAGE])
+        assertEquals(0, cooked.inventory[ColonyItem.WATER])
+    }
+
+    @Test
     fun matureCropHarvestAddsProduceAndResetsPlot() {
         val plot = FarmPlot("field-1", growthDays = 3, harvestYield = 2)
         val harvested = FarmSimulation.harvest(plot, ColonyInventory())

@@ -237,6 +237,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var dormLevel by remember { mutableIntStateOf(0) }
     var farmLevel by remember { mutableIntStateOf(0) }
     var selectedCropType by remember { mutableStateOf(CropType.POTATO) }
+    var selectedKitchenRecipe by remember { mutableIntStateOf(0) }
+    val activeKitchenRecipe = ColonyRecipes.ALL[selectedKitchenRecipe.coerceIn(0, ColonyRecipes.ALL.lastIndex)]
     val farmPlots = remember { mutableStateListOf<FarmPlot>() }
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
@@ -470,11 +472,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val cargo = kitchenCargo[resident.id]
                     if (cargo == null) {
                         val atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f
-                        if (atStockpile && colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients)) {
-                            val reserved = colonyInventory.consume(ColonyRecipes.SIMPLE_MEAL.ingredients)
+                        if (atStockpile && colonyInventory.canAfford(activeKitchenRecipe.ingredients)) {
+                            val reserved = colonyInventory.consume(activeKitchenRecipe.ingredients)
                             if (reserved != null) {
                                 colonyInventory = reserved
-                                kitchenCargo[resident.id] = ColonyRecipes.SIMPLE_MEAL.ingredients
+                                kitchenCargo[resident.id] = activeKitchenRecipe.ingredients
                                 message = "📦 ${resident.name}从公共储料点领走了烹饪食材。"
                             }
                         }
@@ -484,10 +486,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             val progress = ((kitchenProgress[resident.id] ?: 0f) + 0.08f).coerceAtMost(1f)
                             kitchenProgress[resident.id] = progress
                             if (progress >= 1f) {
-                                colonyInventory = colonyInventory.add(ColonyRecipes.SIMPLE_MEAL.products)
+                                colonyInventory = colonyInventory.add(activeKitchenRecipe.products)
                                 kitchenCargo.remove(resident.id)
                                 kitchenProgress[resident.id] = 0f
-                                message = "🍲 ${resident.name}完成了一锅简易餐！携带的食材已加工，熟食入库。"
+                                message = "🍲 ${resident.name}完成了${activeKitchenRecipe.id}！携带的食材已加工，熟食入库。"
                             }
                         }
                     }
@@ -1176,13 +1178,20 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 "${plot.id} $variantLabel：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/${plot.cropType.growthDays}"; CropStage.MATURE -> "成熟待收" }}"
             }, color = Color(0xFFB9D7E8))
+            if (cafeteriaLevel > 0) {
+                Text("🍳 当前菜谱：${activeKitchenRecipe.id} · 厨房等级 ${activeKitchenRecipe.requiredKitchenLevel} · 产出熟食 ${activeKitchenRecipe.products[ColonyItem.FOOD] ?: 0}", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { selectedKitchenRecipe = (selectedKitchenRecipe + 1) % ColonyRecipes.ALL.size }, modifier = Modifier.weight(1f)) { Text("📖 切换菜谱") }
+                    Text("菜谱 ${selectedKitchenRecipe + 1}/${ColonyRecipes.ALL.size}", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
+                }
+            }
             if (cafeteriaLevel > 0 && cafeteriaWorkers > 0) {
                 val kitchenStatus = residents.filter { it.assignment == 2 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
                     val progress = kitchenProgress[worker.id] ?: 0f
                     when {
                         kitchenCargo.containsKey(worker.id) && worker.action == ResidentAction.HAUL -> "${worker.name} 搬运食材"
                         kitchenCargo.containsKey(worker.id) && worker.action == ResidentAction.COOK -> "${worker.name} 烹饪 ${(progress * 100).toInt()}%"
-                        !kitchenCargo.containsKey(worker.id) && !colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients) -> "${worker.name} 等待食材"
+                        !kitchenCargo.containsKey(worker.id) && !colonyInventory.canAfford(activeKitchenRecipe.ingredients) -> "${worker.name} 等待食材"
                         else -> "${worker.name} 前往储料点"
                     }
                 }
@@ -1237,7 +1246,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }

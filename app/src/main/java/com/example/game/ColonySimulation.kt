@@ -267,6 +267,49 @@ object ColonyRecipes {
         products = mapOf(ColonyItem.FOOD to 2),
         requiredKitchenLevel = 1
     )
+    val VEGETABLE_SOUP = ColonyRecipe(
+        id = "vegetable-soup",
+        ingredients = mapOf(ColonyItem.CARROT to 2, ColonyItem.CABBAGE to 1, ColonyItem.WATER to 2),
+        products = mapOf(ColonyItem.FOOD to 4),
+        requiredKitchenLevel = 1
+    )
+    val ROASTED_SWEET_POTATO = ColonyRecipe(
+        id = "roasted-sweet-potato",
+        ingredients = mapOf(ColonyItem.SWEET_POTATO to 2),
+        products = mapOf(ColonyItem.FOOD to 3),
+        requiredKitchenLevel = 1
+    )
+    val TOMATO_STEW = ColonyRecipe(
+        id = "tomato-stew",
+        ingredients = mapOf(ColonyItem.TOMATO to 2, ColonyItem.ONION to 1, ColonyItem.WATER to 1),
+        products = mapOf(ColonyItem.FOOD to 4),
+        requiredKitchenLevel = 2
+    )
+    val CORN_BREAD = ColonyRecipe(
+        id = "corn-bread",
+        ingredients = mapOf(ColonyItem.WHEAT to 2, ColonyItem.CORN to 1),
+        products = mapOf(ColonyItem.FOOD to 5),
+        requiredKitchenLevel = 2
+    )
+    val STUFFED_EGGPLANT = ColonyRecipe(
+        id = "stuffed-eggplant",
+        ingredients = mapOf(ColonyItem.EGGPLANT to 2, ColonyItem.GREEN_BEAN to 1),
+        products = mapOf(ColonyItem.FOOD to 5),
+        requiredKitchenLevel = 2
+    )
+    val CHILI_STIR_FRY = ColonyRecipe(
+        id = "chili-stir-fry",
+        ingredients = mapOf(ColonyItem.CHILI to 1, ColonyItem.CUCUMBER to 2, ColonyItem.WATER to 1),
+        products = mapOf(ColonyItem.FOOD to 4),
+        requiredKitchenLevel = 3
+    )
+    val STRAWBERRY_JAM = ColonyRecipe(
+        id = "strawberry-jam",
+        ingredients = mapOf(ColonyItem.STRAWBERRY to 3, ColonyItem.PUMPKIN to 1),
+        products = mapOf(ColonyItem.FOOD to 6),
+        requiredKitchenLevel = 3
+    )
+    val ALL = listOf(SIMPLE_MEAL, VEGETABLE_SOUP, ROASTED_SWEET_POTATO, TOMATO_STEW, CORN_BREAD, STUFFED_EGGPLANT, CHILI_STIR_FRY, STRAWBERRY_JAM)
 }
 
 /** Ingredients are deducted atomically; no partial cooking or free output. */
