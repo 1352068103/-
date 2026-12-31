@@ -23,7 +23,7 @@ import kotlin.math.hypot
 import kotlin.random.Random
 
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
-private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
+private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8, var maxHp: Int = 8)
 private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
 private data class SurvivorPlace(val id: String, val name: String, val x: Float, val y: Float, val tint: Color)
 
@@ -33,6 +33,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var py by remember { mutableFloatStateOf(0.55f) }
     var hp by remember { mutableIntStateOf(100) }
     var baseHp by remember { mutableIntStateOf(100) }
+    var baseLevel by remember { mutableIntStateOf(1) }
+    var wallLevel by remember { mutableIntStateOf(1) }
+    var turretLevel by remember { mutableIntStateOf(1) }
+    val baseMaxHp = 100 + (baseLevel - 1) * 50
     var wood by remember { mutableIntStateOf(12) }
     var scrap by remember { mutableIntStateOf(6) }
     var ammo by remember { mutableIntStateOf(30) }
@@ -124,7 +128,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 if (elapsed % 3 == 0) {
                     val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
-                    if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
+                    if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f * turretLevel
                 }
             }
             walls.removeAll { it.hp <= 0 }
@@ -178,7 +182,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (buildMode == 1) {
             if (wood < 3) { message = "木材不足，需要 3 木材"; return }
             wood -= 3
-            walls.add(SurvivorWall(x, y, 0))
+            val wallHp = 8 + (wallLevel - 1) * 4
+            walls.add(SurvivorWall(x, y, 0, wallHp, wallHp))
             message = "🪵 木墙放置成功！丧尸会先攻击墙壁。"
         } else {
             if (scrap < 5) { message = "废铁不足，需要 5 废铁"; return }
@@ -251,12 +256,43 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
     }
 
+    fun upgradeBase() {
+        if (baseLevel >= 3) { message = "安全屋已经达到最高等级！"; return }
+        val woodCost = if (baseLevel == 1) 10 else 16
+        val scrapCost = if (baseLevel == 1) 8 else 12
+        if (wood < woodCost || scrap < scrapCost) { message = "升级安全屋需要木材 $woodCost、废铁 $scrapCost！"; return }
+        wood -= woodCost; scrap -= scrapCost
+        baseLevel++
+        baseHp = (baseHp + 50).coerceAtMost(baseMaxHp)
+        message = "🏠 安全屋升级至 Lv.$baseLevel！最大耐久提升至 $baseMaxHp。"
+    }
+
+    fun reinforceWalls() {
+        if (wallLevel >= 3) { message = "围墙已经达到最高等级！"; return }
+        val woodCost = 6 + wallLevel * 3
+        val scrapCost = 3 + wallLevel * 2
+        if (wood < woodCost || scrap < scrapCost) { message = "强化围墙需要木材 $woodCost、废铁 $scrapCost！"; return }
+        wood -= woodCost; scrap -= scrapCost
+        wallLevel++
+        walls.forEach { wall -> wall.maxHp += 4; wall.hp = (wall.hp + 4).coerceAtMost(wall.maxHp) }
+        message = "🧱 围墙强化至 Lv.$wallLevel！现有围墙耐久提升，新建围墙也会更坚固。"
+    }
+
+    fun upgradeTurrets() {
+        if (turretLevel >= 3) { message = "自动炮塔已经达到最高等级！"; return }
+        val cost = 6 + turretLevel * 4
+        if (scrap < cost) { message = "炮塔升级需要 $cost 废铁！"; return }
+        scrap -= cost
+        turretLevel++
+        message = "🎯 防御火力升级至 Lv.$turretLevel！所有炮塔伤害提升。"
+    }
+
     fun repairBase() {
         if (hp <= 0 || baseHp <= 0) return
-        if (baseHp >= 100) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
+        if (baseHp >= baseMaxHp) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
         if (wood < 2) { message = "木材不足，维修安全屋需要 2 木材！"; return }
         wood -= 2
-        val restored = (100 - baseHp).coerceAtMost(20)
+        val restored = (baseMaxHp - baseHp).coerceAtMost(20)
         baseHp += restored
         message = "🔨 消耗 2 木材，安全屋修复 $restored 点耐久！"
     }
@@ -282,7 +318,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("❤️ $hp", color = Color(0xFFFF8C8C))
-                Text("🏚️ $baseHp", color = Color(0xFFFFD18A))
+                Text("🏚️ Lv.$baseLevel $baseHp/$baseMaxHp", color = Color(0xFFFFD18A))
                 Text("🪵 $wood", color = Color(0xFFFFD18A))
                 Text("🔩 $scrap", color = Color(0xFFB9D7E8))
                 Text("🔫 $ammo", color = Color.White)
@@ -297,7 +333,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 for (i in 0..10) drawLine(Color(0x22502F25), Offset(0f, h * i / 10f), Offset(w, h * i / 10f), 1f)
                 drawRoundRect(Color(0xFF8B7356), Offset(w * 0.29f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(18f))
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
-                drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
+                drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / baseMaxHp, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 places.forEach { place ->
                     drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
                     drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
@@ -332,11 +368,17 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
-                Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
+                Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < baseMaxHp && wood >= 2) { Text("🔨 维修安全屋") }
             }
-            Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
+            Text("安全屋 Lv.$baseLevel · 围墙 Lv.$wallLevel · 炮塔 Lv.$turretLevel", color = Color(0xFFFFD18A))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Button(onClick = ::upgradeBase, modifier = Modifier.weight(1f), enabled = baseLevel < 3 && hp > 0 && baseHp > 0) { Text("🏠基地升级") }
+                Button(onClick = ::reinforceWalls, modifier = Modifier.weight(1f), enabled = wallLevel < 3 && hp > 0 && baseHp > 0) { Text("🧱围墙强化") }
+                Button(onClick = ::upgradeTurrets, modifier = Modifier.weight(1f), enabled = turretLevel < 3 && hp > 0 && baseHp > 0) { Text("🎯炮塔升级") }
+            }
+            Text("基地升级提升最大耐久 · 围墙强化提升现有及新建墙体 · 炮塔升级提升全体火力", color = Color(0xFFD4E0C9))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; baseLevel = 1; wallLevel = 1; turretLevel = 1; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
