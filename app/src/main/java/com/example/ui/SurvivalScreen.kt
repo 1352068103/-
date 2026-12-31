@@ -24,6 +24,8 @@ import kotlin.random.Random
 
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
+private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int)
+private data class SurvivorPlace(val id: String, val name: String, val x: Float, val y: Float, val tint: Color)
 
 @Composable
 fun SurvivalScreen(onExit: () -> Unit) {
@@ -44,6 +46,26 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var buildMode by remember { mutableIntStateOf(0) }
     val turretPositions = remember { mutableStateListOf<Offset>() }
     var elapsed by remember { mutableIntStateOf(0) }
+    val searchedPlaces = remember { mutableStateListOf<String>() }
+    val lootCrates = remember {
+        mutableStateListOf(
+            SurvivorLoot(0.16f, 0.22f, 5, 1, 4),
+            SurvivorLoot(0.82f, 0.22f, 1, 5, 6),
+            SurvivorLoot(0.17f, 0.78f, 2, 2, 10),
+            SurvivorLoot(0.84f, 0.78f, 4, 3, 2)
+        )
+    }
+    val places = remember {
+        listOf(
+            SurvivorPlace("market", "废弃超市", 0.18f, 0.22f, Color(0xFFFFD36E)),
+            SurvivorPlace("hospital", "旧医院", 0.82f, 0.22f, Color(0xFFB9D7E8)),
+            SurvivorPlace("police", "警察局", 0.18f, 0.78f, Color(0xFF9DBBFF)),
+            SurvivorPlace("station", "加油站", 0.84f, 0.78f, Color(0xFFFF9D72))
+        )
+    }
+    val bagCapacity = 30
+    val bagUsed = wood + scrap + ammo
+    val nearbyPlace = places.minByOrNull { hypot(it.x - px, it.y - py) }?.takeIf { hypot(it.x - px, it.y - py) < 0.17f }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -52,7 +74,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) day++
+                if (!night) { day++; searchedPlaces.clear() }
                 message = if (night) "🌙 第 $day 天夜袭！守住安全屋！" else "☀️ 天亮了！出去搜刮物资！"
                 if (night) repeat(3 + day) { zombies.add(SurvivorZombie(Random.nextFloat(), if (Random.nextBoolean()) 0.03f else 0.97f)) }
             }
@@ -125,10 +147,36 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
     fun scavenge() {
         if (night) { message = "夜晚太危险，白天再外出搜刮！"; return }
-        wood += Random.nextInt(2, 6)
-        scrap += Random.nextInt(1, 4)
-        ammo += Random.nextInt(3, 8)
-        message = "🎒 搜刮成功：获得木材、废铁和弹药"
+        val place = nearbyPlace
+        if (place == null) { message = "先移动到地图上的地点附近，再进行搜索！"; return }
+        if (place.id in searchedPlaces) { message = "${place.name}今天已经搜过了，明天再来！"; return }
+        val room = (bagCapacity - bagUsed).coerceAtLeast(0)
+        if (room == 0) { message = "背包已满！先消耗资源或清理背包。"; return }
+        searchedPlaces.add(place.id)
+        val foundWood = Random.nextInt(2, 6)
+        val foundScrap = Random.nextInt(1, 4)
+        val foundAmmo = Random.nextInt(3, 8)
+        var left = room
+        val addWood = foundWood.coerceAtMost(left); left -= addWood
+        val addScrap = foundScrap.coerceAtMost(left); left -= addScrap
+        val addAmmo = foundAmmo.coerceAtMost(left)
+        wood += addWood; scrap += addScrap; ammo += addAmmo
+        message = "🎒 ${place.name}搜索完成：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo"
+    }
+    fun collectLoot() {
+        val crate = lootCrates.minByOrNull { hypot(it.x - px, it.y - py) }
+        if (crate == null || hypot(crate.x - px, crate.y - py) >= 0.09f) {
+            message = "靠近地图上的补给箱才能拾取！"; return
+        }
+        val room = (bagCapacity - bagUsed).coerceAtLeast(0)
+        if (room == 0) { message = "背包已满，无法拾取补给箱！"; return }
+        var left = room
+        val addWood = crate.wood.coerceAtMost(left); left -= addWood
+        val addScrap = crate.scrap.coerceAtMost(left); left -= addScrap
+        val addAmmo = crate.ammo.coerceAtMost(left)
+        wood += addWood; scrap += addScrap; ammo += addAmmo
+        lootCrates.remove(crate)
+        message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo"
     }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF182A27)) {
@@ -148,12 +196,20 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("☠️ $kills", color = Color(0xFFFFB3A8))
             }
             Text(message, color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+            Text("🎒 背包 $bagUsed/$bagCapacity · ${nearbyPlace?.name ?: "附近没有可搜索地点"}", color = Color(0xFFD4E0C9))
             Canvas(Modifier.weight(1f).fillMaxWidth().border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
                 for (i in 0..12) drawLine(Color(0x22502F25), Offset(w * i / 12f, 0f), Offset(w * i / 12f, h), 1f)
                 for (i in 0..10) drawLine(Color(0x22502F25), Offset(0f, h * i / 10f), Offset(w, h * i / 10f), 1f)
                 drawRoundRect(Color(0xFF8B7356), Offset(w * 0.29f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(18f))
+                places.forEach { place ->
+                    drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
+                    drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
+                }
+                lootCrates.forEach { crate ->
+                    drawRoundRect(Color(0xFFFFD36E), Offset(w * crate.x - 8f, h * crate.y - 8f), androidx.compose.ui.geometry.Size(16f, 16f), androidx.compose.ui.geometry.CornerRadius(3f))
+                }
                 walls.forEach { drawRoundRect(Color(0xFFB88B54), Offset(w * it.x, h * it.y), androidx.compose.ui.geometry.Size(20f, 15f), androidx.compose.ui.geometry.CornerRadius(4f)) }
                 turretPositions.forEach { p -> drawCircle(Color(0xFFB9D7E8), 12f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))); drawCircle(Color(0xFF38566A), 5f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))) }
                 zombies.forEach { drawCircle(Color(0xFF9DBB78), 11f, Offset(w * it.x, h * it.y)); drawCircle(Color(0xFF3B2424), 3f, Offset(w * it.x - 4f, h * it.y - 2f)) }
@@ -168,12 +224,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::attack, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB94E3D))) { Text("攻击") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = ::scavenge, modifier = Modifier.weight(1f)) { Text("🎒 搜刮") }
+                Button(onClick = ::scavenge, modifier = Modifier.weight(1f)) { Text("🔎 搜索地点") }
                 Button(onClick = ::buildWall, modifier = Modifier.weight(1f)) { Text("🪵 建木墙") }
                 Button(onClick = ::buildTurret, modifier = Modifier.weight(1f)) { Text("🔫 建炮塔") }
             }
-            Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。墙壁可阻挡丧尸，点击地图自由放置。", color = Color(0xFFD4E0C9))
-            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
+                Text("地点每日可搜索一次 · 金色方块是补给箱", color = Color(0xFFD4E0C9), modifier = Modifier.weight(2f))
+            }
+            Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
+            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4), SurvivorLoot(0.82f, 0.22f, 1, 5, 6), SurvivorLoot(0.17f, 0.78f, 2, 2, 10), SurvivorLoot(0.84f, 0.78f, 4, 3, 2))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
