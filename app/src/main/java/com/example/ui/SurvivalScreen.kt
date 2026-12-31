@@ -114,7 +114,7 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private enum class ResidentAction { IDLE, WALK, HAUL, FARM, CRAFT, COOK, BUILD, REST, INJURED }
+private enum class ResidentAction { IDLE, WALK, HAUL, FARM, FARM_PLANT, FARM_WATER, FARM_HARVEST, CRAFT, COOK, BUILD, REST, INJURED }
 private data class SurvivorResident(
     val id: Int, val name: String, val role: Int,
     val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0,
@@ -401,7 +401,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     night || !resident.onDuty -> ResidentAction.REST
                     moving -> if (resident.assignment == 2 && carryingIngredients) ResidentAction.HAUL else ResidentAction.WALK
                     site?.builderId == resident.id -> ResidentAction.BUILD
-                    resident.assignment == 0 -> ResidentAction.FARM
+                    resident.assignment == 0 -> {
+                        val farmWorkerIndex = residents.take(index).count { it.assignment == 0 }
+                        val plotIndex = if (farmPlots.isNotEmpty()) farmWorkerIndex % farmPlots.size else -1
+                        val plot = farmPlots.getOrNull(plotIndex)
+                        when {
+                            plot == null -> ResidentAction.FARM
+                            farmLastWorkedDay[plot.id] == day -> ResidentAction.FARM
+                            plot.stage == CropStage.MATURE -> ResidentAction.FARM_HARVEST
+                            plot.stage == CropStage.EMPTY -> ResidentAction.FARM_PLANT
+                            else -> ResidentAction.FARM_WATER
+                        }
+                    }
                     resident.assignment == 1 -> ResidentAction.CRAFT
                     resident.assignment == 2 -> ResidentAction.COOK
                     else -> ResidentAction.IDLE
@@ -1008,10 +1019,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val ry = resident.y
                     val bob = when (resident.action) {
                         ResidentAction.WALK, ResidentAction.HAUL -> if ((elapsed + index) % 2 == 0) -2.5f else 2.5f
-                        ResidentAction.FARM, ResidentAction.CRAFT, ResidentAction.COOK, ResidentAction.BUILD -> if ((elapsed + index) % 4 < 2) -1.2f else 1.2f
+                        ResidentAction.FARM, ResidentAction.FARM_PLANT, ResidentAction.FARM_WATER,
+                        ResidentAction.FARM_HARVEST, ResidentAction.CRAFT, ResidentAction.COOK, ResidentAction.BUILD ->
+                            if ((elapsed + index) % 4 < 2) -1.2f else 1.2f
                         ResidentAction.REST, ResidentAction.INJURED -> 0f
                         else -> if ((elapsed + index) % 2 == 0) 0f else 1f
                     }
+                    val farmPose = resident.action in setOf(
+                        ResidentAction.FARM_PLANT, ResidentAction.FARM_WATER, ResidentAction.FARM_HARVEST
+                    )
                     val homebound = resident.action == ResidentAction.REST || resident.action == ResidentAction.INJURED
                     val actionPose = when (resident.action) {
                         ResidentAction.INJURED -> 7
@@ -1062,6 +1078,26 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             dstOffset = IntOffset((w * rx - portraitWidth / 2f).toInt(), (h * ry + bob - portraitHeight + 12f).toInt()),
                             dstSize = IntSize(portraitWidth, portraitHeight)
                         )
+                        if (farmPose) {
+                            val toolX = w * rx + 18f
+                            val toolY = h * ry - 25f + bob
+                            when (resident.action) {
+                                ResidentAction.FARM_PLANT -> {
+                                    drawCircle(Color(0xFF9B7048), 3.5f, Offset(toolX, toolY + 8f))
+                                    drawCircle(Color(0xFF83B85B), 4f, Offset(toolX + 5f, toolY + 1f))
+                                }
+                                ResidentAction.FARM_WATER -> {
+                                    drawLine(Color(0xFF78C9E8), Offset(toolX - 2f, toolY - 4f), Offset(toolX + 5f, toolY + 7f), 3f)
+                                    drawCircle(Color(0xFF9DE4FF), 2.5f, Offset(toolX + 8f, toolY + 8f))
+                                    drawCircle(Color(0xFF9DE4FF), 2f, Offset(toolX + 12f, toolY + 3f))
+                                }
+                                ResidentAction.FARM_HARVEST -> {
+                                    drawLine(Color(0xFFD7DCE0), Offset(toolX - 2f, toolY - 4f), Offset(toolX + 8f, toolY + 7f), 3f)
+                                    drawLine(Color(0xFF9AB36A), Offset(toolX + 5f, toolY + 2f), Offset(toolX + 12f, toolY - 3f), 3f)
+                                }
+                                else -> Unit
+                            }
+                        }
                         // Small role/status markers keep the sprite readable without covering its face.
                         val markerColor = when (resident.role) {
                             0 -> Color(0xFF75BCE5)
