@@ -62,7 +62,7 @@ class SurvivalSimulationTest {
         val inventory = ColonyInventory(mapOf(ColonyItem.SEED to 1, ColonyItem.WATER to 2))
         val result = SurvivalSimulation.workFarmPlot(state, "field-1", inventory, CropType.POTATO, 3, 0.9f)
         assertEquals(CropStage.GROWING, result?.state?.farmPlots?.single()?.stage)
-        assertEquals(0, result?.work?.inventory?.get(ColonyItem.POTATO_SEED))
+        assertEquals(0, result?.work?.inventory?.get(ColonyItem.SEED))
         assertEquals(3, result?.state?.farmLastWorkedDay?.get("field-1"))
         assertNull(SurvivalSimulation.workFarmPlot(result!!.state, "field-1", result.work.inventory, CropType.POTATO, 3, 0.9f))
     }
