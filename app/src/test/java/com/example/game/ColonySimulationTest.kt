@@ -242,4 +242,31 @@ class ColonySimulationTest {
         assertEquals(2, harvested?.inventory?.get(ColonyItem.POTATO) ?: -1)
         assertNull(FarmSimulation.harvest(FarmPlot("young", growthDays = 1), ColonyInventory()))
     }
+    @Test
+    fun workshopRecipeBookHasDistinctEquipmentAndProgressiveUnlocks() {
+        assertEquals(4, ColonyEquipmentRecipes.ALL.size)
+        assertEquals(1, ColonyEquipmentRecipes.BASIC_GEAR.requiredWorkshopLevel)
+        assertEquals(3, ColonyEquipmentRecipes.FIELD_WEAPON.requiredWorkshopLevel)
+        assertTrue(ColonyEquipmentRecipes.ALL.all { it.ingredients.isNotEmpty() && it.workRequired > 0f })
+        assertEquals(4, ColonyEquipmentRecipes.ALL.map { it.product }.toSet().size)
+    }
+
+    @Test
+    fun craftingConsumesExactMaterialsAndAddsNamedEquipment() {
+        val stock = ColonyInventory(mapOf(ColonyItem.SCRAP to 5, ColonyItem.CLOTH to 2, ColonyItem.BASIC_EQUIPMENT to 3))
+        val crafted = EquipmentCraftSimulation.craft(ColonyEquipmentRecipes.BASIC_GEAR, stock, workshopLevel = 1)
+        assertEquals(1, crafted?.inventory?.get(ColonyItem.SCRAP))
+        assertEquals(1, crafted?.inventory?.get(ColonyItem.CLOTH))
+        assertEquals(4, crafted?.inventory?.get(ColonyItem.BASIC_EQUIPMENT))
+        assertEquals(5, stock[ColonyItem.SCRAP])
+    }
+
+    @Test
+    fun craftingFailsWithoutMaterialsOrWorkshopLevelWithoutChangingStock() {
+        val stock = ColonyInventory(mapOf(ColonyItem.SCRAP to 7, ColonyItem.CLOTH to 1))
+        assertNull(EquipmentCraftSimulation.craft(ColonyEquipmentRecipes.REINFORCED_GEAR, stock, 1))
+        assertNull(EquipmentCraftSimulation.craft(ColonyEquipmentRecipes.REINFORCED_GEAR, stock, 2))
+        assertEquals(7, stock[ColonyItem.SCRAP])
+        assertEquals(1, stock[ColonyItem.CLOTH])
+    }
 }

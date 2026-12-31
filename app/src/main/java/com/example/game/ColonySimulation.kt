@@ -6,7 +6,7 @@ package com.example.game
  */
 enum class ColonyItem {
     WOOD, STONE, SCRAP, SEED, RAW_CROP, MUTANT_CROP, WATER, FOOD, AMMO, MEDKIT,
-    CLOTH, MEDICINE, BASIC_EQUIPMENT,
+    CLOTH, MEDICINE, BASIC_EQUIPMENT, REINFORCED_EQUIPMENT, GUARD_ARMOR, FIELD_WEAPON,
     CARROT_SEED, SWEET_POTATO_SEED, WHEAT_SEED, TOMATO_SEED, CORN_SEED,
     CABBAGE_SEED, LETTUCE_SEED, CUCUMBER_SEED, PUMPKIN_SEED, ONION_SEED,
     GARLIC_SEED, CHILI_SEED, EGGPLANT_SEED, RADISH_SEED, SPINACH_SEED,
@@ -325,5 +325,49 @@ object RecipeSimulation {
         if (kitchenLevel < recipe.requiredKitchenLevel) return null
         val consumed = inventory.consume(recipe.ingredients) ?: return null
         return RecipeResult(recipe.id, consumed.add(recipe.products))
+    }
+}
+
+
+/** A workshop recipe converts real shared-stock materials into a named equipment item. */
+data class ColonyEquipmentRecipe(
+    val id: String,
+    val ingredients: Map<ColonyItem, Int>,
+    val product: ColonyItem,
+    val quantity: Int = 1,
+    val requiredWorkshopLevel: Int = 1,
+    val workRequired: Float = 4f
+) {
+    init {
+        require(id.isNotBlank())
+        require(ingredients.isNotEmpty() && ingredients.values.all { it > 0 })
+        require(product in setOf(ColonyItem.BASIC_EQUIPMENT, ColonyItem.REINFORCED_EQUIPMENT, ColonyItem.GUARD_ARMOR, ColonyItem.FIELD_WEAPON))
+        require(quantity > 0)
+        require(requiredWorkshopLevel > 0)
+        require(workRequired > 0f)
+    }
+}
+
+object ColonyEquipmentRecipes {
+    val BASIC_GEAR = ColonyEquipmentRecipe("basic-gear", mapOf(ColonyItem.SCRAP to 4, ColonyItem.CLOTH to 1), ColonyItem.BASIC_EQUIPMENT, requiredWorkshopLevel = 1, workRequired = 4f)
+    val REINFORCED_GEAR = ColonyEquipmentRecipe("reinforced-gear", mapOf(ColonyItem.SCRAP to 7, ColonyItem.CLOTH to 2), ColonyItem.REINFORCED_EQUIPMENT, requiredWorkshopLevel = 2, workRequired = 7f)
+    val GUARD_ARMOR = ColonyEquipmentRecipe("guard-armor", mapOf(ColonyItem.SCRAP to 5, ColonyItem.CLOTH to 3), ColonyItem.GUARD_ARMOR, requiredWorkshopLevel = 2, workRequired = 6f)
+    val FIELD_WEAPON = ColonyEquipmentRecipe("field-weapon", mapOf(ColonyItem.SCRAP to 6, ColonyItem.WOOD to 2), ColonyItem.FIELD_WEAPON, requiredWorkshopLevel = 3, workRequired = 8f)
+    val ALL = listOf(BASIC_GEAR, REINFORCED_GEAR, GUARD_ARMOR, FIELD_WEAPON)
+}
+
+data class EquipmentCraftResult(
+    val recipeId: String,
+    val inventory: ColonyInventory,
+    val craftedItem: ColonyItem,
+    val quantity: Int
+)
+
+/** Atomic workshop crafting. Time/progress is handled by the resident work loop. */
+object EquipmentCraftSimulation {
+    fun craft(recipe: ColonyEquipmentRecipe, inventory: ColonyInventory, workshopLevel: Int): EquipmentCraftResult? {
+        if (workshopLevel < recipe.requiredWorkshopLevel) return null
+        val consumed = inventory.consume(recipe.ingredients) ?: return null
+        return EquipmentCraftResult(recipe.id, consumed.add(mapOf(recipe.product to recipe.quantity)), recipe.product, recipe.quantity)
     }
 }
