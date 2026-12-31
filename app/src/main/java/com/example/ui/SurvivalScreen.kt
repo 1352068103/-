@@ -231,6 +231,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var dormLevel by remember { mutableIntStateOf(0) }
     var farmLevel by remember { mutableIntStateOf(0) }
     val farmPlots = remember { mutableStateListOf<FarmPlot>() }
+    val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
     val residentCapacity = 10 + dormLevel * 2
@@ -328,17 +329,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         }
                     }
 
-                    // Each assigned kitchen worker may complete one real recipe batch per dawn.
-                    if (cafeteriaLevel > 0 && kitchenHands > 0) {
-                        repeat(kitchenHands) {
-                            val meal = RecipeSimulation.cook(
-                                ColonyRecipes.SIMPLE_MEAL,
-                                colonyInventory,
-                                cafeteriaLevel
-                            )
-                            if (meal != null) colonyInventory = meal.inventory
-                        }
-                    }
                     if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
                         val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD])
                         spendResource(ColonyItem.FOOD, meals)
@@ -443,6 +433,33 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     action = action,
                     facing = facing
                 )
+            }
+            // Kitchen workers cook only after physically reaching their assigned station.
+            // Progress pauses at night and waits safely when ingredients run out.
+            residents.forEachIndexed { index, resident ->
+                if (resident.assignment != 2) {
+                    kitchenProgress.remove(resident.id)
+                } else if (!night && resident.onDuty && resident.hp >= 40 && cafeteriaLevel > 0) {
+                    val workColumn = index % 5
+                    val workRow = index / 5
+                    val kitchenX = 0.70f + workColumn * 0.03f
+                    val kitchenY = 0.44f + workRow * 0.04f
+                    val arrived = hypot(resident.x - kitchenX, resident.y - kitchenY) < 0.018f
+                    if (arrived && colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients)) {
+                        val progress = ((kitchenProgress[resident.id] ?: 0f) + 0.08f).coerceAtMost(1f)
+                        kitchenProgress[resident.id] = progress
+                        if (progress >= 1f) {
+                            val meal = RecipeSimulation.cook(
+                                ColonyRecipes.SIMPLE_MEAL, colonyInventory, cafeteriaLevel
+                            )
+                            if (meal != null) {
+                                colonyInventory = meal.inventory
+                                kitchenProgress[resident.id] = 0f
+                                message = "🍲 ${resident.name}完成了一锅简易餐！食材已扣除，熟食入库。"
+                            }
+                        }
+                    }
+                }
             }
             // Work progresses in daylight; resting or injured builders pause construction.
             npcConstruction?.let { site ->
@@ -972,6 +989,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     drawRoundRect(Color(0xFF26352C), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     drawRoundRect(if (resident.hp < 40) Color(0xFFE56B5B) else Color(0xFF8ED081), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth * resident.hp / 100f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 3f, Offset(w * rx, h * ry - 28f + bob))
+                    if (resident.action == ResidentAction.COOK) {
+                        val cooking = kitchenProgress[resident.id] ?: 0f
+                        val cookY = h * ry - 23f + bob
+                        drawRoundRect(Color(0xAA26352C), Offset(w * rx - 13f, cookY), androidx.compose.ui.geometry.Size(26f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
+                        if (cooking > 0f) drawRoundRect(Color(0xFFFFD36E), Offset(w * rx - 13f, cookY), androidx.compose.ui.geometry.Size(26f * cooking, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    }
                 }
                 places.forEach { place ->
                     drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
@@ -1047,6 +1070,17 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text("宿舍增加人口上限 · 农场种植作物 · 工坊制作装备 · 食堂供餐 · 居民白天工作施工、夜晚回家", color = Color(0xFFD4E0C9))
             if (farmPlots.isNotEmpty()) Text("🌱 农田：" + farmPlots.joinToString(" · ") { plot -> "${plot.id}：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/3"; CropStage.MATURE -> "成熟待收" }}" }, color = Color(0xFFB9D7E8))
+            if (cafeteriaLevel > 0 && cafeteriaWorkers > 0) {
+                val kitchenStatus = residents.filter { it.assignment == 2 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
+                    val progress = kitchenProgress[worker.id] ?: 0f
+                    when {
+                        !colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients) -> "${worker.name} 等待食材"
+                        worker.action == ResidentAction.COOK -> "${worker.name} 烹饪 ${(progress * 100).toInt()}%"
+                        else -> "${worker.name} 前往厨房"
+                    }
+                }
+                Text("🍲 厨房进度：$kitchenStatus", color = Color(0xFFFFD18A))
+            }
             Text(if (npcConstruction != null) "🏗️ 施工中：${(npcConstruction!!.progress * 100).toInt()}% · 建造者 ${residents.firstOrNull { it.id == npcConstruction!!.builderId }?.name ?: "居民"}" else "🏡 已建小屋 ${npcHomes.size}/6 · ${if (npcHomes.size < 6) "材料充足时自动开工" else "聚落小屋已满"}", color = Color(0xFFFFD18A))
             Text("专属装备强化职业支援：医疗箱提升治疗、维修工具强化基地、武器提升守卫火力。", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1095,7 +1129,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 3, ColonyItem.WATER to 12)); farmPlots.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 3, ColonyItem.WATER to 12)); farmPlots.clear(); kitchenProgress.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
