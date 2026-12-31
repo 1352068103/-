@@ -1,4 +1,4 @@
-package com.example.ui
+package com.example.game.survival
 
 import com.example.game.ColonyInventory
 import com.example.game.CropStage

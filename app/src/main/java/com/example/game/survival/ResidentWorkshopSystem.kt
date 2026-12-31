@@ -1,16 +1,10 @@
-package com.example.ui
+package com.example.game.survival
 
 import com.example.game.ColonyEquipmentRecipe
 import com.example.game.ColonyEquipmentRecipes
 import com.example.game.ColonyInventory
 import com.example.game.ColonyItem
 import com.example.game.EquipmentCraftSimulation
-
-internal data class ResidentWorkshopOrder(
-    val recipe: ColonyEquipmentRecipe,
-    val cargo: Map<ColonyItem, Int>,
-    val progress: Float = 0f
-)
 
 internal enum class ResidentWorkshopEvent {
     NONE, MATERIALS_COLLECTED, CRAFTED, MATERIALS_RETURNED

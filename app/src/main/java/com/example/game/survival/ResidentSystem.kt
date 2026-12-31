@@ -1,6 +1,5 @@
 package com.example.game.survival
 
-import com.example.ui.ResidentFarmSystem
 import com.example.game.CropStage
 import com.example.game.FarmPlot
 import kotlin.math.cos
