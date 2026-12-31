@@ -65,7 +65,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 if (wall != null) { if (elapsed % 2 == 0) wall.hp-- }
                 else if (d > 0.035f) { z.x += dx / d * 0.012f; z.y += dy / d * 0.012f }
                 else hp = (hp - 2).coerceAtLeast(0)
-                if (turretCount > 0 && elapsed % 3 == 0 && d < 0.48f) z.hp -= turretCount * 0.28f
+                if (elapsed % 3 == 0) {
+                    val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
+                    if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
+                }
             }
             walls.removeAll { it.hp <= 0 }
             val dead = zombies.filter { it.hp <= 0f }
