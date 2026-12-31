@@ -109,9 +109,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val dy = py - z.y
                 val d = hypot(dx, dy).coerceAtLeast(0.001f)
                 val wall = walls.firstOrNull { hypot(it.x - z.x, it.y - z.y) < 0.055f }
-                if (wall != null) { if (elapsed % 2 == 0) wall.hp-- }
-                else if (d > 0.035f) { z.x += dx / d * 0.012f; z.y += dy / d * 0.012f }
-                else hp = (hp - 2).coerceAtLeast(0)
+                if (wall != null) { if (elapsed % 2 == 0) wall.hp -= if (z.kind == 2) 2 else 1 }
+                else if (d > 0.035f) {
+                    val speed = when (z.kind) { 1 -> 0.020f; 2 -> 0.007f; else -> 0.012f }
+                    z.x += dx / d * speed
+                    z.y += dy / d * speed
+                } else hp = (hp - when (z.kind) { 2 -> 7; 1 -> 3; else -> 2 }).coerceAtLeast(0)
                 if (elapsed % 3 == 0) {
                     val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
                     if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
@@ -178,10 +181,36 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val room = (bagCapacity - bagUsed).coerceAtLeast(0)
         if (room == 0) { message = "背包已满！先消耗资源或清理背包。"; return }
         searchedPlaces.add(place.id)
-        val foundWood = Random.nextInt(2, 6)
-        val foundScrap = Random.nextInt(1, 4)
-        val foundAmmo = Random.nextInt(3, 8)
-        val foundMedkits = if (Random.nextInt(100) < 35) 1 else 0
+        val foundWood: Int
+        val foundScrap: Int
+        val foundAmmo: Int
+        val foundMedkits: Int
+        when (place.id) {
+            "market" -> {
+                foundWood = Random.nextInt(5, 10)
+                foundScrap = Random.nextInt(0, 3)
+                foundAmmo = Random.nextInt(2, 6)
+                foundMedkits = if (Random.nextInt(100) < 15) 1 else 0
+            }
+            "hospital" -> {
+                foundWood = Random.nextInt(0, 3)
+                foundScrap = Random.nextInt(0, 2)
+                foundAmmo = Random.nextInt(1, 4)
+                foundMedkits = Random.nextInt(1, 3)
+            }
+            "police" -> {
+                foundWood = Random.nextInt(0, 2)
+                foundScrap = Random.nextInt(1, 4)
+                foundAmmo = Random.nextInt(8, 16)
+                foundMedkits = if (Random.nextInt(100) < 20) 1 else 0
+            }
+            else -> {
+                foundWood = Random.nextInt(1, 4)
+                foundScrap = Random.nextInt(5, 9)
+                foundAmmo = Random.nextInt(4, 10)
+                foundMedkits = if (Random.nextInt(100) < 10) 1 else 0
+            }
+        }
         var left = room
         val addWood = foundWood.coerceAtMost(left); left -= addWood
         val addScrap = foundScrap.coerceAtMost(left); left -= addScrap
