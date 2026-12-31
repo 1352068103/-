@@ -36,6 +36,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var baseLevel by remember { mutableIntStateOf(1) }
     var wallLevel by remember { mutableIntStateOf(1) }
     var turretLevel by remember { mutableIntStateOf(1) }
+    var medBayLevel by remember { mutableIntStateOf(1) }
+    var storageLevel by remember { mutableIntStateOf(1) }
+    var workbenchLevel by remember { mutableIntStateOf(1) }
     val baseMaxHp = 100 + (baseLevel - 1) * 50
     var wood by remember { mutableIntStateOf(12) }
     var scrap by remember { mutableIntStateOf(6) }
@@ -70,7 +73,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             SurvivorPlace("station", "加油站", 0.84f, 0.78f, Color(0xFFFF9D72))
         )
     }
-    val bagCapacity = 60
+    val bagCapacity = 60 + (storageLevel - 1) * 20
     val bagUsed = wood + scrap + ammo + medkits
     val nearbyPlace = places.minByOrNull { hypot(it.x - px, it.y - py) }?.takeIf { hypot(it.x - px, it.y - py) < 0.17f }
 
@@ -91,6 +94,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             delay(500)
             elapsed++
             if (attackCooldown > 0) attackCooldown--
+            if (!night && elapsed % 8 == 0 && hp in 1..99) hp = (hp + medBayLevel).coerceAtMost(100)
             if (elapsed % 24 == 0) {
                 night = !night
                 if (!night) { day++; searchedPlaces.clear(); foggy = false }
@@ -287,6 +291,34 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "🎯 防御火力升级至 Lv.$turretLevel！所有炮塔伤害提升。"
     }
 
+    fun upgradeRoom(room: String) {
+        val level = when (room) { "医疗室" -> medBayLevel; "仓库" -> storageLevel; else -> workbenchLevel }
+        if (level >= 3) { message = "$room 已达到最高等级！"; return }
+        val woodCost = when (room) { "医疗室" -> 5 * level; "仓库" -> 7 * level; else -> 4 * level }
+        val scrapCost = when (room) { "医疗室" -> 3 * level; "仓库" -> 2 * level; else -> 5 * level }
+        if (wood < woodCost || scrap < scrapCost) { message = "升级$room需要木材 $woodCost、废铁 $scrapCost！"; return }
+        wood -= woodCost; scrap -= scrapCost
+        when (room) {
+            "医疗室" -> medBayLevel++
+            "仓库" -> storageLevel++
+            else -> workbenchLevel++
+        }
+        message = "🛠️ $room升级至 Lv.${level + 1}！"
+    }
+
+    fun craftAmmo() {
+        if (hp <= 0 || baseHp <= 0) return
+        val batches = if (workbenchLevel >= 3) 2 else 1
+        val ammoMade = 5 * batches
+        val woodCost = batches
+        val scrapCost = 2 * batches
+        val room = (bagCapacity - bagUsed).coerceAtLeast(0)
+        if (room < ammoMade) { message = "背包空间不足，至少需要 $ammoMade 格！"; return }
+        if (wood < woodCost || scrap < scrapCost) { message = "制作弹药需要木材 $woodCost、废铁 $scrapCost！"; return }
+        wood -= woodCost; scrap -= scrapCost; ammo += ammoMade
+        message = "🔧 工作台制作弹药 +$ammoMade！"
+    }
+
     fun repairBase() {
         if (hp <= 0 || baseHp <= 0) return
         if (baseHp >= baseMaxHp) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
@@ -371,14 +403,21 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < baseMaxHp && wood >= 2) { Text("🔨 维修安全屋") }
             }
             Text("安全屋 Lv.$baseLevel · 围墙 Lv.$wallLevel · 炮塔 Lv.$turretLevel", color = Color(0xFFFFD18A))
+            Text("🏥 医疗室 Lv.$medBayLevel（白天自动恢复） · 📦 仓库 Lv.$storageLevel（容量 $bagCapacity） · 🔧 工作台 Lv.$workbenchLevel", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(onClick = ::upgradeBase, modifier = Modifier.weight(1f), enabled = baseLevel < 3 && hp > 0 && baseHp > 0) { Text("🏠基地升级") }
                 Button(onClick = ::reinforceWalls, modifier = Modifier.weight(1f), enabled = wallLevel < 3 && hp > 0 && baseHp > 0) { Text("🧱围墙强化") }
                 Button(onClick = ::upgradeTurrets, modifier = Modifier.weight(1f), enabled = turretLevel < 3 && hp > 0 && baseHp > 0) { Text("🎯炮塔升级") }
             }
             Text("基地升级提升最大耐久 · 围墙强化提升现有及新建墙体 · 炮塔升级提升全体火力", color = Color(0xFFD4E0C9))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Button(onClick = { upgradeRoom("医疗室") }, modifier = Modifier.weight(1f), enabled = medBayLevel < 3 && hp > 0 && baseHp > 0) { Text("🏥医疗室") }
+                Button(onClick = { upgradeRoom("仓库") }, modifier = Modifier.weight(1f), enabled = storageLevel < 3 && hp > 0 && baseHp > 0) { Text("📦仓库") }
+                Button(onClick = { upgradeRoom("工作台") }, modifier = Modifier.weight(1f), enabled = workbenchLevel < 3 && hp > 0 && baseHp > 0) { Text("🔧工作台") }
+                Button(onClick = ::craftAmmo, enabled = hp > 0 && baseHp > 0 && wood >= 1 && scrap >= 2) { Text("造弹药") }
+            }
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; baseLevel = 1; wallLevel = 1; turretLevel = 1; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; baseLevel = 1; wallLevel = 1; turretLevel = 1; medBayLevel = 1; storageLevel = 1; workbenchLevel = 1; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
