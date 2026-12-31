@@ -65,7 +65,7 @@ internal object ResidentWorkshopSystem {
         if (!atBench) return ResidentWorkshopWorkResult(inventory, order, ResidentWorkshopEvent.NONE)
 
         val progress = (order.progress + 0.08f / order.recipe.workRequired.coerceAtLeast(1f)).coerceAtMost(1f)
-        if (progress < 1f) {
+        if (progress < 1f - 0.0001f) {
             return ResidentWorkshopWorkResult(inventory, order.copy(progress = progress), ResidentWorkshopEvent.NONE)
         }
 
