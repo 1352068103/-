@@ -2,12 +2,7 @@ name: Import game art assets
 
 on:
   push:
-    paths:
-      - ".github/workflows/import-art-assets.yml"
-      - "yiworld_resident_sprites.zip"
-      - "survival_character_sprites_v3.zip"
-      - "survival_art_pack_v2.zip"
-      - "zombie_mutant_sprite_pack.zip"
+    branches: [main]
   workflow_dispatch:
 
 permissions:
