@@ -21,101 +21,90 @@
 - 修改 Kotlin 文件前先用 GitHub 工具 fetch 最新版本，拿最新 blob SHA，再 update_file。不要复用旧 SHA。
 - 主要使用 GitHub Actions 验证 Kotlin 编译、单元测试和 APK 构建。
 
-## 3. 游戏当前已有系统
+## 3. 游戏当前已有系统（以 2026-12-31 main 实际代码为准）
 
 ### 生存与战斗
 - 白天搜刮、夜晚丧尸袭击，纯无尽玩法。
 - 安全屋耐久、维修、丧尸、墙体、炮塔、补给箱、资源掉落容量限制。
-- 浓雾事件、丧尸数量上限、玩家死亡后停止丧尸行动等保护逻辑。
-- 当前部分人物和地图元素仍由 Canvas 绘制。
+- 浓雾事件、丧尸数量上限、夜袭事件等。
+- 玩家死亡/基地失守后会停止相应战斗处理。
+- 地图主要由 Compose Canvas 绘制，部分建筑和角色已改用 PNG 贴图。
 
-### 居民
-- `SurvivorResident` 包含 id、name、role、level、hp、gear、skill、onDuty、loyalty、bond、origin、assignment。
-- 职业：医生、工程师、守卫，各有不同被动。
-- 居民可招募、受伤、休养、训练、装备升级、技能升级、岗位分配。
-- 忠诚度、关系值、来源世界等设定。
-- 居民来源包括：地球·现代、精灵森域、矮人炉乡、兽人旷野、星际殖民地、浮空魔法城、机械纪元、海底王国。
-- 居民容量随宿舍等级增加，最多 16 人。
-- 特别角色“喵闹”：黑发、红眼、猫耳、深色衣服。游戏内当前仍以 Canvas 参数绘制外观，尚未换成 PNG 贴图。
-
-### 聚落建筑与经济
-- 宿舍、农场、工坊、食堂均可升级，最高 Lv.3。
-- 宿舍增加居民容量；农场产木材；工坊降低装备升级成本；食堂增加士气并参与食物生产。
-- 居民可以分配到农场(0)、工坊(1)、食堂(2)或休息(-1)。
-- 健康且在岗的农场居民增加木材产量；食堂居民增加士气；工坊居民参与装备生产。
-- 地图上有建筑 Canvas 图形。
-- 已增加食物库存、自动做饭/食物消耗、居民日结生活、自建小屋（最多 6 间）的初版逻辑。
-- 当前自动造屋是日结触发后直接生成，不是完整施工动画；这正是接下来要完善的功能。
-
-### NPC 自主生活（仍需深化）
-- 白天根据 assignment 把居民显示在农田、工坊、食堂附近；夜晚回到营地周围（最近提交尝试加入）。
-- 目前只是简化的位置切换/浮动，并非完整寻路或动作动画。
-- 下一步建议：
-  1. 增加施工进度状态，消耗木材后出现施工中的地基/工地。
-  2. 分配一名或多名居民前往施工点，进度逐步增加，完成后才生成小屋。
-  3. 在居民档案/列表显示当前活动：种田、做饭、制作装备、建造、休息/睡觉。
-  4. 做简单工作动作/移动过渡，晚上回宿舍或自建小屋。
-  5. 避免多个居民位置重叠，工作点与建筑、障碍物冲突。
-  6. 经济平衡：食物不足要有反馈，但避免初期居民很快饿到士气崩溃。
-
-## 4. 贴图素材状态（重要）
-
-### 已生成的素材包
-这些文件目前在生成环境的 `/mnt/data`，**尚未确认已提交到 GitHub 仓库**：
-
-- `yiworld_resident_sprites.zip`：6 张独立透明 PNG，分别是：
-  - `miaonao.png`（喵闹）
+### 居民与角色素材（已接入，不是待办）
+- `SurvivorResident` 包含 id、name、role、level、hp、gear、skill、onDuty、loyalty、bond、origin、assignment、x、y。
+- 职业：医生、工程师、守卫；居民可招募、受伤、休养、装备/技能成长、岗位分配。
+- 居民容量随宿舍等级增加，当前上限逻辑为 16 人。
+- 六张居民 PNG 已逐张提交到 `app/src/main/assets/npc/residents/`：
   - `linya.png`（林芽）
   - `zhouyan.png`（周砚）
+  - `xuzhao.png`（许照）
   - `bailu.png`（白露）
   - `kuli.png`（库梨）
-  - `xuzhao.png`（许照）
-- `survival_art_pack.zip`：基础游戏素材 atlas + manifest。
-- `survival_art_pack_v2.zip`：更完整的拆分素材包，含角色/敌人、建筑炮塔、地形道具、UI 特效等分类 PNG、预览和 manifest。
-- `survival_character_sprites_v3.zip`：角色分件/多角色 PNG 素材，含玩家、医生、守卫、工程师、丧尸等。
-- `zombie_mutant_sprite_pack.zip`：变异丧尸 idle/walk 帧与 atlas。
+  - `miaonao.png`（喵闹）
+- `SurvivalScreen.kt` 已通过 `assetContext.assets.open("npc/residents/$file")` 加载居民图。
+- 当前命名映射已在提交 `195100b` 修正：喵闹 -> `miaonao.png`，库梨 -> `kuli.png`；不要把二者映射反。
+- 居民池名字列表已加入“库梨”；喵闹继续使用该名字，不要恢复为“星沉”。
+- 居民绘制已有角色状态标记/活动徽标的初版；部分未配置专属 PNG 的普通居民仍回退到职业角色贴图或既有绘制逻辑。
 
-### 尚未完成
-- 素材已经生成并裁切打包，但**没有完成游戏接入**。
-- 需要先解压并检查每张 PNG 的透明边缘、裁切、尺寸和内容是否正确。
-- 建议先将六位居民 PNG 放入：
-  `app/src/main/res/drawable-nodpi/`
-  例如 `resident_miaonao.png`、`resident_linya.png` 等。
-- 在 Compose UI/Canvas 中使用 `ImageBitmap.imageResource` 或适合的 Compose Image 方案显示贴图；注意 Canvas 绘制时可用 `drawImage`。
-- 用角色名或稳定 sprite key 映射到资源 ID，不能只按居民列表 index 映射。
-- 后续再接入丧尸帧动画、建筑、炮塔、地形和 UI 特效素材。
-- 不要声称素材已接入，直到代码确实引用资源并通过构建。
+### 聚落建筑、素材与经济（已接入初版）
+- 宿舍、农场、工坊、食堂升级；农场/工坊/食堂岗位参与资源和生活生产。
+- 食物库存、自动做饭/居民消耗、士气变化已有初版逻辑。
+- 居民自建小屋逻辑已有初版：最多 6 间，消耗木材。
+- `survival_art_pack_v2` 的建筑/炮塔拆分 PNG 已进入：
+  `app/src/main/assets/world/survival_art_pack_v2/sprites/buildings_and_turrets/`
+- 当前代码读取部分建筑贴图（如 006、007、009-012），地图建筑已开始使用绘制好的建筑贴图替换旧色块小屋。
+- 不要把“素材包 ZIP 已删除/不再需要”与“Git 中 PNG 资产已存在”混为一谈；后续以仓库 assets 为准，避免重新上传重复素材。
 
-## 5. 最近提交与当前 CI 故障
+### NPC 自主生活与施工（已有初版，下一步是完善）
+- 居民根据 assignment 在农场、工坊、食堂附近移动；夜晚、休息或受伤时回到休息位置。
+- 已有位置平滑插值，不是完整寻路。
+- 已有 `SurvivorConstruction` 状态：包含施工坐标、builderId、progress。
+- 日结时满足条件会预扣木材并分配施工者；白天施工者抵达工地后逐步增加进度，完成后才添加 `SurvivorHome`。
+- 最近提交 `195100b` 为岗位居民增加分散的工作站点，避免所有同岗位居民完全叠在一个坐标。
+- 仍需继续检查：工作点是否与建筑/边界冲突、居民之间是否碰撞避让、施工者受伤/休息时施工暂停和恢复是否合理、夜晚回家位置是否能对应真实房屋。
+- 居民当前活动显示、走路/工作/睡觉动画仍属于初版，不能描述为完整 AI 寻路或完整生活模拟。
+
+## 4. 贴图素材状态（按 Git 仓库核实）
+
+### 已在 GitHub 中的素材
+- 六位居民 PNG 已逐张位于 `app/src/main/assets/npc/residents/`，不是只存在 ZIP 或本地生成目录。
+- 建筑/炮塔 PNG 已位于 `app/src/main/assets/world/survival_art_pack_v2/sprites/buildings_and_turrets/`。
+- 代码已加载居民 PNG，并开始使用建筑 PNG。
+- 其他丧尸、角色、UI、地形素材是否全部实际显示，必须逐项检查 Kotlin 引用和运行效果，不能仅凭文件存在就说已经接入。
+
+### 后续素材接入原则
+- 继续使用 Git 中逐张拆分的 PNG；不要为了方便又把全部素材打成 ZIP 提交。
+- 使用稳定文件名/角色名映射，不要只依赖居民列表 index。
+- 先检查图片透明边缘、裁切、尺寸、比例和游戏内可读性。
+- 对 assets 中的文件，核实实际路径和代码读取路径完全一致。
+- 不要把已经在仓库的素材重复上传；新增素材先检查 tree。
+
+## 5. 最近提交与 CI 状态（2026-12-31）
 
 最近相关提交（按时间）：
-- `e5733167b20a66eb6d0e01a4e53441efbb4008e6`：新增居民自主生活、食物、自动建屋等初版。
-- `ad778c9b55601c0c6d3ec4dcb5c19ad117eb6eb3`：尝试让居民根据岗位移动到工作点。
-- `473c0fed57a9643d653e5098ef05fb12bd6b9b98`：曾尝试修复错误的转义声明，但修复不正确。
-- `5d6706876b31ca6e76116074ae0a79b3e44a109d`：最近一次修复，正确把错误的字面量 `\\n` 分拆为真实换行，恢复以下三行声明：
-  ```kotlin
-  var medkits by remember { mutableIntStateOf(1) }
-  var food by remember { mutableIntStateOf(8) }
-  val npcHomes = remember { mutableStateListOf<SurvivorHome>() }
-  ```
+- `f44e754b3e4513d547a7bc2c3ee0e5771771fe6b`：将聚落建筑色块小屋替换为绘制好的建筑贴图。
+- `5bbd46b42586de4ccf6941d3490a0324efc401ba`：居民地图活动徽标尝试；对应 Actions run `52984810926` 后来显示 cancelled，不应当作成功构建。
+- `f666199d44fcdaea4ce67879692d0b22d58da189`：居民肖像映射修正并增加职业状态标记；对应 run `52984011081` success。
+- `195100b1f389e06367b669cec785f73c0685f155`：修正喵闹/库梨贴图映射、把库梨加入居民池，并为不同居民分配分散的工作站点。
 
-### CI 历史故障原因
-- Actions run `52970639163`、`52970982604` 曾失败。
-- 报错在 `SurvivalScreen.kt:100`：多条 Kotlin 声明被写在同一行，中间是字面量反斜杠+n（不是实际换行），因此出现 Unexpected tokens。
-- 后续连锁错误：`food`、`npcHomes` unresolved reference。
-- `52970982604` 的 Unit tests failure，APK job skipped。
-- 修复提交 `5d67068` 是目前针对该问题的正确修复，但**提交后是否通过 Actions 尚未确认**。新窗口必须先查最新 Actions run 和 job logs，不可假设成功。
-- 旧的缺少 `Path` import 问题曾由 `a324edf` 修复。避免重复删除该 import。
+### 最新 CI
+- 最新提交：`195100b`。
+- 对应 Actions run：`52986858592`。
+- 最近一次查询时状态为 `in_progress`，尚无最终 conclusion；不要写成成功或失败。
+- 上一个建筑贴图提交 `f44e754` 对应 run `52985342735`：Unit tests 与 Build and upload APK 均 success。
+- 最新状态入口：
+  https://github.com/1352068103/-/actions/runs/52986858592
 
 ## 6. 新窗口第一步必须做什么
 
-1. 读取本文件。
-2. 查询仓库 main 最新 commit 和最近 5 个 Actions runs。
-3. 若最新 Actions 失败，先查 Unit tests / Build job logs，修复所有错误，再做新功能。
-4. fetch 最新 `SurvivalScreen.kt`，确认第 100 行已经是三个真实独立的 Kotlin 声明，不包含字面量 `\\n`。
-5. 通过后继续做施工进度系统，再做 PNG 贴图接入。
-6. 每次改文件都先 fetch 最新 blob SHA，再 update_file；提交后再次查 Actions。
-7. 不要只说“已完成”，要说明具体提交 SHA、功能范围和 CI 状态。
+1. 先读本文件，再检查 main 最新 commit、最近 Actions runs 和 jobs。
+2. 若最新 Actions 仍在运行，等待最终结果；若失败，先查失败 job/step 日志并修复，不能叠加新功能。
+3. Fetch 最新 `SurvivalScreen.kt` 和目标文件，使用当前 blob SHA 更新，禁止复用旧 SHA。
+4. 以 Git tree 核实素材是否已存在；不要重复上传 ZIP 或重复 PNG。
+5. 下一阶段优先完善 NPC 自主生活：居民避让/分散、岗位活动、夜间回家、施工状态与动画一致性。
+6. 然后检查六位居民贴图在游戏画面和居民档案中的显示一致性，再逐步接入其他角色/丧尸/地形/UI素材。
+7. 每次代码提交后查询 Actions，明确报告 commit SHA、具体改动、CI 真实状态。
+8. 不要把“代码已提交”“素材文件已存在”“素材已在游戏中正确显示”“CI 已通过”当成同一件事，分别核实。
 
 ## 7. 用户已明确的偏好/命名
 
