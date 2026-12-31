@@ -32,12 +32,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var px by remember { mutableFloatStateOf(0.5f) }
     var py by remember { mutableFloatStateOf(0.55f) }
     var hp by remember { mutableIntStateOf(100) }
+    var baseHp by remember { mutableIntStateOf(100) }
     var wood by remember { mutableIntStateOf(12) }
     var scrap by remember { mutableIntStateOf(6) }
     var ammo by remember { mutableIntStateOf(30) }
     var medkits by remember { mutableIntStateOf(1) }
     var day by remember { mutableIntStateOf(1) }
     var night by remember { mutableStateOf(false) }
+    var foggy by remember { mutableStateOf(false) }
     var kills by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("白天搜集物资，夜晚守住安全屋！") }
     var attackCooldown by remember { mutableIntStateOf(0) }
@@ -87,13 +89,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) { day++; searchedPlaces.clear() }
+                if (!night) { day++; searchedPlaces.clear(); foggy = false }
                 message = if (night) "🌙 第 $day 天夜袭！守住安全屋！" else "☀️ 天亮了！出去搜刮物资！"
                 if (night) {
-                    repeat(3 + day) { spawnZombie() }
+                    if (hp > 0 && baseHp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
+                    foggy = false
                     when (Random.nextInt(3)) {
-                        0 -> { repeat(4 + day) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
-                        1 -> message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！"
+                        0 -> { if (hp > 0 && baseHp > 0) repeat((4 + day).coerceAtMost(12)) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
+                        1 -> { foggy = true; message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！" }
                         else -> {
                             val x = Random.nextFloat().coerceIn(0.08f, 0.92f)
                             val y = Random.nextFloat().coerceIn(0.12f, 0.88f)
@@ -103,18 +106,22 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
-            if (night && elapsed % 4 == 0) spawnZombie()
+            if (hp > 0 && baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) spawnZombie()
             zombies.forEach { z ->
-                val dx = px - z.x
-                val dy = py - z.y
+                if (hp <= 0 || baseHp <= 0) return@forEach
+                val dx = 0.5f - z.x
+                val dy = 0.5f - z.y
                 val d = hypot(dx, dy).coerceAtLeast(0.001f)
                 val wall = walls.firstOrNull { hypot(it.x - z.x, it.y - z.y) < 0.055f }
-                if (wall != null) { if (elapsed % 2 == 0) wall.hp -= if (z.kind == 2) 2 else 1 }
-                else if (d > 0.035f) {
+                if (wall != null) {
+                    if (elapsed % 2 == 0) wall.hp -= if (z.kind == 2) 2 else 1
+                } else if (d > 0.045f) {
                     val speed = when (z.kind) { 1 -> 0.020f; 2 -> 0.007f; else -> 0.012f }
                     z.x += dx / d * speed
                     z.y += dy / d * speed
-                } else hp = (hp - when (z.kind) { 2 -> 7; 1 -> 3; else -> 2 }).coerceAtLeast(0)
+                } else if (elapsed % 2 == 0) {
+                    baseHp = (baseHp - when (z.kind) { 2 -> 5; 1 -> 3; else -> 2 }).coerceAtLeast(0)
+                }
                 if (elapsed % 3 == 0) {
                     val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
                     if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
@@ -125,9 +132,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (dead.isNotEmpty()) {
                 zombies.removeAll(dead.toSet())
                 kills += dead.size
-                scrap += dead.size
+                val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+                scrap += dead.size.coerceAtMost(freeSlots)
             }
-            if (hp == 0) message = "💀 安全屋失守！你坚持了 $day 天，击杀 $kills 只丧尸。"
+            if (hp == 0 || baseHp == 0) message = if (baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $day 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $day 天，击杀 $kills 只丧尸。"
         }
     }
 
@@ -143,7 +151,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val target = zombies.minByOrNull { hypot(it.x - px, it.y - py) }
         if (target != null && hypot(target.x - px, target.y - py) < 0.42f) {
             target.hp -= 2f
-            if (target.hp <= 0f) { zombies.remove(target); kills++; scrap += 1; wood += 1 }
+            if (target.hp <= 0f) {
+                zombies.remove(target)
+                kills++
+                val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+                if (freeSlots > 0) scrap++
+                val afterScrap = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+                if (afterScrap > 0) wood++
+            }
             message = "🔫 命中！弹药 -1"
         } else message = "🔫 开火！附近没有目标"
     }
@@ -236,6 +251,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
         message = "📦 拾取补给：木材 +$addWood，废铁 +$addScrap，弹药 +$addAmmo，急救包 +$addMedkits"
     }
 
+    fun repairBase() {
+        if (hp <= 0 || baseHp <= 0) return
+        if (baseHp >= 100) { message = "🏚️ 安全屋状态良好，无需维修。"; return }
+        if (wood < 2) { message = "木材不足，维修安全屋需要 2 木材！"; return }
+        wood -= 2
+        val restored = (100 - baseHp).coerceAtMost(20)
+        baseHp += restored
+        message = "🔨 消耗 2 木材，安全屋修复 $restored 点耐久！"
+    }
+
     fun heal() {
         if (hp <= 0) return
         if (medkits <= 0) { message = "没有急救包！去医院或其他地点搜刮。"; return }
@@ -257,6 +282,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("❤️ $hp", color = Color(0xFFFF8C8C))
+                Text("🏚️ $baseHp", color = Color(0xFFFFD18A))
                 Text("🪵 $wood", color = Color(0xFFFFD18A))
                 Text("🔩 $scrap", color = Color(0xFFB9D7E8))
                 Text("🔫 $ammo", color = Color.White)
@@ -270,6 +296,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 for (i in 0..12) drawLine(Color(0x22502F25), Offset(w * i / 12f, 0f), Offset(w * i / 12f, h), 1f)
                 for (i in 0..10) drawLine(Color(0x22502F25), Offset(0f, h * i / 10f), Offset(w, h * i / 10f), 1f)
                 drawRoundRect(Color(0xFF8B7356), Offset(w * 0.29f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(18f))
+                drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
+                drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 places.forEach { place ->
                     drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
                     drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
@@ -285,6 +313,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     drawCircle(bodyColor, radius, Offset(w * it.x, h * it.y))
                     drawCircle(Color(0xFF3B2424), 3f, Offset(w * it.x - 4f, h * it.y - 2f))
                 }
+                if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.38f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
                 drawCircle(Color(0xFFFFD36E), 13f, Offset(w * px, h * py))
                 drawCircle(Color(0xFF553B29), 5f, Offset(w * px, h * py - 3f))
             }
@@ -303,10 +332,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
-                Text("地点每日可搜索一次 · 金色方块是补给箱", color = Color(0xFFD4E0C9), modifier = Modifier.weight(2f))
+                Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
             }
+            Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
