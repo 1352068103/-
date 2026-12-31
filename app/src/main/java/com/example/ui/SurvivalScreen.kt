@@ -38,6 +38,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var medkits by remember { mutableIntStateOf(1) }
     var day by remember { mutableIntStateOf(1) }
     var night by remember { mutableStateOf(false) }
+    var foggy by remember { mutableStateOf(false) }
     var kills by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("白天搜集物资，夜晚守住安全屋！") }
     var attackCooldown by remember { mutableIntStateOf(0) }
@@ -87,13 +88,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (attackCooldown > 0) attackCooldown--
             if (elapsed % 24 == 0) {
                 night = !night
-                if (!night) { day++; searchedPlaces.clear() }
+                if (!night) { day++; searchedPlaces.clear(); foggy = false }
                 message = if (night) "🌙 第 $day 天夜袭！守住安全屋！" else "☀️ 天亮了！出去搜刮物资！"
                 if (night) {
                     repeat(3 + day) { spawnZombie() }
+                    foggy = false
                     when (Random.nextInt(3)) {
                         0 -> { repeat(4 + day) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
-                        1 -> message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！"
+                        1 -> { foggy = true; message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！" }
                         else -> {
                             val x = Random.nextFloat().coerceIn(0.08f, 0.92f)
                             val y = Random.nextFloat().coerceIn(0.12f, 0.88f)
@@ -103,8 +105,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
-            if (night && elapsed % 4 == 0) spawnZombie()
+            if (hp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) spawnZombie()
             zombies.forEach { z ->
+                if (hp <= 0) return@forEach
                 val dx = px - z.x
                 val dy = py - z.y
                 val d = hypot(dx, dy).coerceAtLeast(0.001f)
@@ -125,7 +128,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (dead.isNotEmpty()) {
                 zombies.removeAll(dead.toSet())
                 kills += dead.size
-                scrap += dead.size
+                val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+                scrap += dead.size.coerceAtMost(freeSlots)
             }
             if (hp == 0) message = "💀 安全屋失守！你坚持了 $day 天，击杀 $kills 只丧尸。"
         }
@@ -285,6 +289,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     drawCircle(bodyColor, radius, Offset(w * it.x, h * it.y))
                     drawCircle(Color(0xFF3B2424), 3f, Offset(w * it.x - 4f, h * it.y - 2f))
                 }
+                if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.38f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
                 drawCircle(Color(0xFFFFD36E), 13f, Offset(w * px, h * py))
                 drawCircle(Color(0xFF553B29), 5f, Offset(w * px, h * py - 3f))
             }
@@ -306,7 +311,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("地点每日可搜索一次 · 金色方块是补给箱", color = Color(0xFFD4E0C9), modifier = Modifier.weight(2f))
             }
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0) Button(onClick = { hp = 100; wood = 12; scrap = 6; ammo = 30; medkits = 1; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新的幸存者旅程开始！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
