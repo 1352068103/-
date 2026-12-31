@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,6 +23,43 @@ import kotlinx.coroutines.delay
 import kotlin.math.hypot
 import kotlin.random.Random
 
+private fun DrawScope.drawPaperCharacter(
+    x: Float,
+    y: Float,
+    scale: Float,
+    coat: Color,
+    hair: Color,
+    zombie: Boolean = false,
+    facing: Float = 1f
+) {
+    val s = scale
+    val cx = x
+    val cy = y
+    // Soft ground shadow and tiny boots.
+    drawOval(Color(0x550F1714), Offset(cx - 13f*s, cy + 15f*s), androidx.compose.ui.geometry.Size(26f*s, 6f*s))
+    drawRoundRect(Color(0xFF24262A), Offset(cx - 8f*s, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    drawRoundRect(Color(0xFF24262A), Offset(cx + 2f*s, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    // Paper-doll coat, arms and collar.
+    drawRoundRect(coat, Offset(cx - 9f*s, cy - 7f*s), androidx.compose.ui.geometry.Size(18f*s, 17f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
+    drawRoundRect(hair, Offset(cx - 13f*s, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    drawRoundRect(hair, Offset(cx + 7f*s, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    drawRoundRect(Color(0xFFE8DCC8), Offset(cx - 4f*s, cy - 8f*s), androidx.compose.ui.geometry.Size(8f*s, 5f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    // Oversized head, fringe and face details.
+    drawCircle(Color(0xFFE8CDBB), 9f*s, Offset(cx, cy - 15f*s))
+    drawCircle(hair, 9.5f*s, Offset(cx, cy - 18f*s))
+    drawRoundRect(Color(0xFFE8CDBB), Offset(cx - 7f*s, cy - 16f*s), androidx.compose.ui.geometry.Size(14f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
+    drawCircle(hair, 3f*s, Offset(cx - 7f*s, cy - 20f*s))
+    drawCircle(hair, 3f*s, Offset(cx + 7f*s, cy - 20f*s))
+    if (zombie) {
+        drawCircle(Color(0xFFE9F4A4), 1.7f*s, Offset(cx - 3f*s, cy - 15f*s))
+        drawCircle(Color(0xFFE9F4A4), 1.7f*s, Offset(cx + 3f*s, cy - 15f*s))
+        drawRoundRect(Color(0xFF542F35), Offset(cx - 3f*s, cy - 10f*s), androidx.compose.ui.geometry.Size(6f*s, 2.5f*s), androidx.compose.ui.geometry.CornerRadius(1f*s))
+    } else {
+        drawCircle(Color(0xFF493C3B), 1.25f*s, Offset(cx - 3f*s + facing, cy - 14f*s))
+        drawCircle(Color(0xFF493C3B), 1.25f*s, Offset(cx + 3f*s + facing, cy - 14f*s))
+    }
+}
+ 
 private data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
 private data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
 private data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
@@ -310,12 +348,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 zombies.forEach {
                     val bodyColor = when (it.kind) { 1 -> Color(0xFFFFB45C); 2 -> Color(0xFF777C83); else -> Color(0xFF9DBB78) }
                     val radius = when (it.kind) { 2 -> 16f; 1 -> 9f; else -> 11f }
-                    drawCircle(bodyColor, radius, Offset(w * it.x, h * it.y))
-                    drawCircle(Color(0xFF3B2424), 3f, Offset(w * it.x - 4f, h * it.y - 2f))
+                    drawPaperCharacter(
+                        x = w * it.x, y = h * it.y, scale = if (it.kind == 2) 1.05f else 0.78f,
+                        coat = bodyColor, hair = Color(0xFF59615A), zombie = true
+                    )
                 }
                 if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.38f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
-                drawCircle(Color(0xFFFFD36E), 13f, Offset(w * px, h * py))
-                drawCircle(Color(0xFF553B29), 5f, Offset(w * px, h * py - 3f))
+                drawPaperCharacter(
+                    x = w * px, y = h * py, scale = 0.92f,
+                    coat = Color(0xFF343B4A), hair = Color(0xFF24232D)
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Button(onClick = { move(0f, -0.06f) }) { Text("↑") }
