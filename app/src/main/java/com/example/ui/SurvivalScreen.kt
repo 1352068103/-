@@ -39,21 +39,35 @@ private fun DrawScope.drawPaperCharacter(
     walkPhase: Float = 0f,
     attackPose: Boolean = false,
     catEars: Boolean = false,
-    eyeColor: Color = Color(0xFF493C3B)
+    eyeColor: Color = Color(0xFF493C3B),
+    actionPose: Int = 0,
+    variant: Int = 0
 ) {
     val s = scale
     val cx = x
     val cy = y
     // Soft ground shadow and tiny boots.
     drawOval(Color(0x550F1714), Offset(cx - 13f*s, cy + 15f*s), androidx.compose.ui.geometry.Size(26f*s, 6f*s))
-    val step = walkPhase * 2.2f * s
-    drawRoundRect(Color(0xFF24262A), Offset(cx - 8f*s - step, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
-    drawRoundRect(Color(0xFF24262A), Offset(cx + 2f*s + step, cy + 7f*s), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
-    // Paper-doll coat, arms and collar.
-    drawRoundRect(coat, Offset(cx - 9f*s, cy - 7f*s), androidx.compose.ui.geometry.Size(18f*s, 17f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
-    val armReach = if (attackPose) 8f*s else 0f
-    drawRoundRect(hair, Offset(cx - 13f*s - armReach * facing, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s + armReach, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
-    drawRoundRect(hair, Offset(cx + 7f*s, cy - 6f*s), androidx.compose.ui.geometry.Size(6f*s + armReach, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    val step = if (actionPose == 6) 0f else walkPhase * 2.2f * s
+    val restDrop = if (actionPose == 6) 3f*s else 0f
+    drawRoundRect(Color(0xFF24262A), Offset(cx - 8f*s - step, cy + 7f*s + restDrop), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    drawRoundRect(Color(0xFF24262A), Offset(cx + 2f*s + step, cy + 7f*s + restDrop), androidx.compose.ui.geometry.Size(6f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+    // Distinct work poses and animated tool gestures.
+    drawRoundRect(coat, Offset(cx - 9f*s, cy - 7f*s + restDrop), androidx.compose.ui.geometry.Size(18f*s, 17f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
+    val working = actionPose in 2..5
+    val swing = if (working && walkPhase >= 0f) 7f*s else if (working) -4f*s else 0f
+    val armReach = if (attackPose) 8f*s else if (working) 5f*s else 0f
+    drawRoundRect(hair, Offset(cx - 13f*s - (armReach + swing) * facing, cy - 6f*s + restDrop), androidx.compose.ui.geometry.Size(6f*s + armReach, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    drawRoundRect(hair, Offset(cx + 7f*s + swing, cy - 6f*s + restDrop), androidx.compose.ui.geometry.Size(6f*s + armReach, 14f*s), androidx.compose.ui.geometry.CornerRadius(3f*s))
+    if (working) {
+        val toolColor = Color(0xFFE5C17A)
+        drawLine(toolColor, Offset(cx + 11f*s + swing, cy - 4f*s), Offset(cx + 15f*s + swing, cy + 9f*s), 2f*s)
+        when (actionPose) {
+            2 -> drawLine(Color(0xFF7C9F55), Offset(cx + 11f*s + swing, cy - 5f*s), Offset(cx + 18f*s + swing, cy - 9f*s), 3f*s)
+            3, 5 -> drawRoundRect(Color(0xFF9A7650), Offset(cx + 12f*s + swing, cy - 8f*s), androidx.compose.ui.geometry.Size(8f*s, 5f*s), androidx.compose.ui.geometry.CornerRadius(1f*s))
+            4 -> drawCircle(Color(0xFFFFD36E), 3f*s, Offset(cx + 15f*s + swing, cy - 8f*s))
+        }
+    }
     drawRoundRect(Color(0xFFE8DCC8), Offset(cx - 4f*s, cy - 8f*s), androidx.compose.ui.geometry.Size(8f*s, 5f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
     // Oversized head, fringe and face details.
     drawCircle(Color(0xFFE8CDBB), 9f*s, Offset(cx, cy - 15f*s))
@@ -68,6 +82,15 @@ private fun DrawScope.drawPaperCharacter(
     drawRoundRect(Color(0xFFE8CDBB), Offset(cx - 7f*s, cy - 16f*s), androidx.compose.ui.geometry.Size(14f*s, 10f*s), androidx.compose.ui.geometry.CornerRadius(5f*s))
     drawCircle(hair, 3f*s, Offset(cx - 7f*s, cy - 20f*s))
     drawCircle(hair, 3f*s, Offset(cx + 7f*s, cy - 20f*s))
+    // Six stable identity accents: hair clips, headbands and ornaments.
+    when (variant % 6) {
+        0 -> drawRoundRect(Color(0xFFE8C56A), Offset(cx - 8f*s, cy - 25f*s), androidx.compose.ui.geometry.Size(5f*s, 2.5f*s), androidx.compose.ui.geometry.CornerRadius(1f*s))
+        1 -> drawRoundRect(Color(0xFFB8D9E8), Offset(cx + 5f*s, cy - 25f*s), androidx.compose.ui.geometry.Size(4f*s, 3f*s), androidx.compose.ui.geometry.CornerRadius(1f*s))
+        2 -> drawRoundRect(Color(0xFF9B7658), Offset(cx - 7f*s, cy - 25f*s), androidx.compose.ui.geometry.Size(14f*s, 3f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+        3 -> drawCircle(Color(0xFFD98B83), 2.5f*s, Offset(cx + 8f*s, cy - 23f*s))
+        4 -> drawRoundRect(Color(0xFFDAE6C7), Offset(cx - 2f*s, cy - 27f*s), androidx.compose.ui.geometry.Size(5f*s, 4f*s), androidx.compose.ui.geometry.CornerRadius(2f*s))
+        else -> drawRoundRect(Color(0xFF8A6C9F), Offset(cx - 9f*s, cy - 24f*s), androidx.compose.ui.geometry.Size(4f*s, 4f*s), androidx.compose.ui.geometry.CornerRadius(1f*s))
+    }
     if (zombie) {
         drawCircle(Color(0xFFE9F4A4), 1.7f*s, Offset(cx - 3f*s, cy - 15f*s))
         drawCircle(Color(0xFFE9F4A4), 1.7f*s, Offset(cx + 3f*s, cy - 15f*s))
@@ -211,7 +234,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
             npcConstruction?.let { site ->
                 val builderIndex = residents.indexOfFirst { it.id == site.builderId }
                 if (!night && builderIndex >= 0 && residents[builderIndex].onDuty && residents[builderIndex].hp > 0) {
-                    val progress = (site.progress + 0.0125f).coerceAtMost(1f)
+                    val builder = residents[builderIndex]
+                    val reachedSite = hypot(builder.x - site.x, builder.y - site.y) < 0.035f
+                    val progress = (site.progress + if (reachedSite) 0.0125f else 0f).coerceAtMost(1f)
                     if (progress >= 1f) {
                         npcHomes.add(SurvivorHome(site.x, site.y))
                         message = "🏡 \${residents[builderIndex].name}盖好了一间新小屋！居民们终于有新家啦。"
@@ -622,10 +647,35 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val rx = resident.x
                     val ry = resident.y
                     val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
-                    val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
-                    val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
+                    val homebound = night || !resident.onDuty || resident.hp <= 0 || resident.assignment < 0
+                    val builderAtWork = npcConstruction?.builderId == resident.id && !homebound
+                    val actionPose = when {
+                        resident.hp < 40 -> 7
+                        homebound -> 6
+                        builderAtWork -> 5
+                        resident.assignment == 0 -> 2
+                        resident.assignment == 1 -> 3
+                        resident.assignment == 2 -> 4
+                        else -> 1
+                    }
+                    val coat = when (resident.id % 6) {
+                        0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); 2 -> Color(0xFF536C8C)
+                        3 -> Color(0xFFD6A66D); 4 -> Color(0xFF9B789E); else -> Color(0xFFB87970)
+                    }
+                    val hair = when (resident.id % 6) {
+                        0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); 2 -> Color(0xFF34303A)
+                        3 -> Color(0xFF9A6245); 4 -> Color(0xFF3B3548); else -> Color(0xFFCEB77B)
+                    }
+                    val phase = if (actionPose in 2..5) if (elapsed % 4 < 2) -0.7f else 0.7f else if (elapsed % 2 == 0) -0.45f else 0.45f
                     if (resident.id == selectedResidentId) drawCircle(Color(0xFFFFD36E), 22f, Offset(w * rx, h * ry - 8f + bob), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f))
-                    drawPaperCharacter(x = w * rx, y = h * ry + bob, scale = 0.68f, coat = if (resident.name == "喵闹") Color(0xFF34313D) else coat, hair = if (resident.name == "喵闹") Color(0xFF171820) else hair, catEars = resident.name == "喵闹", eyeColor = if (resident.name == "喵闹") Color(0xFFE34D5B) else Color(0xFF493C3B))
+                    drawPaperCharacter(
+                        x = w * rx, y = h * ry + bob, scale = 0.68f,
+                        coat = if (resident.name == "喵闹") Color(0xFF34313D) else coat,
+                        hair = if (resident.name == "喵闹") Color(0xFF171820) else hair,
+                        catEars = resident.name == "喵闹", eyeColor = if (resident.name == "喵闹") Color(0xFFE34D5B) else Color(0xFF493C3B),
+                        actionPose = actionPose, variant = resident.id, walkPhase = phase,
+                        attackPose = resident.hp < 40
+                    )
                     val barWidth = 24f
                     drawRoundRect(Color(0xFF26352C), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     drawRoundRect(if (resident.hp < 40) Color(0xFFE56B5B) else Color(0xFF8ED081), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth * resident.hp / 100f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
