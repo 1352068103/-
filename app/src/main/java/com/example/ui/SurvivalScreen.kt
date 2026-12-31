@@ -7,6 +7,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -191,11 +192,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
             }
             // Each living specialist contributes to the safehouse.
-            val doctorPower = residents.filter { it.role == 0 && it.hp > 0 }.sumOf { it.level + it.gear + it.skill }
-            val engineerPower = residents.filter { it.role == 1 && it.hp > 0 }.sumOf { it.level + it.gear }
-            val guardPower = residents.filter { it.role == 2 && it.hp > 0 }.sumOf { it.level + it.gear }
-            if (hp > 0 && elapsed % 6 == 0 && hp < 100 && doctorPower > 0) hp = (hp + doctorPower.coerceAtMost(5)).coerceAtMost(100)
-            if (baseHp > 0 && elapsed % 8 == 0 && baseHp < 100 && engineerPower > 0) baseHp = (baseHp + engineerPower.coerceAtMost(5)).coerceAtMost(100)
+            val doctorPower = residents.filter { it.role == 0 && it.hp > 0 }.sumOf { (it.level + it.gear + it.skill * 2) * it.hp / 100f }
+            val engineerPower = residents.filter { it.role == 1 && it.hp > 0 }.sumOf { (it.level + it.gear + it.skill * 2) * it.hp / 100f }
+            val guardPower = residents.filter { it.role == 2 && it.hp > 0 }.sumOf { (it.level + it.gear + it.skill) * it.hp / 100f }
+            if (hp > 0 && elapsed % 6 == 0 && hp < 100 && doctorPower > 0) hp = (hp + doctorPower.toInt().coerceAtMost(7)).coerceAtMost(100)
+            if (baseHp > 0 && elapsed % 8 == 0 && baseHp < 100 && engineerPower > 0) baseHp = (baseHp + engineerPower.toInt().coerceAtMost(7)).coerceAtMost(100)
             if (baseHp > 0 && elapsed % 2 == 0 && guardPower > 0) {
                 val guardTarget = zombies.minByOrNull { hypot(it.x - 0.5f, it.y - 0.5f) }
                 if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < 0.38f) guardTarget.hp -= guardPower * 0.22f
@@ -339,8 +340,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
 
     fun restResident() {
-        val index = residents.indices.minByOrNull { residents[it].hp }
-        if (index == null || residents[index].hp >= 100) { message = "所有居民状态良好，无需休养。"; return }
+        val index = residents.indexOfFirst { it.id == selectedResidentId }
+        if (index < 0 || residents[index].hp >= 100) { message = "选中的居民状态良好，无需休养。"; return }
         if (medkits <= 0) { message = "急救包不足，无法安排居民休养！"; return }
         val resident = residents[index]
         medkits--
@@ -449,7 +450,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
                     val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
                     val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
+                    if (resident.id == selectedResidentId) drawCircle(Color(0xFFFFD36E), 22f, Offset(w * rx, h * ry - 8f + bob), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f))
                     drawPaperCharacter(x = w * rx, y = h * ry + bob, scale = 0.68f, coat = coat, hair = hair)
+                    val barWidth = 24f
+                    drawRoundRect(Color(0xFF26352C), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    drawRoundRect(if (resident.hp < 40) Color(0xFFE56B5B) else Color(0xFF8ED081), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth * resident.hp / 100f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 3f, Offset(w * rx, h * ry - 28f + bob))
                 }
                 places.forEach { place ->
@@ -509,7 +514,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (selectedResident != null) {
                 val roleName = when (selectedResident.role) { 0 -> "医生"; 1 -> "工程师"; else -> "守卫" }
                 val skillName = when (selectedResident.role) { 0 -> "急救专精"; 1 -> "精密维修"; else -> "战术压制" }
-                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                Text("📋 ${selectedResident.name}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜岗位效率 ${selectedResident.hp}%", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(onClick = ::restResident, modifier = Modifier.weight(1f), enabled = medkits > 0 && selectedResident.hp < 100) { Text("🩹 休养") }
                     Button(onClick = ::trainSelectedResident, modifier = Modifier.weight(1f), enabled = scrap >= 10 && selectedResident.level < 5) { Text("⭐ 训练") }
