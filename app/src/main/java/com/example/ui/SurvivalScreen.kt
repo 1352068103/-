@@ -66,7 +66,7 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球")
+private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球", val assignment: Int = -1)
 private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
 private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星")
 private val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")
@@ -106,6 +106,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
     val residentCapacity = 10 + dormLevel * 2
+    val farmWorkers = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
+    val workshopWorkers = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
+    val cafeteriaWorkers = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
     val selectedResident = residents.firstOrNull { it.id == selectedResidentId } ?: residents.firstOrNull()
     val walls = remember { mutableStateListOf<SurvivorWall>() }
     var turretCount by remember { mutableIntStateOf(0) }
@@ -545,6 +548,22 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 drawRoundRect(Color(0xFF8B7356), Offset(w * 0.29f, h * 0.30f), androidx.compose.ui.geometry.Size(w * 0.42f, h * 0.40f), androidx.compose.ui.geometry.CornerRadius(18f))
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
+                // Built settlement facilities are visible directly on the map.
+                fun hut(cx: Float, cy: Float, tint: Color, level: Int, field: Boolean = false) {
+                    if (level <= 0) return
+                    val x = w * cx; val y = h * cy
+                    drawRoundRect(Color(0xFF463A31), Offset(x - 18f, y - 7f), androidx.compose.ui.geometry.Size(36f, 25f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    drawRoundRect(tint, Offset(x - 15f, y - 10f), androidx.compose.ui.geometry.Size(30f, 21f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    val roof = Path().apply { moveTo(x - 20f, y - 9f); lineTo(x, y - 25f); lineTo(x + 20f, y - 9f); close() }
+                    drawPath(roof, Color(0xFF8B5544))
+                    drawRoundRect(Color(0xFF463A31), Offset(x - 4f, y + 1f), androidx.compose.ui.geometry.Size(8f, 11f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    if (field) repeat(3) { n -> drawLine(Color(0xFF9ACB78), Offset(x - 12f + n * 12f, y + 17f), Offset(x - 12f + n * 12f, y + 24f), 3f) }
+                    drawCircle(Color.White, 2.5f + level, Offset(x + 12f, y - 17f))
+                }
+                hut(0.22f, 0.22f, Color(0xFFB99B79), dormLevel)
+                hut(0.78f, 0.22f, Color(0xFF7FA66B), farmLevel, true)
+                hut(0.22f, 0.84f, Color(0xFF718B9A), workshopLevel)
+                hut(0.78f, 0.84f, Color(0xFFD6A66D), cafeteriaLevel)
                 // Recruitable residents gather around the safehouse.
                 residents.forEachIndexed { index, resident ->
                     val positions = listOf(0.435f to 0.49f, 0.565f to 0.49f, 0.50f to 0.72f, 0.38f to 0.68f, 0.62f to 0.68f, 0.50f to 0.82f)
@@ -633,6 +652,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     else -> "每级技能：扩大守卫巡逻范围并提高伤害"
                 }
                 Text(skillEffect, color = Color(0xFFB9D7E8))
+                Text("🏡 工作分配：${when (selectedResident.assignment) { 0 -> "农场"; 1 -> "工坊"; 2 -> "食堂"; else -> "自由活动" }}", color = Color(0xFFD4E0C9), fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("🌱 农场" to 0, "⚒️ 工坊" to 1, "🍲 食堂" to 2, "🏡 休息" to -1).forEach { (label, job) ->
+                        Button(onClick = { val index = residents.indexOfFirst { it.id == selectedResident.id }; if (index >= 0) residents[index] = residents[index].copy(assignment = job); message = "工作安排已更新。" }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (selectedResident.assignment == job) Color(0xFF9B7545) else Color(0xFF53645B))) { Text(label) }
+                    }
+                }
+                Text("在岗加成：农场 ${farmWorkers} 人 · 工坊 ${workshopWorkers} 人 · 食堂 ${cafeteriaWorkers} 人", color = Color(0xFFB9D7E8))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(onClick = ::toggleResidentDuty, modifier = Modifier.weight(1f), enabled = selectedResident.onDuty || selectedResident.hp >= 40) { Text(if (selectedResident.onDuty) "🛏️ 安排休养" else "🫡 返回岗位") }
                     Button(onClick = ::restResident, modifier = Modifier.weight(1f), enabled = medkits > 0 && selectedResident.hp < 100) { Text("🩹 急救治疗") }
