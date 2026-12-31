@@ -21,7 +21,6 @@ import com.example.game.FarmPlot
 import com.example.game.FarmSimulation
 import com.example.game.CropStage
 import com.example.game.ColonyRecipes
-import com.example.game.RecipeSimulation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -113,7 +112,7 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private enum class ResidentAction { IDLE, WALK, FARM, CRAFT, COOK, BUILD, REST, INJURED }
+private enum class ResidentAction { IDLE, WALK, HAUL, FARM, CRAFT, COOK, BUILD, REST, INJURED }
 private data class SurvivorResident(
     val id: Int, val name: String, val role: Int,
     val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0,
@@ -232,6 +231,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var farmLevel by remember { mutableIntStateOf(0) }
     val farmPlots = remember { mutableStateListOf<FarmPlot>() }
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
+    val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
     var workshopLevel by remember { mutableIntStateOf(0) }
     var cafeteriaLevel by remember { mutableIntStateOf(0) }
     val residentCapacity = 10 + dormLevel * 2
@@ -400,13 +400,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val farmSpot = (0.16f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
                 val workshopSpot = (0.43f + workColumn * 0.03f) to (0.16f + workRow * 0.035f)
                 val kitchenSpot = (0.70f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
+                val stockpileSpot = (0.45f + workColumn * 0.025f) to (0.68f + workRow * 0.025f)
+                val carryingIngredients = kitchenCargo.containsKey(resident.id)
                 val injured = resident.hp in 1..39
                 val target = when {
                     night || !resident.onDuty || injured || resident.hp <= 0 -> homeX to homeY
                     site?.builderId == resident.id -> site.x to site.y
                     resident.assignment == 0 -> farmSpot
                     resident.assignment == 1 -> workshopSpot
-                    resident.assignment == 2 -> kitchenSpot
+                    resident.assignment == 2 -> if (carryingIngredients) kitchenSpot else stockpileSpot
                     else -> homeX to homeY
                 }
                 val dx = target.first - resident.x
@@ -415,7 +417,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val action = when {
                     resident.hp <= 0 || injured -> ResidentAction.INJURED
                     night || !resident.onDuty -> ResidentAction.REST
-                    moving -> ResidentAction.WALK
+                    moving -> if (resident.assignment == 2 && carryingIngredients) ResidentAction.HAUL else ResidentAction.WALK
                     site?.builderId == resident.id -> ResidentAction.BUILD
                     resident.assignment == 0 -> ResidentAction.FARM
                     resident.assignment == 1 -> ResidentAction.CRAFT
@@ -434,28 +436,40 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     facing = facing
                 )
             }
-            // Kitchen workers cook only after physically reaching their assigned station.
-            // Progress pauses at night and waits safely when ingredients run out.
+            // Kitchen workers collect real ingredients from the shared stockpile,
+            // carry them to the kitchen, then cook. Unused cargo is returned on reassignment.
             residents.forEachIndexed { index, resident ->
-                if (resident.assignment != 2) {
+                if (resident.assignment != 2 || cafeteriaLevel <= 0) {
+                    kitchenCargo.remove(resident.id)?.let { cargo -> colonyInventory = colonyInventory.add(cargo) }
                     kitchenProgress.remove(resident.id)
-                } else if (!night && resident.onDuty && resident.hp >= 40 && cafeteriaLevel > 0) {
+                } else if (!night && resident.onDuty && resident.hp >= 40) {
                     val workColumn = index % 5
                     val workRow = index / 5
                     val kitchenX = 0.70f + workColumn * 0.03f
                     val kitchenY = 0.44f + workRow * 0.04f
-                    val arrived = hypot(resident.x - kitchenX, resident.y - kitchenY) < 0.018f
-                    if (arrived && colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients)) {
-                        val progress = ((kitchenProgress[resident.id] ?: 0f) + 0.08f).coerceAtMost(1f)
-                        kitchenProgress[resident.id] = progress
-                        if (progress >= 1f) {
-                            val meal = RecipeSimulation.cook(
-                                ColonyRecipes.SIMPLE_MEAL, colonyInventory, cafeteriaLevel
-                            )
-                            if (meal != null) {
-                                colonyInventory = meal.inventory
+                    val stockpileX = 0.45f + workColumn * 0.025f
+                    val stockpileY = 0.68f + workRow * 0.025f
+                    val cargo = kitchenCargo[resident.id]
+                    if (cargo == null) {
+                        val atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f
+                        if (atStockpile && colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients)) {
+                            val reserved = colonyInventory.consume(ColonyRecipes.SIMPLE_MEAL.ingredients)
+                            if (reserved != null) {
+                                colonyInventory = reserved
+                                kitchenCargo[resident.id] = ColonyRecipes.SIMPLE_MEAL.ingredients
+                                message = "📦 ${resident.name}从公共储料点领走了烹饪食材。"
+                            }
+                        }
+                    } else {
+                        val atKitchen = hypot(resident.x - kitchenX, resident.y - kitchenY) < 0.018f
+                        if (atKitchen) {
+                            val progress = ((kitchenProgress[resident.id] ?: 0f) + 0.08f).coerceAtMost(1f)
+                            kitchenProgress[resident.id] = progress
+                            if (progress >= 1f) {
+                                colonyInventory = colonyInventory.add(ColonyRecipes.SIMPLE_MEAL.products)
+                                kitchenCargo.remove(resident.id)
                                 kitchenProgress[resident.id] = 0f
-                                message = "🍲 ${resident.name}完成了一锅简易餐！食材已扣除，熟食入库。"
+                                message = "🍲 ${resident.name}完成了一锅简易餐！携带的食材已加工，熟食入库。"
                             }
                         }
                     }
@@ -878,6 +892,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 hut(0.22f, 0.84f, workshopLevel, "buildings_and_turrets_011.png")
                 hut(0.78f, 0.84f, cafeteriaLevel, "buildings_and_turrets_010.png", w * 0.17f, h * 0.15f)
+                // Shared stockpile pickup point for kitchen ingredient runs.
+                drawRoundRect(Color(0xFF795B3D), Offset(w * 0.50f - 10f, h * 0.70f - 7f), androidx.compose.ui.geometry.Size(20f, 14f), androidx.compose.ui.geometry.CornerRadius(2f))
+                drawLine(Color(0xFFE8C58A), Offset(w * 0.50f - 7f, h * 0.70f - 4f), Offset(w * 0.50f + 7f, h * 0.70f + 4f), 1.5f)
+                drawLine(Color(0xFFE8C58A), Offset(w * 0.50f + 7f, h * 0.70f - 4f), Offset(w * 0.50f - 7f, h * 0.70f + 4f), 1.5f)
                 // Residents render at their simulated, smoothly moving positions.
                 npcConstruction?.let { site ->
                     val sx = w * site.x; val sy = h * site.y
@@ -890,7 +908,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val rx = resident.x
                     val ry = resident.y
                     val bob = when (resident.action) {
-                        ResidentAction.WALK -> if ((elapsed + index) % 2 == 0) -2.5f else 2.5f
+                        ResidentAction.WALK, ResidentAction.HAUL -> if ((elapsed + index) % 2 == 0) -2.5f else 2.5f
                         ResidentAction.FARM, ResidentAction.CRAFT, ResidentAction.COOK, ResidentAction.BUILD -> if ((elapsed + index) % 4 < 2) -1.2f else 1.2f
                         ResidentAction.REST, ResidentAction.INJURED -> 0f
                         else -> if ((elapsed + index) % 2 == 0) 0f else 1f
@@ -903,7 +921,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         ResidentAction.FARM -> 2
                         ResidentAction.CRAFT -> 3
                         ResidentAction.COOK -> 4
-                        ResidentAction.WALK -> 1
+                        ResidentAction.WALK, ResidentAction.HAUL -> 1
                         ResidentAction.IDLE -> 0
                     }
                     val coat = when (resident.id % 6) {
@@ -933,7 +951,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         // The named resident portrait stays identity-stable while its size and
                         // foot-anchored bob react to the same simulation action state.
                         val portraitHeight = when (resident.action) {
-                            ResidentAction.WALK -> if ((elapsed + index) % 2 == 0) 64 else 61
+                            ResidentAction.WALK, ResidentAction.HAUL -> if ((elapsed + index) % 2 == 0) 64 else 61
                             ResidentAction.FARM, ResidentAction.CRAFT, ResidentAction.COOK, ResidentAction.BUILD -> if ((elapsed + index) % 4 < 2) 64 else 61
                             ResidentAction.REST -> 59
                             ResidentAction.INJURED -> 57
@@ -989,6 +1007,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     drawRoundRect(Color(0xFF26352C), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     drawRoundRect(if (resident.hp < 40) Color(0xFFE56B5B) else Color(0xFF8ED081), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth * resident.hp / 100f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     if (resident.hp < 40) drawCircle(Color(0xFFE56B5B), 3f, Offset(w * rx, h * ry - 28f + bob))
+                    if (kitchenCargo.containsKey(resident.id)) {
+                        val cargoX = w * rx + 11f * resident.facing
+                        drawRoundRect(Color(0xFFB88B54), Offset(cargoX - 4f, h * ry - 17f + bob), androidx.compose.ui.geometry.Size(8f, 7f), androidx.compose.ui.geometry.CornerRadius(1f))
+                        drawLine(Color(0xFFFFE0A0), Offset(cargoX - 3f, h * ry - 15f + bob), Offset(cargoX + 3f, h * ry - 12f + bob), 1f)
+                    }
                     if (resident.action == ResidentAction.COOK) {
                         val cooking = kitchenProgress[resident.id] ?: 0f
                         val cookY = h * ry - 23f + bob
@@ -1074,9 +1097,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val kitchenStatus = residents.filter { it.assignment == 2 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
                     val progress = kitchenProgress[worker.id] ?: 0f
                     when {
-                        !colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients) -> "${worker.name} 等待食材"
-                        worker.action == ResidentAction.COOK -> "${worker.name} 烹饪 ${(progress * 100).toInt()}%"
-                        else -> "${worker.name} 前往厨房"
+                        kitchenCargo.containsKey(worker.id) && worker.action == ResidentAction.HAUL -> "${worker.name} 搬运食材"
+                        kitchenCargo.containsKey(worker.id) && worker.action == ResidentAction.COOK -> "${worker.name} 烹饪 ${(progress * 100).toInt()}%"
+                        !kitchenCargo.containsKey(worker.id) && !colonyInventory.canAfford(ColonyRecipes.SIMPLE_MEAL.ingredients) -> "${worker.name} 等待食材"
+                        else -> "${worker.name} 前往储料点"
                     }
                 }
                 Text("🍲 厨房进度：$kitchenStatus", color = Color(0xFFFFD18A))
@@ -1097,6 +1121,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     ResidentAction.INJURED -> "受伤休养中"
                     ResidentAction.REST -> if (night) "回家休息" else "安排休养"
                     ResidentAction.WALK -> "前往工作地点"
+                    ResidentAction.HAUL -> "搬运烹饪食材"
                     ResidentAction.BUILD -> "建造小屋"
                     ResidentAction.FARM -> "种田"
                     ResidentAction.CRAFT -> "制作装备"
@@ -1129,7 +1154,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 3, ColonyItem.WATER to 12)); farmPlots.clear(); kitchenProgress.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 3, ColonyItem.WATER to 12)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
