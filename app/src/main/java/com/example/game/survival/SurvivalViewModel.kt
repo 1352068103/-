@@ -1,6 +1,8 @@
 package com.example.game.survival
 
 import androidx.lifecycle.ViewModel
+import com.example.game.ColonyInventory
+import com.example.game.CropType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +26,29 @@ internal class SurvivalViewModel : ViewModel() {
         val result = SurvivalSimulation.advanceConstruction(_state.value, isNight, residents)
         _state.value = result.state
         return result.message
+    }
+
+    fun ensureFarmPlots(desiredCount: Int): List<com.example.game.FarmPlot> {
+        _state.value = SurvivalSimulation.ensureFarmPlots(_state.value, desiredCount)
+        return _state.value.farmPlots
+    }
+
+    fun workFarmPlot(
+        plotId: String,
+        inventory: ColonyInventory,
+        selectedCropType: CropType,
+        day: Int,
+        mutationRoll: Float
+    ): ResidentFarmWorkResult? {
+        val result = SurvivalSimulation.workFarmPlot(
+            _state.value, plotId, inventory, selectedCropType, day, mutationRoll
+        ) ?: return null
+        _state.value = result.state
+        return result.work
+    }
+
+    fun resetFarm() {
+        _state.value = _state.value.copy(farmPlots = emptyList(), farmLastWorkedDay = emptyMap())
     }
 
     fun resetConstruction() {

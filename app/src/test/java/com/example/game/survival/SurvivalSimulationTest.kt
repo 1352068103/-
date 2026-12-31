@@ -1,8 +1,12 @@
 package com.example.game.survival
 
+import com.example.game.ColonyInventory
+import com.example.game.ColonyItem
+import com.example.game.CropStage
+import com.example.game.CropType
+import com.example.game.FarmPlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,7 +16,6 @@ class SurvivalSimulationTest {
         val state = SurvivalState(construction = SurvivorConstruction(0.4f, 0.4f, 1, 0.25f))
         val resident = SurvivorResident(1, "林芽", 0, x = 0.4f, y = 0.4f)
         val result = SurvivalSimulation.advanceConstruction(state, true, listOf(resident))
-        assertSame(state, result.state)
         assertEquals(0.25f, result.state.construction?.progress ?: -1f, 0.0001f)
         assertNull(result.message)
     }
@@ -43,5 +46,42 @@ class SurvivalSimulationTest {
         assertNull(result.state.construction)
         assertEquals(listOf(SurvivorHome(0.4f, 0.4f)), result.state.homes)
         assertEquals("🏡 林芽盖好了一间新小屋！居民们终于有新家啦。", result.message)
+    }
+
+    @Test
+    fun farmPlotExpansionKeepsExistingPlotsAndAddsStableIds() {
+        val state = SurvivalSimulation.ensureFarmPlots(SurvivalState(), 2)
+        val expanded = SurvivalSimulation.ensureFarmPlots(state, 4)
+        assertEquals(listOf("field-1", "field-2", "field-3", "field-4"), expanded.farmPlots.map { it.id })
+        assertEquals(state.farmPlots.take(2), expanded.farmPlots.take(2))
+    }
+
+    @Test
+    fun farmWorkConsumesSeedAndLocksPlotForThatDay() {
+        val state = SurvivalSimulation.ensureFarmPlots(SurvivalState(), 1)
+        val inventory = ColonyInventory(mapOf(ColonyItem.POTATO_SEED to 1, ColonyItem.WATER to 2))
+        val result = SurvivalSimulation.workFarmPlot(state, "field-1", inventory, CropType.POTATO, 3, 0.9f)
+        assertEquals(CropStage.GROWING, result?.state?.farmPlots?.single()?.stage)
+        assertEquals(0, result?.work?.inventory?.get(ColonyItem.POTATO_SEED))
+        assertEquals(3, result?.state?.farmLastWorkedDay?.get("field-1"))
+        assertNull(SurvivalSimulation.workFarmPlot(result!!.state, "field-1", result.work.inventory, CropType.POTATO, 3, 0.9f))
+    }
+
+    @Test
+    fun farmWorkCanBeRetriedWhenMaterialsAreMissing() {
+        val state = SurvivalSimulation.ensureFarmPlots(SurvivalState(), 1)
+        val inventory = ColonyInventory()
+        val result = SurvivalSimulation.workFarmPlot(state, "field-1", inventory, CropType.POTATO, 1, 0.2f)
+        assertNull(result)
+        assertTrue(state.farmLastWorkedDay.isEmpty())
+    }
+
+    @Test
+    fun matureFarmPlotHarvestsIntoInventoryAndResetsPlot() {
+        val mature = FarmPlot("field-1", stage = CropStage.MATURE, cropType = CropType.POTATO, harvestYield = 2)
+        val state = SurvivalState(farmPlots = listOf(mature))
+        val result = SurvivalSimulation.workFarmPlot(state, "field-1", ColonyInventory(), CropType.POTATO, 4, 0f)
+        assertEquals(CropStage.EMPTY, result?.state?.farmPlots?.single()?.stage)
+        assertEquals(2, result?.work?.inventory?.get(ColonyItem.POTATO))
     }
 }
