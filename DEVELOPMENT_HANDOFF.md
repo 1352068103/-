@@ -455,3 +455,13 @@
 - `f6cc94a` 的主代码 Kotlin 编译通过，但单元测试编译失败：测试引用了嵌套在 `SurvivalSimulation` 内部的 `KitchenEvent`，漏写限定名。
 - 已将测试中的 4 处引用修正为 `SurvivalSimulation.KitchenEvent`。本次仅修复测试可见性名称，不改模拟逻辑。
 - CI #331 的 APK job 因 Unit tests 失败而跳过；本次修复后必须重新确认 Unit tests 与 APK job。
+
+
+### 2027-01-01：生存模拟解耦第四段接线：工坊订单状态
+
+- CI #332（run `53052376899`）已通过：Unit tests 与 Build and upload APK 均 success；对应提交 `1954e010b76ef096e64da4f11b74c1e484b26e6b`。
+- 将工坊订单 Map 从 SurvivalScreen 的 Compose mutableStateMap 迁入 SurvivalState，由 SurvivalViewModel 调用 SurvivalSimulation.workWorkshop 统一提交订单状态与库存结果。
+- 保留现有 ResidentWorkshopSystem 的配方选择、材料预留/退款、工作台进度、装备产出、等级限制、夜间暂停和所有坐标/距离阈值；屏幕只保留居民站位判断与原提示文案。
+- 增加 4 项状态接线测试，覆盖取料扣料并保存订单、夜间保留订单、完成入库并清单、换岗退还材料。
+- 修正厨房完成事件：模拟结果明确返回被锁定菜谱 ID，避免 UI 在订单删除后错误读取当前选择菜谱；移除重构期间误加的“厨房订单取消”提示，恢复原有无提示行为。
+- 本轮等待 Actions 的 Unit tests 与 Debug APK 构建；未进行 Android 实机验证。500ms 主循环仍未整体迁出，任务 1 继续标记为进行中。

@@ -12,6 +12,63 @@ import org.junit.Test
 
 class SurvivalSimulationTest {
     @Test
+    fun workshopOrderIsStoredInSimulationStateAfterMaterialPickup() {
+        val inventory = ColonyInventory(mapOf(ColonyItem.SCRAP to 4, ColonyItem.CLOTH to 1))
+        val result = SurvivalSimulation.workWorkshop(
+            SurvivalState(), 9, inventory, 1, true, false, true, false
+        )
+        assertEquals(0, result.inventory[ColonyItem.SCRAP])
+        assertEquals(0, result.inventory[ColonyItem.CLOTH])
+        assertEquals(ResidentWorkshopEvent.MATERIALS_COLLECTED, result.event)
+        assertEquals(ColonyEquipmentRecipes.BASIC_GEAR, result.state.workshopOrders[9]?.recipe)
+    }
+
+    @Test
+    fun workshopNightPausePreservesOrderAndInventory() {
+        val order = ResidentWorkshopOrder(
+            ColonyEquipmentRecipes.BASIC_GEAR,
+            ColonyEquipmentRecipes.BASIC_GEAR.ingredients,
+            0.4f
+        )
+        val state = SurvivalState(workshopOrders = mapOf(9 to order))
+        val inventory = ColonyInventory(mapOf(ColonyItem.WOOD to 2))
+        val result = SurvivalSimulation.workWorkshop(state, 9, inventory, 1, true, true, false, true)
+        assertEquals(order, result.state.workshopOrders[9])
+        assertEquals(inventory, result.inventory)
+        assertEquals(ResidentWorkshopEvent.NONE, result.event)
+    }
+
+    @Test
+    fun workshopCompletionStoresEquipmentAndRemovesOrder() {
+        val order = ResidentWorkshopOrder(
+            ColonyEquipmentRecipes.BASIC_GEAR,
+            ColonyEquipmentRecipes.BASIC_GEAR.ingredients,
+            0.98f
+        )
+        val state = SurvivalState(workshopOrders = mapOf(9 to order))
+        val result = SurvivalSimulation.workWorkshop(state, 9, ColonyInventory(), 1, true, false, false, true)
+        assertTrue(result.state.workshopOrders.isEmpty())
+        assertEquals(1, result.inventory[ColonyItem.BASIC_EQUIPMENT])
+        assertEquals(ResidentWorkshopEvent.CRAFTED, result.event)
+        assertEquals(order, result.previousOrder)
+    }
+
+    @Test
+    fun workshopReassignmentRefundsCargoAndRemovesOrder() {
+        val order = ResidentWorkshopOrder(
+            ColonyEquipmentRecipes.BASIC_GEAR,
+            ColonyEquipmentRecipes.BASIC_GEAR.ingredients,
+            0.6f
+        )
+        val state = SurvivalState(workshopOrders = mapOf(9 to order))
+        val result = SurvivalSimulation.workWorkshop(state, 9, ColonyInventory(), 1, false, false, false, false)
+        assertTrue(result.state.workshopOrders.isEmpty())
+        assertEquals(4, result.inventory[ColonyItem.SCRAP])
+        assertEquals(1, result.inventory[ColonyItem.CLOTH])
+        assertEquals(ResidentWorkshopEvent.MATERIALS_RETURNED, result.event)
+    }
+
+    @Test
     fun constructionDoesNotProgressAtNight() {
         val state = SurvivalState(construction = SurvivorConstruction(0.4f, 0.4f, 1, 0.25f))
         val resident = SurvivorResident(1, "林芽", 0, x = 0.4f, y = 0.4f)
@@ -122,6 +179,18 @@ class SurvivalSimulationTest {
         assertEquals(order, injured.order)
         assertEquals(0.4f, atNight.order?.progress ?: -1f, 0.0001f)
         assertEquals(0.4f, injured.order?.progress ?: -1f, 0.0001f)
+    }
+
+    @Test
+    fun kitchenCompletionReturnsTheLockedRecipeIdForOriginalMessage() {
+        val recipe = ColonyRecipes.SOY_MILK
+        val order = ResidentKitchenOrder(recipe, recipe.ingredients, 0.96f)
+        val state = SurvivalState(kitchenOrders = mapOf(7 to order))
+        val result = SurvivalSimulation.workKitchen(
+            state, 7, ColonyInventory(), ColonyRecipes.SIMPLE_MEAL,
+            1, true, true, false, false, true
+        )
+        assertEquals(recipe.id, result.completedRecipeId)
     }
 
     @Test

@@ -26,7 +26,16 @@ internal object SurvivalSimulation {
         val state: SurvivalState,
         val inventory: ColonyInventory,
         val order: ResidentKitchenOrder?,
-        val event: KitchenEvent
+        val event: KitchenEvent,
+        val completedRecipeId: String? = null
+    )
+
+    internal data class WorkshopTickResult(
+        val state: SurvivalState,
+        val inventory: ColonyInventory,
+        val order: ResidentWorkshopOrder?,
+        val previousOrder: ResidentWorkshopOrder?,
+        val event: ResidentWorkshopEvent
     )
 
     internal enum class KitchenEvent {
@@ -34,6 +43,40 @@ internal object SurvivalSimulation {
     }
 
 
+
+    fun workWorkshop(
+        state: SurvivalState,
+        residentId: Int,
+        inventory: ColonyInventory,
+        workshopLevel: Int,
+        enabled: Boolean,
+        night: Boolean,
+        atStockpile: Boolean,
+        atBench: Boolean
+    ): WorkshopTickResult {
+        val previousOrder = state.workshopOrders[residentId]
+        val result = ResidentWorkshopSystem.workAtPosition(
+            order = previousOrder,
+            inventory = inventory,
+            workshopLevel = workshopLevel,
+            enabled = enabled,
+            night = night,
+            atStockpile = atStockpile,
+            atBench = atBench
+        )
+        val orders = if (result.order == null) {
+            state.workshopOrders - residentId
+        } else {
+            state.workshopOrders + (residentId to result.order)
+        }
+        return WorkshopTickResult(
+            state = state.copy(workshopOrders = orders),
+            inventory = result.inventory,
+            order = result.order,
+            previousOrder = previousOrder,
+            event = result.event
+        )
+    }
 
     fun workKitchen(
         state: SurvivalState,
@@ -89,7 +132,8 @@ internal object SurvivalSimulation {
             state.copy(kitchenOrders = state.kitchenOrders - residentId),
             inventory.add(order.recipe.products),
             null,
-            KitchenEvent.COOKED
+            KitchenEvent.COOKED,
+            order.recipe.id
         )
     }
 

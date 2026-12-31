@@ -49,6 +49,23 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
 
+    fun workWorkshop(
+        residentId: Int,
+        inventory: ColonyInventory,
+        workshopLevel: Int,
+        enabled: Boolean,
+        night: Boolean,
+        atStockpile: Boolean,
+        atBench: Boolean
+    ): SurvivalSimulation.WorkshopTickResult {
+        val result = SurvivalSimulation.workWorkshop(
+            _state.value, residentId, inventory, workshopLevel,
+            enabled, night, atStockpile, atBench
+        )
+        _state.value = result.state
+        return result
+    }
+
     fun workKitchen(
         residentId: Int,
         inventory: ColonyInventory,
@@ -70,6 +87,10 @@ internal class SurvivalViewModel : ViewModel() {
 
     fun resetKitchen() {
         _state.value = _state.value.copy(kitchenOrders = emptyMap())
+    }
+
+    fun resetWorkshop() {
+        _state.value = _state.value.copy(workshopOrders = emptyMap())
     }
 
     fun resetFarm() {
