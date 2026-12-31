@@ -106,7 +106,15 @@ private fun DrawScope.drawPaperCharacter(
     }
 }
  
-private data class SurvivorResident(val id: Int, val name: String, val role: Int, val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0, val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0, val origin: String = "地球", val assignment: Int = -1, val x: Float = 0.5f, val y: Float = 0.55f)
+private enum class ResidentAction { IDLE, WALK, FARM, CRAFT, COOK, BUILD, REST, INJURED }
+private data class SurvivorResident(
+    val id: Int, val name: String, val role: Int,
+    val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0,
+    val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0,
+    val origin: String = "地球", val assignment: Int = -1,
+    val x: Float = 0.5f, val y: Float = 0.55f,
+    val action: ResidentAction = ResidentAction.IDLE, val facing: Float = 1f
+)
 private data class SurvivorConstruction(val x: Float, val y: Float, val builderId: Int, val progress: Float = 0f)
 private data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
 private val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹", "库梨")
@@ -274,20 +282,44 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val farmSpot = (0.16f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
                 val workshopSpot = (0.43f + workColumn * 0.03f) to (0.16f + workRow * 0.035f)
                 val kitchenSpot = (0.70f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
+                val injured = resident.hp in 1..39
                 val target = when {
-                    night || !resident.onDuty || resident.hp <= 0 -> homeX to homeY
+                    night || !resident.onDuty || injured || resident.hp <= 0 -> homeX to homeY
                     site?.builderId == resident.id -> site.x to site.y
                     resident.assignment == 0 -> farmSpot
                     resident.assignment == 1 -> workshopSpot
                     resident.assignment == 2 -> kitchenSpot
                     else -> homeX to homeY
                 }
-                residents[index] = resident.copy(x = resident.x + (target.first - resident.x) * 0.16f, y = resident.y + (target.second - resident.y) * 0.16f)
+                val dx = target.first - resident.x
+                val dy = target.second - resident.y
+                val moving = hypot(dx, dy) > 0.018f
+                val action = when {
+                    resident.hp <= 0 || injured -> ResidentAction.INJURED
+                    night || !resident.onDuty -> ResidentAction.REST
+                    moving -> ResidentAction.WALK
+                    site?.builderId == resident.id -> ResidentAction.BUILD
+                    resident.assignment == 0 -> ResidentAction.FARM
+                    resident.assignment == 1 -> ResidentAction.CRAFT
+                    resident.assignment == 2 -> ResidentAction.COOK
+                    else -> ResidentAction.IDLE
+                }
+                val facing = when {
+                    dx > 0.002f -> 1f
+                    dx < -0.002f -> -1f
+                    else -> resident.facing
+                }
+                residents[index] = resident.copy(
+                    x = resident.x + dx * 0.16f,
+                    y = resident.y + dy * 0.16f,
+                    action = action,
+                    facing = facing
+                )
             }
             // Work progresses in daylight; resting or injured builders pause construction.
             npcConstruction?.let { site ->
                 val builderIndex = residents.indexOfFirst { it.id == site.builderId }
-                if (!night && builderIndex >= 0 && residents[builderIndex].onDuty && residents[builderIndex].hp > 0) {
+                if (!night && builderIndex >= 0 && residents[builderIndex].onDuty && residents[builderIndex].hp >= 40) {
                     val builder = residents[builderIndex]
                     val reachedSite = hypot(builder.x - site.x, builder.y - site.y) < 0.035f
                     val progress = (site.progress + if (reachedSite) 0.0125f else 0f).coerceAtMost(1f)
@@ -329,7 +361,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (!night && elapsed % 8 == 0) {
                 residents.indices.forEach { index ->
                     val resident = residents[index]
-                    if (resident.hp < 100) residents[index] = resident.copy(hp = (resident.hp + if (resident.onDuty) 1 else 3).coerceAtMost(100))
+                    if (resident.hp < 100) {
+                        val recovery = if (resident.hp < 40 || !resident.onDuty) 3 else 1
+                        residents[index] = resident.copy(hp = (resident.hp + recovery).coerceAtMost(100))
+                    }
                     if (resident.loyalty < 100 && Random.nextInt(4) == 0) residents[index] = residents[index].copy(loyalty = (residents[index].loyalty + 1).coerceAtMost(100))
                 }
                 campMorale = (campMorale + if (residents.any { it.hp < 40 }) -1 else 1).coerceIn(0, 100)
@@ -709,17 +744,22 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 residents.forEachIndexed { index, resident ->
                     val rx = resident.x
                     val ry = resident.y
-                    val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
-                    val homebound = night || !resident.onDuty || resident.hp <= 0 || (resident.assignment < 0 && npcConstruction?.builderId != resident.id)
-                    val builderAtWork = npcConstruction?.builderId == resident.id && !homebound
-                    val actionPose = when {
-                        resident.hp < 40 -> 7
-                        homebound -> 6
-                        builderAtWork -> 5
-                        resident.assignment == 0 -> 2
-                        resident.assignment == 1 -> 3
-                        resident.assignment == 2 -> 4
-                        else -> 1
+                    val bob = when (resident.action) {
+                        ResidentAction.WALK -> if ((elapsed + index) % 2 == 0) -2.5f else 2.5f
+                        ResidentAction.FARM, ResidentAction.CRAFT, ResidentAction.COOK, ResidentAction.BUILD -> if ((elapsed + index) % 4 < 2) -1.2f else 1.2f
+                        ResidentAction.REST, ResidentAction.INJURED -> 0f
+                        else -> if ((elapsed + index) % 2 == 0) 0f else 1f
+                    }
+                    val homebound = resident.action == ResidentAction.REST || resident.action == ResidentAction.INJURED
+                    val actionPose = when (resident.action) {
+                        ResidentAction.INJURED -> 7
+                        ResidentAction.REST -> 6
+                        ResidentAction.BUILD -> 5
+                        ResidentAction.FARM -> 2
+                        ResidentAction.CRAFT -> 3
+                        ResidentAction.COOK -> 4
+                        ResidentAction.WALK -> 1
+                        ResidentAction.IDLE -> 0
                     }
                     val coat = when (resident.id % 6) {
                         0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); 2 -> Color(0xFF536C8C)
@@ -745,7 +785,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
                     val portrait = residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
                     if (portrait != null) {
-                        val portraitHeight = 62
+                        // The named resident portrait stays identity-stable while its size and
+                        // foot-anchored bob react to the same simulation action state.
+                        val portraitHeight = when (resident.action) {
+                            ResidentAction.WALK -> if ((elapsed + index) % 2 == 0) 64 else 61
+                            ResidentAction.FARM, ResidentAction.CRAFT, ResidentAction.COOK, ResidentAction.BUILD -> if ((elapsed + index) % 4 < 2) 64 else 61
+                            ResidentAction.REST -> 59
+                            ResidentAction.INJURED -> 57
+                            else -> 62
+                        }
                         val portraitWidth = (portrait.width.toFloat() / portrait.height * portraitHeight).toInt().coerceAtLeast(24)
                         drawImage(
                             image = portrait,
