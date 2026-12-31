@@ -91,10 +91,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 if (!night) { day++; searchedPlaces.clear(); foggy = false }
                 message = if (night) "🌙 第 $day 天夜袭！守住安全屋！" else "☀️ 天亮了！出去搜刮物资！"
                 if (night) {
-                    repeat(3 + day) { spawnZombie() }
+                    if (hp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
                     foggy = false
                     when (Random.nextInt(3)) {
-                        0 -> { repeat(4 + day) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
+                        0 -> { if (hp > 0) repeat((4 + day).coerceAtMost(12)) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
                         1 -> { foggy = true; message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！" }
                         else -> {
                             val x = Random.nextFloat().coerceIn(0.08f, 0.92f)
@@ -147,7 +147,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val target = zombies.minByOrNull { hypot(it.x - px, it.y - py) }
         if (target != null && hypot(target.x - px, target.y - py) < 0.42f) {
             target.hp -= 2f
-            if (target.hp <= 0f) { zombies.remove(target); kills++; scrap += 1; wood += 1 }
+            if (target.hp <= 0f) {
+                zombies.remove(target)
+                kills++
+                val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+                if (freeSlots > 0) scrap++
+                val afterScrap = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+                if (afterScrap > 0) wood++
+            }
             message = "🔫 命中！弹药 -1"
         } else message = "🔫 开火！附近没有目标"
     }
