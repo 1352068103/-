@@ -189,18 +189,18 @@ class ColonySimulationTest {
         CropType.values().forEach { crop ->
             val stock = ColonyInventory(mapOf(crop.seedItem to 1, ColonyItem.WATER to crop.growthDays))
             val planted = FarmSimulation.plant(FarmPlot("field-${crop.name}"), stock, crop)
-            assertNotNull("Should plant ${crop.displayName}", planted)
+            assertTrue("Should plant ${crop.displayName}", planted != null)
             assertEquals(0, planted!!.inventory[crop.seedItem])
             var plot = planted.plot
             var inventory = planted.inventory
             repeat(crop.growthDays) {
                 val watered = FarmSimulation.waterAndGrow(plot, inventory, 1f)
-                assertNotNull("Should grow ${crop.displayName}", watered)
+                assertTrue("Should grow ${crop.displayName}", watered != null)
                 plot = watered!!.plot
                 inventory = watered.inventory
             }
             val harvested = FarmSimulation.harvest(plot, inventory)
-            assertNotNull("Should harvest ${crop.displayName}", harvested)
+            assertTrue("Should harvest ${crop.displayName}", harvested != null)
             assertEquals(crop.harvestYield, harvested!!.inventory[crop.produceItem])
         }
     }
