@@ -63,7 +63,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             SurvivorPlace("station", "加油站", 0.84f, 0.78f, Color(0xFFFF9D72))
         )
     }
-    val bagCapacity = 30
+    val bagCapacity = 60
     val bagUsed = wood + scrap + ammo
     val nearbyPlace = places.minByOrNull { hypot(it.x - px, it.y - py) }?.takeIf { hypot(it.x - px, it.y - py) < 0.17f }
 
