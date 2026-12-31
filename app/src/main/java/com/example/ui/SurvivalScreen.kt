@@ -135,7 +135,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
         }.toMap()
     }
     val zombieSprites = remember(assetContext) {
-        listOf("zombie_01.png", "exploder_idle.png", "armored_king_idle.png", "broodmother_idle.png").mapNotNull { file ->
+        (listOf("zombie_01.png", "zombie_02.png", "zombie_03.png", "zombie_04.png", "zombie_05.png", "zombie_06.png", "zombie_07.png") +
+            listOf("exploder_idle.png", "exploder_walk1.png", "exploder_walk2.png",
+                "armored_king_idle.png", "armored_king_walk1.png", "armored_king_walk2.png",
+                "broodmother_idle.png", "broodmother_walk1.png", "broodmother_walk2.png")).mapNotNull { file ->
             runCatching {
                 val folder = if (file.startsWith("zombie_")) "npc/characters" else "npc/zombies"
                 assetContext.assets.open("$folder/$file").use { BitmapFactory.decodeStream(it).asImageBitmap() }
@@ -208,12 +211,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
     fun spawnZombie() {
         val roll = Random.nextInt(100)
         val kind = when {
-            day >= 3 && roll < 16 -> 2
+            day >= 6 && roll < 7 -> 3
+            day >= 3 && roll < 20 -> 2
             night && roll < 42 -> 1
             roll < 22 -> 1
             else -> 0
         }
-        val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; else -> 3f }
+        val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; 3 -> 14f; else -> 3f }
         zombies.add(SurvivorZombie(Random.nextFloat().coerceIn(0.04f, 0.96f), if (Random.nextBoolean()) 0.03f else 0.97f, hp, kind))
     }
 
@@ -280,13 +284,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val d = hypot(dx, dy).coerceAtLeast(0.001f)
                 val wall = walls.firstOrNull { hypot(it.x - z.x, it.y - z.y) < 0.055f }
                 if (wall != null) {
-                    if (elapsed % 2 == 0) wall.hp -= if (z.kind == 2) 2 else 1
+                    if (elapsed % 2 == 0) wall.hp -= if (z.kind >= 2) 3 else 1
                 } else if (d > 0.045f) {
-                    val speed = when (z.kind) { 1 -> 0.020f; 2 -> 0.007f; else -> 0.012f }
+                    val speed = when (z.kind) { 1 -> 0.020f; 2 -> 0.007f; 3 -> 0.005f; else -> 0.012f }
                     z.x += dx / d * speed
                     z.y += dy / d * speed
                 } else if (elapsed % 2 == 0) {
-                    baseHp = (baseHp - when (z.kind) { 2 -> 5; 1 -> 3; else -> 2 }).coerceAtLeast(0)
+                    baseHp = (baseHp - when (z.kind) { 2 -> 5; 3 -> 7; 1 -> 3; else -> 2 }).coerceAtLeast(0)
                 }
                 if (elapsed % 3 == 0) {
                     val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
@@ -740,10 +744,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 turretPositions.forEach { p -> drawCircle(Color(0xFFB9D7E8), 12f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))); drawCircle(Color(0xFF38566A), 5f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))) }
                 zombies.forEach {
                     val bodyColor = when (it.kind) { 1 -> Color(0xFFFFB45C); 2 -> Color(0xFF777C83); else -> Color(0xFF9DBB78) }
-                    val spriteFile = when (it.kind) { 1 -> "exploder_idle.png"; 2 -> "armored_king_idle.png"; else -> "zombie_01.png" }
+                    val frame = (elapsed / 2) % 3
+                    val spriteFile = when (it.kind) {
+                        1 -> if (frame == 0) "exploder_idle.png" else "exploder_walk$frame.png"
+                        2 -> if (frame == 0) "armored_king_idle.png" else "armored_king_walk$frame.png"
+                        3 -> if (frame == 0) "broodmother_idle.png" else "broodmother_walk$frame.png"
+                        else -> "zombie_${((it.x * 100).toInt().absoluteValue % 7) + 1}.png"
+                    }
                     val sprite = zombieSprites[spriteFile]
                     if (sprite != null) {
-                        val spriteHeight = if (it.kind == 2) 48 else 36
+                        val spriteHeight = when (it.kind) { 2 -> 48; 3 -> 54; 1 -> 42; else -> 36 }
                         val spriteWidth = (sprite.width.toFloat() / sprite.height * spriteHeight).toInt().coerceAtLeast(24)
                         drawImage(
                             image = sprite,
