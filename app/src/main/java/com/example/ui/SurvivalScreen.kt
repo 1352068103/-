@@ -191,15 +191,33 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (resident.hp < 100) residents[index] = resident.copy(hp = (resident.hp + 1).coerceAtMost(100))
                 }
             }
-            // Each living specialist contributes to the safehouse.
-            val doctorPower = residents.filter { it.role == 0 && it.hp > 0 }.sumOf { (it.level + it.gear + it.skill * 2) * it.hp / 100f }
-            val engineerPower = residents.filter { it.role == 1 && it.hp > 0 }.sumOf { (it.level + it.gear + it.skill * 2) * it.hp / 100f }
-            val guardPower = residents.filter { it.role == 2 && it.hp > 0 }.sumOf { (it.level + it.gear + it.skill) * it.hp / 100f }
-            if (hp > 0 && elapsed % 6 == 0 && hp < 100 && doctorPower > 0) hp = (hp + doctorPower.toInt().coerceAtMost(7)).coerceAtMost(100)
-            if (baseHp > 0 && elapsed % 8 == 0 && baseHp < 100 && engineerPower > 0) baseHp = (baseHp + engineerPower.toInt().coerceAtMost(7)).coerceAtMost(100)
+            // Role skills now change behavior, while level and gear provide the shared base strength.
+            val doctors = residents.filter { it.role == 0 && it.hp > 0 }
+            val engineers = residents.filter { it.role == 1 && it.hp > 0 }
+            val guards = residents.filter { it.role == 2 && it.hp > 0 }
+            val doctorPower = doctors.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
+            val engineerPower = engineers.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
+            val guardPower = guards.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
+            val doctorSkill = doctors.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
+            val engineerSkill = engineers.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
+            val guardSkill = guards.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
+            // Doctor: each skill rank adds a point to each treatment pulse.
+            if (hp > 0 && elapsed % 6 == 0 && hp < 100 && doctorPower > 0) {
+                val healing = (doctorPower + doctorSkill).toInt().coerceAtMost(7)
+                hp = (hp + healing.coerceAtLeast(1)).coerceAtMost(100)
+            }
+            // Engineer: skill ranks add repair points and repair pulses happen more often.
+            if (baseHp > 0 && elapsed % if (engineerSkill >= 2f) 6 == 0 else 8 == 0 && baseHp < 100 && engineerPower > 0) {
+                val repair = (engineerPower + engineerSkill).toInt().coerceAtMost(7)
+                baseHp = (baseHp + repair.coerceAtLeast(1)).coerceAtMost(100)
+            }
+            // Guard: skill ranks extend patrol range and increase damage.
             if (baseHp > 0 && elapsed % 2 == 0 && guardPower > 0) {
                 val guardTarget = zombies.minByOrNull { hypot(it.x - 0.5f, it.y - 0.5f) }
-                if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < 0.38f) guardTarget.hp -= guardPower * 0.22f
+                val patrolRange = 0.38f + guardSkill * 0.025f
+                if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < patrolRange) {
+                    guardTarget.hp -= guardPower * 0.22f + guardSkill * 0.08f
+                }
             }
             walls.removeAll { it.hp <= 0 }
             val dead = zombies.filter { it.hp <= 0f }
