@@ -582,8 +582,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     // Arrange up to the full 16-resident capacity around the safehouse.
                     // The old six fixed slots made every later recruit overlap the sixth resident.
                     val angle = (index * (2.0 * Math.PI / 16.0) - Math.PI / 2.0).toFloat()
-                    val rx = (0.5f + cos(angle) * 0.235f).coerceIn(0.12f, 0.88f)
-                    val ry = (0.5f + sin(angle) * 0.245f).coerceIn(0.12f, 0.88f)
+                    val homeX = (0.5f + cos(angle) * 0.235f).coerceIn(0.12f, 0.88f)
+                    val homeY = (0.5f + sin(angle) * 0.245f).coerceIn(0.12f, 0.88f)
+                    val workSpot = when (resident.assignment) {
+                        0 -> 0.22f to 0.48f
+                        1 -> 0.50f to 0.20f
+                        2 -> 0.78f to 0.48f
+                        else -> homeX to homeY
+                    }
+                    val moving = !night && resident.onDuty && resident.hp > 0 && resident.assignment in 0..2
+                    val workBob = if ((elapsed + index) % 2 == 0) 0.015f else -0.015f
+                    val rx = if (moving) workSpot.first + workBob else homeX
+                    val ry = if (moving) workSpot.second else homeY
                     val bob = if ((elapsed + index) % 2 == 0) 0f else 2f
                     val coat = when (resident.role) { 0 -> Color(0xFFE8E8DC); 1 -> Color(0xFF657D68); else -> Color(0xFF536C8C) }
                     val hair = when (resident.role) { 0 -> Color(0xFFB8C9D8); 1 -> Color(0xFF5B493E); else -> Color(0xFF34303A) }
