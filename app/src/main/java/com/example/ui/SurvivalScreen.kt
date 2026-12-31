@@ -238,7 +238,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var farmLevel by remember { mutableIntStateOf(0) }
     var selectedCropType by remember { mutableStateOf(CropType.POTATO) }
     var selectedKitchenRecipe by remember { mutableIntStateOf(0) }
-    val activeKitchenRecipe = ColonyRecipes.ALL[selectedKitchenRecipe.coerceIn(0, ColonyRecipes.ALL.lastIndex)]
+    val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
+    val activeKitchenRecipe = unlockedKitchenRecipes[selectedKitchenRecipe.coerceIn(0, unlockedKitchenRecipes.lastIndex)]
     val farmPlots = remember { mutableStateListOf<FarmPlot>() }
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
@@ -1181,8 +1182,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (cafeteriaLevel > 0) {
                 Text("🍳 当前菜谱：${activeKitchenRecipe.id} · 厨房等级 ${activeKitchenRecipe.requiredKitchenLevel} · 产出熟食 ${activeKitchenRecipe.products[ColonyItem.FOOD] ?: 0}", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { selectedKitchenRecipe = (selectedKitchenRecipe + 1) % ColonyRecipes.ALL.size }, modifier = Modifier.weight(1f)) { Text("📖 切换菜谱") }
-                    Text("菜谱 ${selectedKitchenRecipe + 1}/${ColonyRecipes.ALL.size}", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
+                    Button(onClick = { selectedKitchenRecipe = (selectedKitchenRecipe + 1) % unlockedKitchenRecipes.size }, modifier = Modifier.weight(1f)) { Text("📖 切换菜谱") }
+                    Text("已解锁菜谱 ${selectedKitchenRecipe + 1}/${unlockedKitchenRecipes.size}", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
                 }
             }
             if (cafeteriaLevel > 0 && cafeteriaWorkers > 0) {
