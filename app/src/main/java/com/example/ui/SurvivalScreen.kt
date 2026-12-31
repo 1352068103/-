@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -14,6 +15,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -114,6 +119,21 @@ private data class SurvivorHome(val x: Float, val y: Float, val level: Int = 1)
 
 @Composable
 fun SurvivalScreen(onExit: () -> Unit) {
+    val assetContext = LocalContext.current
+    val residentSprites = remember(assetContext) {
+        listOf("linya.png", "zhouyan.png", "xuzhao.png", "bailu.png", "kuli.png", "miaonao.png").mapNotNull { file ->
+            runCatching {
+                assetContext.assets.open("npc/residents/$file").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()?.let { file to it }
+        }.toMap()
+    }
+    val roleSprites = remember(assetContext) {
+        listOf("doctor_01.png", "engineer_01.png", "guard_01.png").mapNotNull { file ->
+            runCatching {
+                assetContext.assets.open("npc/characters/$file").use { BitmapFactory.decodeStream(it).asImageBitmap() }
+            }.getOrNull()?.let { file to it }
+        }.toMap()
+    }
     var px by remember { mutableFloatStateOf(0.5f) }
     var py by remember { mutableFloatStateOf(0.55f) }
     var hp by remember { mutableIntStateOf(100) }
@@ -668,14 +688,33 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                     val phase = if (actionPose in 2..5) if (elapsed % 4 < 2) -0.7f else 0.7f else if (elapsed % 2 == 0) -0.45f else 0.45f
                     if (resident.id == selectedResidentId) drawCircle(Color(0xFFFFD36E), 22f, Offset(w * rx, h * ry - 8f + bob), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5f))
-                    drawPaperCharacter(
-                        x = w * rx, y = h * ry + bob, scale = 0.68f,
-                        coat = if (resident.name == "喵闹") Color(0xFF34313D) else coat,
-                        hair = if (resident.name == "喵闹") Color(0xFF171820) else hair,
-                        catEars = resident.name == "喵闹", eyeColor = if (resident.name == "喵闹") Color(0xFFE34D5B) else Color(0xFF493C3B),
-                        actionPose = actionPose, variant = resident.id, walkPhase = phase,
-                        attackPose = resident.hp < 40
-                    )
+                    val residentFile = when (resident.id % 6) {
+                        1 -> "linya.png"
+                        2 -> "zhouyan.png"
+                        3 -> "xuzhao.png"
+                        4 -> "bailu.png"
+                        5 -> "kuli.png"
+                        else -> "miaonao.png"
+                    }
+                    val portrait = residentSprites[residentFile]
+                    if (portrait != null) {
+                        val portraitHeight = 62
+                        val portraitWidth = (portrait.width.toFloat() / portrait.height * portraitHeight).toInt().coerceAtLeast(24)
+                        drawImage(
+                            image = portrait,
+                            dstOffset = IntOffset((w * rx - portraitWidth / 2f).toInt(), (h * ry + bob - portraitHeight + 12f).toInt()),
+                            dstSize = IntSize(portraitWidth, portraitHeight)
+                        )
+                    } else {
+                        drawPaperCharacter(
+                            x = w * rx, y = h * ry + bob, scale = 0.68f,
+                            coat = if (resident.name == "喵闹") Color(0xFF34313D) else coat,
+                            hair = if (resident.name == "喵闹") Color(0xFF171820) else hair,
+                            catEars = resident.name == "喵闹", eyeColor = if (resident.name == "喵闹") Color(0xFFE34D5B) else Color(0xFF493C3B),
+                            actionPose = actionPose, variant = resident.id, walkPhase = phase,
+                            attackPose = resident.hp < 40
+                        )
+                    }
                     val barWidth = 24f
                     drawRoundRect(Color(0xFF26352C), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
                     drawRoundRect(if (resident.hp < 40) Color(0xFFE56B5B) else Color(0xFF8ED081), Offset(w * rx - barWidth / 2f, h * ry - 34f + bob), androidx.compose.ui.geometry.Size(barWidth * resident.hp / 100f, 3f), androidx.compose.ui.geometry.CornerRadius(2f))
