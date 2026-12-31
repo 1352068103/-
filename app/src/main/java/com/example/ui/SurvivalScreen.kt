@@ -240,6 +240,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var selectedCropType by remember { mutableStateOf(CropType.POTATO) }
     var selectedKitchenRecipe by remember { mutableIntStateOf(0) }
     val farmPlots = remember { mutableStateListOf<FarmPlot>() }
+    val farmLastWorkedDay = remember { mutableStateMapOf<String, Int>() }
     val kitchenProgress = remember { mutableStateMapOf<Int, Float>() }
     val kitchenCargo = remember { mutableStateMapOf<Int, Map<ColonyItem, Int>>() }
     val kitchenRecipeByResident = remember { mutableStateMapOf<Int, com.example.game.ColonyRecipe>() }
@@ -303,52 +304,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     day++
                     searchedPlaces.clear()
                     foggy = false
-                    val farmHands = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
                     val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
                     val workshopHands = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
-
-                    var cropHarvested = 0
-                    var giantHarvested = 0
-                    var mutantHarvested = 0
-                    if (farmLevel > 0 && farmHands > 0) {
-                        val desiredPlots = farmLevel * 2
-                        while (farmPlots.size < desiredPlots) {
-                            farmPlots.add(FarmPlot("field-${farmPlots.size + 1}"))
-                        }
-                        farmPlots.indices.forEach { index ->
-                            var plot = farmPlots[index]
-                            if (plot.stage == CropStage.MATURE) {
-                                val result = FarmSimulation.harvest(plot, colonyInventory)
-                                if (result != null) {
-                                    farmPlots[index] = result.plot
-                                    colonyInventory = result.inventory
-                                    when (plot.variant) {
-                                        com.example.game.CropVariant.GIANT -> { cropHarvested += plot.harvestYield * 4; giantHarvested++ }
-                                        com.example.game.CropVariant.MUTANT -> { mutantHarvested++; cropHarvested += plot.harvestYield }
-                                        com.example.game.CropVariant.NORMAL -> cropHarvested += plot.harvestYield
-                                    }
-                                }
-                            } else {
-                                if (plot.stage == CropStage.EMPTY) {
-                                    val nextCrop = if (colonyInventory[selectedCropType.seedItem] > 0) selectedCropType
-                                        else CropType.values().firstOrNull { colonyInventory[it.seedItem] > 0 }
-                                    val planted = nextCrop?.let { FarmSimulation.plant(plot, colonyInventory, it) }
-                                    if (planted != null) {
-                                        plot = planted.plot
-                                        colonyInventory = planted.inventory
-                                    }
-                                }
-                                if (plot.stage == CropStage.GROWING) {
-                                    val grown = FarmSimulation.waterAndGrow(plot, colonyInventory, Random.nextFloat())
-                                    if (grown != null) {
-                                        plot = grown.plot
-                                        colonyInventory = grown.inventory
-                                    }
-                                }
-                                farmPlots[index] = plot
-                            }
-                        }
-                    }
 
                     if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
                         val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD])
@@ -384,13 +341,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100)
                     }
                     if (message.isBlank() || message.startsWith("欢迎")) {
-                        message = when {
-                            mutantHarvested > 0 -> "🧬 收获了 $mutantHarvested 株变异作物！特殊作物已存入库存。"
-                            giantHarvested > 0 -> "🌟 收获了 $giantHarvested 株巨型作物，共 $cropHarvested 份作物入库！"
-                            cropHarvested > 0 -> "🌾 农场收获了 $cropHarvested 份作物，已存入公共库存。"
-                            farmLevel > 0 && farmHands > 0 -> "🌱 农田已检查：播种、浇水与生长按库存材料推进。"
-                            else -> "☀️ 天亮了！居民们开始忙碌起来。"
-                        }
+                        message = "☀️ 天亮了！居民们开始忙碌起来。"
                     }
                 }
                 if (night) message = "🌙 第 $day 天夜袭！守住安全屋！"
@@ -409,6 +360,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
+            if (farmLevel > 0) {
+                val desiredPlots = farmLevel * 2
+                while (farmPlots.size < desiredPlots) farmPlots.add(FarmPlot("field-${farmPlots.size + 1}"))
+            }
             // Residents smoothly walk between work, construction and home.
             residents.indices.forEach { index ->
                 val resident = residents[index]
@@ -420,7 +375,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 // on one pixel. Five columns and four rows cover the 16-resident capacity.
                 val workColumn = index % 5
                 val workRow = index / 5
-                val farmSpot = (0.16f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
+                val farmWorkerIndex = residents.take(index).count { it.assignment == 0 }
+                val farmPlotIndex = if (farmPlots.isNotEmpty()) farmWorkerIndex % farmPlots.size else 0
+                val farmColumn = farmPlotIndex % 3
+                val farmRow = farmPlotIndex / 3
+                val farmSpot = (0.65f + farmColumn * 0.13f) to (0.37f + farmRow * 0.13f)
                 val workshopSpot = (0.43f + workColumn * 0.03f) to (0.16f + workRow * 0.035f)
                 val kitchenSpot = (0.70f + workColumn * 0.03f) to (0.44f + workRow * 0.04f)
                 val stockpileSpot = (0.45f + workColumn * 0.025f) to (0.68f + workRow * 0.025f)
@@ -458,6 +417,61 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     action = action,
                     facing = facing
                 )
+            }
+            // Farm work starts only after a resident reaches their assigned plot.
+            // The per-plot day gate prevents the 500ms loop from consuming water repeatedly.
+            residents.forEachIndexed { index, resident ->
+                if (farmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !night && farmPlots.isNotEmpty()) {
+                    val workerIndex = residents.take(index).count { it.assignment == 0 }
+                    val plotIndex = workerIndex % farmPlots.size
+                    val column = plotIndex % 3
+                    val row = plotIndex / 3
+                    val plotX = 0.65f + column * 0.13f
+                    val plotY = 0.37f + row * 0.13f
+                    val plot = farmPlots[plotIndex]
+                    if (hypot(resident.x - plotX, resident.y - plotY) < 0.035f && farmLastWorkedDay[plot.id] != day) {
+                        if (plot.stage == CropStage.MATURE) {
+                            val result = FarmSimulation.harvest(plot, colonyInventory)
+                            if (result != null) {
+                                farmPlots[plotIndex] = result.plot
+                                colonyInventory = result.inventory
+                                farmLastWorkedDay[plot.id] = day
+                                val amount = if (plot.variant == CropVariant.GIANT) plot.harvestYield * 4 else plot.harvestYield
+                                val rare = when (plot.variant) {
+                                    CropVariant.GIANT -> "巨型"
+                                    CropVariant.MUTANT -> "变异"
+                                    CropVariant.NORMAL -> ""
+                                }
+                                message = "🌾 ${resident.name}收获了${rare}${plot.cropType.displayName}，共入库 $amount 份！"
+                            }
+                        } else {
+                            var updatedPlot = plot
+                            var didWork = false
+                            if (updatedPlot.stage == CropStage.EMPTY) {
+                                val nextCrop = if (colonyInventory[selectedCropType.seedItem] > 0) selectedCropType
+                                    else CropType.values().firstOrNull { colonyInventory[it.seedItem] > 0 }
+                                val planted = nextCrop?.let { FarmSimulation.plant(updatedPlot, colonyInventory, it) }
+                                if (planted != null) {
+                                    updatedPlot = planted.plot
+                                    colonyInventory = planted.inventory
+                                    didWork = true
+                                    message = "🌱 ${resident.name}在${plot.id}播下了${updatedPlot.cropType.displayName}种子。"
+                                }
+                            }
+                            if (updatedPlot.stage == CropStage.GROWING) {
+                                val grown = FarmSimulation.waterAndGrow(updatedPlot, colonyInventory, Random.nextFloat())
+                                if (grown != null) {
+                                    updatedPlot = grown.plot
+                                    colonyInventory = grown.inventory
+                                    didWork = true
+                                    message = "💧 ${resident.name}给${updatedPlot.cropType.displayName}浇水，作物继续生长。"
+                                }
+                            }
+                            farmPlots[plotIndex] = updatedPlot
+                            if (didWork) farmLastWorkedDay[plot.id] = day
+                        }
+                    }
+                }
             }
             // Kitchen workers collect real ingredients from the shared stockpile,
             // carry them to the kitchen, then cook. Unused cargo is returned on reassignment.
@@ -1266,7 +1280,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); kitchenProgress.clear(); kitchenCargo.clear(); kitchenRecipeByResident.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); farmPlots.clear(); farmLastWorkedDay.clear(); kitchenProgress.clear(); kitchenCargo.clear(); kitchenRecipeByResident.clear(); npcHomes.clear(); npcConstruction = null; day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; residents.clear(); residents.addAll(listOf(SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"), SurvivorResident(2, "周砚", 1, origin = "地球·现代"), SurvivorResident(3, "陈默", 2, origin = "地球·现代"))); nextResidentId = 4; selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
