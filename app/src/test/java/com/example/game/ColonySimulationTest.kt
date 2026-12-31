@@ -69,7 +69,6 @@ class ColonySimulationTest {
         )
         assertNull(claimed.claim(4))
     }
-}
 
     @Test
     fun plantingConsumesASeedAndRejectsEmptySeedStock() {
@@ -101,3 +100,4 @@ class ColonySimulationTest {
         assertEquals(2, harvested?.inventory?.get(ColonyItem.RAW_CROP) ?: -1)
         assertNull(FarmSimulation.harvest(FarmPlot("young", growthDays = 1), ColonyInventory()))
     }
+}
