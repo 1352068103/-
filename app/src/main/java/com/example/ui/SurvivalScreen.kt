@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.game.survival.*
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background

@@ -79,12 +79,3 @@ internal fun DrawScope.drawPaperCharacter(
     }
 }
  
-internal enum class ResidentAction { IDLE, WALK, HAUL, FARM, FARM_PLANT, FARM_WATER, FARM_HARVEST, CRAFT, COOK, BUILD, REST, INJURED }
-internal data class SurvivorResident(
-    val id: Int, val name: String, val role: Int,
-    val level: Int = 1, val hp: Int = 100, val gear: Int = 0, val skill: Int = 0,
-    val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0,
-    val origin: String = "地球", val assignment: Int = -1,
-    val x: Float = 0.5f, val y: Float = 0.55f,
-    val action: ResidentAction = ResidentAction.IDLE, val facing: Float = 1f
-)
