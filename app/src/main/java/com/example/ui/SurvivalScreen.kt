@@ -296,7 +296,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (level >= 3) { message = "$room 已达到最高等级！"; return }
         val woodCost = when (room) { "医疗室" -> 5 * level; "仓库" -> 7 * level; else -> 4 * level }
         val scrapCost = when (room) { "医疗室" -> 3 * level; "仓库" -> 2 * level; else -> 5 * level }
-        if (wood < woodCost || scrap < scrapCost) { message = "升级$room需要木材 $woodCost、废铁 $scrapCost！"; return }
+        if (wood < woodCost || scrap < scrapCost) { message = "升级${room}需要木材 $woodCost、废铁 $scrapCost！"; return }
         wood -= woodCost; scrap -= scrapCost
         when (room) {
             "医疗室" -> medBayLevel++
