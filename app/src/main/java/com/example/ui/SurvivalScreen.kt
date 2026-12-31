@@ -933,8 +933,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 val speciesIndex = plot.cropType.ordinal
                                 drawImage(
                                     image = atlas,
-                                    srcOffset = IntOffset((speciesIndex % 6) * 48, (speciesIndex / 6) * 48),
-                                    srcSize = IntSize(48, 48),
+                                    // Atlas layout: one crop per row, four columns (seed, seedling, growing, mature).
+                                    val stageColumn = when {
+                                        plot.stage == CropStage.MATURE -> 3
+                                        plot.growthDays <= 0 -> 1
+                                        else -> 2
+                                    }
+                                    srcOffset = IntOffset(stageColumn * 32, speciesIndex * 32),
+                                    srcSize = IntSize(32, 32),
                                     dstOffset = IntOffset(drawLeft.toInt(), drawTop.toInt()),
                                     dstSize = IntSize(drawW.toInt(), drawH.toInt())
                                 )
@@ -1153,7 +1159,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     com.example.game.CropVariant.MUTANT -> "🧬变异"
                     com.example.game.CropVariant.NORMAL -> "普通"
                 }
-                "${plot.id} $variantLabel：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/3"; CropStage.MATURE -> "成熟待收" }}"
+                "${plot.id} $variantLabel：${when (plot.stage) { CropStage.EMPTY -> "空地"; CropStage.GROWING -> "生长 ${plot.growthDays}/${plot.cropType.growthDays}"; CropStage.MATURE -> "成熟待收" }}"
             }, color = Color(0xFFB9D7E8))
             if (cafeteriaLevel > 0 && cafeteriaWorkers > 0) {
                 val kitchenStatus = residents.filter { it.assignment == 2 && it.onDuty && it.hp >= 40 }.joinToString(" · ") { worker ->
