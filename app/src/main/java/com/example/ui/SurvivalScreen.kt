@@ -290,45 +290,28 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val plotY = 0.37f + row * 0.13f
                     val plot = farmPlots[plotIndex]
                     if (hypot(resident.x - plotX, resident.y - plotY) < 0.035f && farmLastWorkedDay[plot.id] != day) {
-                        if (plot.stage == CropStage.MATURE) {
-                            val result = FarmSimulation.harvest(plot, colonyInventory)
-                            if (result != null) {
-                                farmPlots[plotIndex] = result.plot
-                                colonyInventory = result.inventory
-                                farmLastWorkedDay[plot.id] = day
-                                val amount = if (plot.variant == CropVariant.GIANT) plot.harvestYield * 4 else plot.harvestYield
-                                val rare = when (plot.variant) {
-                                    CropVariant.GIANT -> "巨型"
-                                    CropVariant.MUTANT -> "变异"
-                                    CropVariant.NORMAL -> ""
-                                }
-                                message = "🌾 ${resident.name}收获了${rare}${plot.cropType.displayName}，共入库 $amount 份！"
-                            }
-                        } else {
-                            var updatedPlot = plot
-                            var didWork = false
-                            if (updatedPlot.stage == CropStage.EMPTY) {
-                                val nextCrop = if (colonyInventory[selectedCropType.seedItem] > 0) selectedCropType
-                                    else CropType.values().firstOrNull { colonyInventory[it.seedItem] > 0 }
-                                val planted = nextCrop?.let { FarmSimulation.plant(updatedPlot, colonyInventory, it) }
-                                if (planted != null) {
-                                    updatedPlot = planted.plot
-                                    colonyInventory = planted.inventory
-                                    didWork = true
-                                    message = "🌱 ${resident.name}在${plot.id}播下了${updatedPlot.cropType.displayName}种子。"
+                        val work = ResidentFarmSystem.workAtPlot(
+                            plot = plot,
+                            inventory = colonyInventory,
+                            selectedCropType = selectedCropType,
+                            mutationRoll = Random.nextFloat()
+                        )
+                        if (work != null) {
+                            farmPlots[plotIndex] = work.plot
+                            colonyInventory = work.inventory
+                            farmLastWorkedDay[plot.id] = day
+                            message = when (work.action) {
+                                ResidentFarmAction.PLANT -> "🌱 ${resident.name}在${plot.id}播下了${work.plot.cropType.displayName}种子。"
+                                ResidentFarmAction.WATER -> "💧 ${resident.name}给${work.plot.cropType.displayName}浇水，作物继续生长。"
+                                ResidentFarmAction.HARVEST -> {
+                                    val rare = when (plot.variant) {
+                                        CropVariant.GIANT -> "巨型"
+                                        CropVariant.MUTANT -> "变异"
+                                        CropVariant.NORMAL -> ""
+                                    }
+                                    "🌾 ${resident.name}收获了${rare}${plot.cropType.displayName}，共入库 ${work.amountProduced} 份！"
                                 }
                             }
-                            if (updatedPlot.stage == CropStage.GROWING) {
-                                val grown = FarmSimulation.waterAndGrow(updatedPlot, colonyInventory, Random.nextFloat())
-                                if (grown != null) {
-                                    updatedPlot = grown.plot
-                                    colonyInventory = grown.inventory
-                                    didWork = true
-                                    message = "💧 ${resident.name}给${updatedPlot.cropType.displayName}浇水，作物继续生长。"
-                                }
-                            }
-                            farmPlots[plotIndex] = updatedPlot
-                            if (didWork) farmLastWorkedDay[plot.id] = day
                         }
                     }
                 }
