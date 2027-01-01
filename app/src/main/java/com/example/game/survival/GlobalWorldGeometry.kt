@@ -84,3 +84,24 @@ internal object GlobalWorldGeometry {
     private fun shortestLongitudeDelta(from: Double, to: Double): Double =
         normalizeLongitude(to - from)
 }
+
+/** Converts the 2:1 equirectangular overview viewport to geographic coordinates. */
+internal object GlobalMapProjection {
+    fun screenToGeo(
+        screenX: Double, screenY: Double,
+        viewportWidth: Double, viewportHeight: Double,
+        zoom: Double = 1.0, panX: Double = 0.0, panY: Double = 0.0
+    ): WorldGeoPoint? {
+        if (viewportWidth <= 0.0 || viewportHeight <= 0.0 || zoom <= 0.0) return null
+        val worldWidth = min(viewportWidth, viewportHeight * 2.0)
+        val worldHeight = worldWidth / 2.0
+        val worldLeft = (viewportWidth - worldWidth) / 2.0
+        val worldTop = (viewportHeight - worldHeight) / 2.0
+        val localX = (screenX - worldLeft - panX) / zoom
+        val localY = (screenY - worldTop - panY) / zoom
+        if (localX !in 0.0..worldWidth || localY !in 0.0..worldHeight) return null
+        val longitude = localX / worldWidth * 360.0 - 180.0
+        val latitude = 90.0 - localY / worldHeight * 180.0
+        return WorldGeoPoint(latitude.coerceIn(-90.0, 90.0), longitude.coerceIn(-180.0, 180.0))
+    }
+}

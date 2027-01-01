@@ -4,6 +4,12 @@ import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,6 +24,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.dp
+import com.example.game.survival.WorldGeoPoint
+import com.example.game.survival.GlobalMapProjection
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,6 +78,7 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
     val map = remember(context) { runCatching { EarthMapData.load(context) }.getOrNull() }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
+    var selectedPoint by remember { mutableStateOf<WorldGeoPoint?>(null) }
 
     Box(modifier) {
         Canvas(
@@ -77,6 +88,14 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
                     val ratio = nextZoom / zoom
                     pan = (pan - centroid) * ratio + centroid + panChange
                     zoom = nextZoom
+                }
+            }.pointerInput(zoom, pan) {
+                detectTapGestures { tap ->
+                    selectedPoint = GlobalMapProjection.screenToGeo(
+                        tap.x.toDouble(), tap.y.toDouble(),
+                        size.width.toDouble(), size.height.toDouble(),
+                        zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble()
+                    )
                 }
             }
         ) {
@@ -127,6 +146,24 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+        Row(
+            modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+        ) {
+            Button(
+                onClick = { zoom = 1f; pan = Offset.Zero },
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC243C43))
+            ) { Text("重置视角") }
+        }
+        selectedPoint?.let { point ->
+            Text(
+                text = "经度 " + "%.4f".format(point.longitude) + "°  纬度 " + "%.4f".format(point.latitude) + "°",
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(8.dp),
+                color = Color.White
+            )
         }
     }
 }
