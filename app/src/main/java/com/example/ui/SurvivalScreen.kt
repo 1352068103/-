@@ -727,11 +727,41 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
             Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
+            val localTerrainChunks = remember {
+                (0 until 16).flatMap { chunkY ->
+                    (0 until 16).map { chunkX ->
+                        LocalCityChunkGenerator.generate(LocalChunkAddress(chunkX, chunkY))
+                    }
+                }
+            }
             Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
-                // Greater Khingan city ground: worn asphalt, surviving blocks and forest fringe.
+                // Tile-backed terrain is the authoritative ground layer. Existing city details
+                // remain above it while the normalized overlay is migrated in later passes.
                 drawRect(Color(0xFF65704F), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
+                localTerrainChunks.forEach { chunk ->
+                    chunk.tiles.forEachIndexed { index, tile ->
+                        if (tile != LocalTileKind.GRASS) {
+                            val cellX = index % LocalWorldGrid.CHUNK_SIZE_TILES
+                            val cellY = index / LocalWorldGrid.CHUNK_SIZE_TILES
+                            val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + cellX
+                            val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + cellY
+                            val color = when (tile) {
+                                LocalTileKind.GRASS -> Color(0xFF65704F)
+                                LocalTileKind.DIRT -> Color(0xFF786B50)
+                                LocalTileKind.ASPHALT -> Color(0xFF454B4A)
+                                LocalTileKind.SIDEWALK -> Color(0xFF9B927B)
+                                LocalTileKind.WATER -> Color(0xFF426F83)
+                                LocalTileKind.FOREST_FLOOR -> Color(0xFF40563D)
+                                LocalTileKind.BUILDING -> Color(0xFF77766B)
+                                LocalTileKind.RUBBLE -> Color(0xFF5B5B55)
+                            }
+                            drawRect(color, Offset(w * tileX / 256f, h * tileY / 256f),
+                                androidx.compose.ui.geometry.Size(w / 256f + 0.25f, h / 256f + 0.25f))
+                        }
+                    }
+                }
                 DaxinganlingCityMap.districts.forEachIndexed { index, district ->
                     val tint = if (index % 2 == 0) Color(0xFF74785A) else Color(0xFF6D7657)
                     drawRoundRect(
