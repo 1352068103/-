@@ -2,6 +2,13 @@ package com.example.game.survival
 
 import kotlin.math.floor
 
+/** Metric world position shared by entities, collision, and streamed terrain. */
+internal data class LocalWorldPosition(val xMeters: Double, val yMeters: Double) {
+    init {
+        require(xMeters.isFinite() && yMeters.isFinite()) { "World coordinates must be finite" }
+    }
+}
+
 /** Integer-addressed local survival world. Global latitude/longitude remains navigation-only. */
 internal data class LocalTileAddress(val x: Int, val y: Int)
 internal data class LocalChunkAddress(val x: Int, val y: Int)

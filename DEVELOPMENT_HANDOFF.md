@@ -1332,3 +1332,10 @@
 - 恢复 LocalWorldCollision：碰撞直接查询与渲染相同的 Tile 生成器；水体、建筑和废墟阻挡，草地、泥地、道路、人行道与森林地表可通行；小步长轴向分离支持沿墙滑动。
 - 保留 LocalWorldSandboxTest.kt 的 5 项测试。该基础模块尚未接入旧玩家移动主循环，也未实现实体持久化、门口通行例外和建筑室内。
 - 上一提交 6890ae2 意外删除了实体基础文件和本段日志，并将 SurvivalScreen 的 Canvas 绘制 lambda 拆断。Actions #521 因 Canvas 调用缺少绘制 lambda 而失败；本轮恢复文件、日志并修复 Canvas 结构。
+
+
+### 2027-01-02：恢复沙盒后的米制坐标类型补齐
+
+- Actions #522 编译失败，明确报错为 `LocalWorldPosition` 未定义。恢复实体索引文件时遗漏了该共享坐标类型，旧的 LocalWorldGrid 只定义了整数 Tile/Chunk 地址。
+- 在 LocalWorldGrid.kt 增加不可变 `LocalWorldPosition(xMeters, yMeters)`，统一实体、碰撞与局部地形使用的米制坐标，并在构造时拒绝 NaN/Infinity。
+- 本次只补齐共享类型，不改变旧玩家归一化存档格式、相机结构或 Tile/Chunk 尺寸。后续 Actions 需验证该修复及既有沙盒测试。
