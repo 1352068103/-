@@ -58,6 +58,36 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun worldEntitiesArePublishedAndResetTogether() {
+        val viewModel = SurvivalViewModel()
+        val zombie = SurvivorZombie(0.3f, 0.4f, 5f)
+        val wall = SurvivorWall(0.2f, 0.3f, 0)
+        val crate = viewModel.state.value.lootCrates.first()
+
+        viewModel.setZombies(listOf(zombie))
+        viewModel.addWall(wall)
+        viewModel.addTurret(0.7f, 0.8f)
+        viewModel.removeLoot(crate)
+        viewModel.setFoggy(true)
+
+        assertEquals(listOf(zombie), viewModel.state.value.zombies)
+        assertEquals(listOf(wall), viewModel.state.value.walls)
+        assertEquals(listOf(0.7f to 0.8f), viewModel.state.value.turretPositions)
+        assertEquals(1, viewModel.state.value.turretCount)
+        assertFalse(crate in viewModel.state.value.lootCrates)
+        assertTrue(viewModel.state.value.foggy)
+
+        viewModel.resetWorldEntities()
+
+        assertTrue(viewModel.state.value.zombies.isEmpty())
+        assertTrue(viewModel.state.value.walls.isEmpty())
+        assertTrue(viewModel.state.value.turretPositions.isEmpty())
+        assertEquals(0, viewModel.state.value.turretCount)
+        assertEquals(4, viewModel.state.value.lootCrates.size)
+        assertFalse(viewModel.state.value.foggy)
+    }
+
+    @Test
     fun playerPositionIsPublishedAndMovementRespectsWorldBounds() {
         val viewModel = SurvivalViewModel()
 
