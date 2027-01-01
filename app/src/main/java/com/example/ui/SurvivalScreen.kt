@@ -241,7 +241,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         campMorale = currentSimulationState.campMorale
                     )
                     colonyInventory = dawnSettlement.inventory
-                    campMorale = dawnSettlement.campMorale
 
                     val constructionStart = survivalViewModel.tryStartAutomaticConstruction(
                         inventory = colonyInventory,
@@ -669,10 +668,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
 
     fun buildSettlement(building: Int) {
         when (building) {
-            0 -> { if (dormLevel >= 3) { message = "宿舍已经升到最高等级！"; return }; val cost = 6 + dormLevel * 5; if (wood < cost) { message = "木材不足，宿舍升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); dormLevel++; campMorale = (campMorale + 3).coerceAtMost(100); message = "🛏️ 宿舍扩建完成！居民容量提升至 $residentCapacity 人。" }
+            0 -> { if (dormLevel >= 3) { message = "宿舍已经升到最高等级！"; return }; val cost = 6 + dormLevel * 5; if (wood < cost) { message = "木材不足，宿舍升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); dormLevel++; survivalViewModel.setCampMorale((survivalViewModel.state.value.campMorale + 3).coerceAtMost(100)); message = "🛏️ 宿舍扩建完成！居民容量提升至 $residentCapacity 人。" }
             1 -> { if (farmLevel >= 3) { message = "农场已经升到最高等级！"; return }; val cost = 5 + farmLevel * 4; if (wood < cost) { message = "木材不足，农场升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); farmLevel++; message = "🌱 农场升级到 Lv.$farmLevel！每天清晨额外产出 ${farmLevel * 2} 木材。" }
             2 -> { if (workshopLevel >= 3) { message = "工坊已经升到最高等级！"; return }; val cost = 6 + workshopLevel * 5; if (scrap < cost) { message = "废铁不足，工坊升级需要 $cost 废铁。"; return }; spendResource(ColonyItem.SCRAP, cost); workshopLevel++; message = "⚒️ 跨界工坊升级到 Lv.$workshopLevel！工程师们有了更好的工作台。" }
-            3 -> { if (cafeteriaLevel >= 3) { message = "食堂已经升到最高等级！"; return }; val cost = 5 + cafeteriaLevel * 4; if (wood < cost) { message = "木材不足，食堂升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); cafeteriaLevel++; campMorale = (campMorale + 8).coerceAtMost(100); message = "🍲 食堂升级到 Lv.$cafeteriaLevel！每天清晨聚落人气额外提升 ${cafeteriaLevel * 2}。" }
+            3 -> { if (cafeteriaLevel >= 3) { message = "食堂已经升到最高等级！"; return }; val cost = 5 + cafeteriaLevel * 4; if (wood < cost) { message = "木材不足，食堂升级需要 $cost 木材。"; return }; spendResource(ColonyItem.WOOD, cost); cafeteriaLevel++; survivalViewModel.setCampMorale((survivalViewModel.state.value.campMorale + 8).coerceAtMost(100)); message = "🍲 食堂升级到 Lv.$cafeteriaLevel！每天清晨聚落人气额外提升 ${cafeteriaLevel * 2}。" }
         }
     }
     fun heal() {
