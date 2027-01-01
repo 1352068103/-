@@ -216,9 +216,15 @@ internal class SurvivalViewModel : ViewModel() {
         residents: List<SurvivorResident>,
         cafeteriaLevel: Int,
         campMorale: Int
-    ): SurvivalSimulation.DawnSettlementResult = SurvivalSimulation.settleDawn(
-        inventory, residents, cafeteriaLevel, campMorale
-    )
+    ): SurvivalSimulation.DawnSettlementResult {
+        val result = SurvivalSimulation.settleDawn(inventory, residents, cafeteriaLevel, campMorale)
+        _state.value = _state.value.copy(inventory = result.inventory, campMorale = result.campMorale)
+        return result
+    }
+
+    fun setCampMorale(value: Int) {
+        _state.value = _state.value.copy(campMorale = value.coerceIn(0, 100))
+    }
 
     fun advanceResidentSupport(
         elapsed: Int,
