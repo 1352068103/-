@@ -16,6 +16,25 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun setInventory(inventory: ColonyInventory) {
+        _state.value = _state.value.copy(inventory = inventory)
+    }
+
+    fun updateInventory(transform: (ColonyInventory) -> ColonyInventory) {
+        _state.value = _state.value.copy(inventory = transform(_state.value.inventory))
+    }
+
+    fun addResources(items: Map<com.example.game.ColonyItem, Int>) {
+        if (items.isNotEmpty()) updateInventory { it.add(items) }
+    }
+
+    fun spendResource(item: com.example.game.ColonyItem, amount: Int): Boolean {
+        if (amount <= 0) return true
+        val updated = _state.value.inventory.consume(mapOf(item to amount)) ?: return false
+        setInventory(updated)
+        return true
+    }
+
     fun updateResidents(transform: (List<SurvivorResident>) -> List<SurvivorResident>) {
         _state.value = _state.value.copy(residents = transform(_state.value.residents))
     }
