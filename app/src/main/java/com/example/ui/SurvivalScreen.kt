@@ -201,10 +201,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
             val currentResidents = survivalViewModel.state.value.residents
             val currentSimulationState = survivalViewModel.state.value
             val clockTick = survivalViewModel.advanceClock()
-            val elapsed = clockTick.state.elapsedTicks
-            val tickAttackCooldown = clockTick.state.attackCooldown
-            val day = clockTick.state.tickDay
-            val night = clockTick.state.isNight
+            val tickElapsed = clockTick.state.elapsedTicks
+            val tickDay = clockTick.state.day
+            val tickNight = clockTick.state.isNight
             if (clockTick.phaseChanged) {
                 if (!tickNight) {
                     searchedPlaces.clear()
@@ -273,7 +272,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             survivalViewModel.updateResidents { movedResidents }
             // Farm work starts only after a resident reaches their assigned plot.
-            // The per-plot tickDay gate prevents the 500ms loop from consuming water repeatedly.
+            // The per-plot day gate prevents the 500ms loop from consuming water repeatedly.
             movedResidents.forEachIndexed { index, resident ->
                 if (farmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !tickNight && activeFarmPlots.isNotEmpty()) {
                     val workerIndex = movedResidents.take(index).count { it.assignment == 0 }
@@ -403,7 +402,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 survivalViewModel.addKills(deadCount)
                 addResources(mapOf(ColonyItem.SCRAP to cleanup.scrapDropped))
             }
-            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $tickDay 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $tickDay 天，击杀 $kills 只丧尸。"
+            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $tickDay 天，击杀 ${survivalViewModel.state.value.kills} 只丧尸。" else "💀 你已倒下！坚持了 $tickDay 天，击杀 $kills 只丧尸。"
         }
     }
 
