@@ -567,7 +567,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
 
     fun recruitResident() {
         if (hp <= 0 || baseHp <= 0) { survivalViewModel.setMessage("安全屋已失守，无法招募幸存者。"); return }
-        if (residents.size >= residentCapacity) { survivalViewModel.setMessage("床位不足！先扩建居民宿舍，每级增加2个床位。"); return }
+        if (residents.count { !it.isGptCompanion } >= residentCapacity) { survivalViewModel.setMessage("床位不足！先扩建居民宿舍，每级增加2个床位。"); return }
         if (scrap < 8) { survivalViewModel.setMessage("废铁不足，招募需要 8 废铁。"); return }
         spendResource(ColonyItem.SCRAP, 8)
         val role = Random.nextInt(3)
@@ -1372,12 +1372,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = ::buildTurret, modifier = Modifier.weight(1f)) { Text("🔫 建炮塔") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.size < residentCapacity && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
+                Button(onClick = ::recruitResident, modifier = Modifier.weight(1f), enabled = residents.count { !it.isGptCompanion } < residentCapacity && scrap >= 8 && hp > 0 && baseHp > 0) { Text("🤝 招募 · 8废铁") }
                 Button(onClick = ::collectLoot, modifier = Modifier.weight(1f)) { Text("📦 拾取补给") }
                 Button(onClick = ::repairBase, modifier = Modifier.weight(1f), enabled = hp > 0 && baseHp > 0 && baseHp < 100 && wood >= 2) { Text("🔨 维修安全屋") }
             }
             Text("安全屋耐久 $baseHp/100 · 维修消耗 2 木材，最多恢复 20 点", color = Color(0xFFFFD18A))
-            Text("居民 ${residents.size}/$residentCapacity · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
+            Text("居民 ${residents.count { !it.isGptCompanion }}/$residentCapacity · GPT伙伴 ${residents.count { it.isGptCompanion }} · 医生 ${residents.count { it.role == 0 }} · 工程师 ${residents.count { it.role == 1 }} · 守卫 ${residents.count { it.role == 2 }}", color = Color(0xFFB9D7E8))
             Text("🏗️ 聚落设施 · 木材 $wood / 废铁 $scrap · 种子 ${colonyInventory[ColonyItem.SEED]} / 水 ${colonyInventory[ColonyItem.WATER]} / 普通作物 ${colonyInventory[ColonyItem.RAW_CROP]} · 变异作物 ${colonyInventory[ColonyItem.MUTANT_CROP]} / 熟食 ${colonyInventory[ColonyItem.FOOD]}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Button(onClick = { buildSettlement(0) }, modifier = Modifier.weight(1f), enabled = dormLevel < 3) { Text("🛏️ 宿舍 Lv.$dormLevel") }
@@ -1446,7 +1446,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 residents.forEach { resident ->
                     Button(onClick = { survivalViewModel.setSelectedResidentId(resident.id) }, colors = ButtonDefaults.buttonColors(containerColor = if (resident.id == selectedResidentId) Color(0xFF9B7545) else Color(0xFF53645B))) {
-                        Text("${if (resident.onDuty) "🟢" else "🛏️"} ${resident.name} · Lv.${resident.level}")
+                        Text("${if (resident.isGptCompanion) "💠 GPT" else if (resident.onDuty) "🟢" else "🛏️"} ${resident.name} · Lv.${resident.level}")
                     }
                 }
             }
@@ -1467,6 +1467,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     ResidentAction.COOK -> "食堂做饭"
                     ResidentAction.IDLE -> "自由活动"
                 }
+                if (selectedResident.isGptCompanion) Text("💠 橘枇缇｜GPT 特殊伙伴｜跨世界知识顾问。她不占用床位，也不参与普通岗位分配。", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold) else
                 Text("📋 ${selectedResident.name}｜${selectedResident.origin}｜${roleName}｜Lv.${selectedResident.level}｜状态 ${selectedResident.hp}/100｜好感 ${selectedResident.loyalty}｜装备 Lv.${selectedResident.gear}｜${skillName} Lv.${selectedResident.skill}｜${activity}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
                 val skillEffect = when (selectedResident.role) {
                     0 -> "每级技能：治疗脉冲额外恢复 1 点生命"

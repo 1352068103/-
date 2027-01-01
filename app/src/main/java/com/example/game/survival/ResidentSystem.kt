@@ -25,6 +25,7 @@ internal object ResidentSystem {
         workshopCargoResidentIds: Set<Int>
     ): SurvivorResident {
         val resident = residents[index]
+        if (resident.isGptCompanion) return resident.copy(action = ResidentAction.IDLE)
         val homeAngle = (index * (2.0 * Math.PI / 16.0) - Math.PI / 2.0).toFloat()
         val homeX = (0.5f + cos(homeAngle) * 0.235f).coerceIn(0.12f, 0.88f)
         val homeY = (0.5f + sin(homeAngle) * 0.245f).coerceIn(0.12f, 0.88f)

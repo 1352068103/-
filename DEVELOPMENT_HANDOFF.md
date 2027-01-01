@@ -1498,3 +1498,14 @@
 - 检查 Actions #532（提交 `22f436d`）发现失败并非 Kotlin 单测断言，而是 Android Gradle Plugin 配置错误：不能把 Provider 直接传给旧版 SourceSet API。
 - 已将 sourceSet 资源目录改为 `generatedJupitiAssets.get().asFile`，保留 `preBuild` 对解压任务的依赖。
 - 本修复已提交；需要新的 Actions 验证，不能提前标绿。
+
+
+### 2027-01-02：橘枇缇身份修正为 GPT 特殊伙伴
+
+- 新增 `isGptCompanion` 标记，默认橘枇缇设为 GPT 特殊伙伴，身份“GPT · 跨世界伙伴”。
+- 从普通居民随机招募池移除橘枇缇；床位容量统计排除她。
+- ViewModel 保护特殊伙伴，普通批量更新和移除操作不能删除她；禁止重复添加第二名 GPT 伙伴。
+- ResidentSystem 不给她安排普通工作，保持独立驻留。
+- UI 显示 GPT 特殊伙伴身份和床位外独立伙伴计数。
+- 新增身份保护和工作模拟单测。真实 GPT 对话能力尚未接入。
+- CI 与实机验收待提交后验证。

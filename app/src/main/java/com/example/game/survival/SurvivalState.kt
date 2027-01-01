@@ -15,7 +15,8 @@ internal data class SurvivorResident(
     val onDuty: Boolean = true, val loyalty: Int = 60, val bond: Int = 0,
     val origin: String = "地球", val assignment: Int = -1,
     val x: Float = 0.5f, val y: Float = 0.55f,
-    val action: ResidentAction = ResidentAction.IDLE, val facing: Float = 1f
+    val action: ResidentAction = ResidentAction.IDLE, val facing: Float = 1f,
+    val isGptCompanion: Boolean = false
 )
 
 internal data class SurvivorConstruction(val x: Float, val y: Float, val builderId: Int, val progress: Float = 0f)
@@ -80,7 +81,7 @@ internal data class SurvivalState(
         SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"),
         SurvivorResident(2, "周砚", 1, origin = "地球·现代"),
         SurvivorResident(3, "陈默", 2, origin = "地球·现代"),
-        SurvivorResident(4, "橘枇缇", 2, origin = "海底王国", x = 0.62f, y = 0.48f)
+        SurvivorResident(4, "橘枇缇", 2, origin = "GPT · 跨世界伙伴", x = 0.62f, y = 0.48f, isGptCompanion = true)
     ),
     val nextResidentId: Int = 5,
     val selectedResidentId: Int = 1,
@@ -120,5 +121,5 @@ internal data class SurvivalState(
     val trustScore: Int = 0
 )
 
-internal val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹", "库梨", "橘枇缇")
+internal val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹", "库梨")
 internal val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")

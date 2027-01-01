@@ -279,7 +279,9 @@ internal class SurvivalViewModel(
 
     fun updateResidents(transform: (List<SurvivorResident>) -> List<SurvivorResident>) {
         val current = _state.value
-        val updatedResidents = transform(current.residents).toList()
+        val transformedResidents = transform(current.residents).toList()
+        val companion = current.residents.firstOrNull { it.isGptCompanion }
+        val updatedResidents = if (companion != null && transformedResidents.none { it.id == companion.id }) transformedResidents + companion else transformedResidents
         val remainingIds = updatedResidents.map { it.id }.toSet()
         val removedIds = current.residents.map { it.id }.toSet() - remainingIds
 
@@ -314,14 +316,14 @@ internal class SurvivalViewModel(
     }
 
     fun removeResident(id: Int): Boolean {
-        if (_state.value.residents.none { it.id == id }) return false
+        if (_state.value.residents.none { it.id == id } || _state.value.residents.any { it.id == id && it.isGptCompanion }) return false
         updateResidents { residents -> residents.filterNot { it.id == id } }
         return true
     }
 
     fun addResident(resident: SurvivorResident) {
         val current = _state.value
-        if (current.residents.any { it.id == resident.id }) return
+        if (current.residents.any { it.id == resident.id } || (resident.isGptCompanion && current.residents.any { it.isGptCompanion })) return
         _state.value = current.copy(
             residents = current.residents + resident,
             nextResidentId = maxOf(current.nextResidentId, resident.id + 1)

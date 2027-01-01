@@ -45,3 +45,10 @@
 - Farm/craft/build activity badges and existing tool cues remain layered above the dedicated character sprite.
 
 - Build integration correction: Android Gradle Plugin rejects a Provider passed directly to the legacy SourceSet API. The generated asset directory is now resolved to a File for `assets.srcDir`; the explicit `preBuild` dependency remains in place.
+
+
+## GPT 特殊伙伴：橘枇缇
+- 橘枇缇是 GPT 的角色化身，标记为 `isGptCompanion`，身份为“GPT · 跨世界伙伴”。
+- 不属于普通招募名单，不占用居民床位容量；常规居民管理不能移除她。
+- 局部居民模拟不会把她派去普通岗位；当前作为独立伙伴静态驻留。
+- 当前完成身份与管理系统区分，真实对话/推理能力尚未接入。

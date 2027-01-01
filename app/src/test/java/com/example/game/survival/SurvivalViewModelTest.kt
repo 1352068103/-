@@ -685,3 +685,23 @@ internal class SurvivalViewModelTest {
     }
 
 }
+
+    @Test fun gptCompanionIsProtectedAndNotInRecruitmentPool() {
+        val vm = SurvivalViewModel()
+        val companion = vm.state.value.residents.single { it.isGptCompanion }
+        assertEquals("橘枇缇", companion.name)
+        assertEquals("GPT · 跨世界伙伴", companion.origin)
+        assertFalse(vm.removeResident(companion.id))
+        vm.updateResidents { it.filterNot { resident -> resident.isGptCompanion } }
+        assertTrue(vm.state.value.residents.any { it.isGptCompanion })
+        assertFalse(residentNames.contains("橘枇缇"))
+    }
+
+    @Test fun gptCompanionDoesNotReceiveOrdinaryWorkAssignments() {
+        val state = SurvivalViewModel().state.value
+        val index = state.residents.indexOfFirst { it.isGptCompanion }
+        val moved = ResidentSystem.moveOne(index, state.residents, false, null, emptyList(), emptyMap(), 1, emptySet(), emptySet())
+        assertEquals(state.residents[index].x, moved.x)
+        assertEquals(state.residents[index].y, moved.y)
+        assertEquals(ResidentAction.IDLE, moved.action)
+    }
