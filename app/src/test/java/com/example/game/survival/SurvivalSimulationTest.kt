@@ -389,6 +389,43 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun zombieCombatDoesNotMutateInputEntities() {
+        val originalZombie = SurvivorZombie(0.2f, 0.5f, hp = 3f, kind = 1)
+        val originalWall = SurvivorWall(0.2f, 0.5f, kind = 0, hp = 8)
+        val state = SurvivalState(
+            zombies = listOf(originalZombie),
+            walls = listOf(originalWall),
+            turretPositions = listOf(0.2f to 0.5f)
+        )
+
+        val result = SurvivalSimulation.advanceZombieCombat(state, elapsed = 6, playerHp = 100)
+
+        assertEquals(originalZombie, state.zombies.single())
+        assertEquals(originalWall, state.walls.single())
+        assertEquals(2.72f, result.state.zombies.single().hp, 0.0001f)
+        assertEquals(7, result.state.walls.single().hp)
+        assertNotSame(state.zombies, result.state.zombies)
+        assertNotSame(state.walls, result.state.walls)
+    }
+
+    @Test
+    fun residentGuardDoesNotMutateInputZombie() {
+        val originalZombie = SurvivorZombie(0.5f, 0.5f, hp = 3f)
+        val state = SurvivalState(
+            zombies = listOf(originalZombie),
+            residents = listOf(SurvivorResident(1, "守卫", 2, hp = 100, onDuty = true))
+        )
+
+        val result = SurvivalSimulation.advanceResidentSupport(
+            state, elapsed = 2, isNight = false, playerHp = 100,
+            nightInjury = null, loyaltyRolls = emptyList()
+        )
+
+        assertEquals(originalZombie, state.zombies.single())
+        assertEquals(2.78f, result.state.zombies.single().hp, 0.0001f)
+    }
+
+    @Test
     fun zombieCombatPreservesMovementSpeedAndBaseDamageCadence() {
         val state = SurvivalState(
             zombies = listOf(
