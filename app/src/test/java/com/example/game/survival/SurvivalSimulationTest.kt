@@ -404,8 +404,8 @@ class SurvivalSimulationTest {
         assertEquals(originalWall, state.walls.single())
         assertEquals(2.72f, result.state.zombies.single().hp, 0.0001f)
         assertEquals(7, result.state.walls.single().hp)
-        assertNotSame(state.zombies, result.state.zombies)
-        assertNotSame(state.walls, result.state.walls)
+        assertTrue(state.zombies !== result.state.zombies)
+        assertTrue(state.walls !== result.state.walls)
     }
 
     @Test
