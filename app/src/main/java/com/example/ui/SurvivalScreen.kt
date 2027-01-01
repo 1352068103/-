@@ -197,18 +197,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val bagUsed = wood + scrap + ammo + medkits
     val nearbyPlace = places.minByOrNull { hypot(it.x - px, it.y - py) }?.takeIf { hypot(it.x - px, it.y - py) < 0.17f }
 
-    fun spawnZombie() {
-        val roll = Random.nextInt(100)
-        val kind = when {
-            day >= 6 && roll < 7 -> 3
-            day >= 3 && roll < 20 -> 2
-            night && roll < 42 -> 1
-            roll < 22 -> 1
-            else -> 0
-        }
-        val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; 3 -> 14f; else -> 3f }
-        zombies.add(SurvivorZombie(Random.nextFloat().coerceIn(0.04f, 0.96f), if (Random.nextBoolean()) 0.03f else 0.97f, hp, kind))
-    }
+    fun nextZombieSpawnRoll() = SurvivalSimulation.ZombieSpawnRoll(
+        kindRoll = Random.nextInt(100),
+        xRoll = Random.nextFloat(),
+        edgeIsTop = Random.nextBoolean()
+    )
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -250,20 +243,40 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         message = "☀️ 天亮了！居民们开始忙碌起来。"
                     }
                 }
-                if (night) message = "🌙 第 $day 天夜袭！守住安全屋！"
                 if (night) {
-                    if (hp > 0 && baseHp > 0) repeat((3 + day).coerceAtMost(12)) { spawnZombie() }
-                    foggy = false
-                    when (Random.nextInt(3)) {
-                        0 -> { if (hp > 0 && baseHp > 0) repeat((4 + day).coerceAtMost(12)) { spawnZombie() }; message = "🚨 尸潮来袭！大量丧尸正在逼近！" }
-                        1 -> { foggy = true; message = "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！" }
-                        else -> {
-                            val x = Random.nextFloat().coerceIn(0.08f, 0.92f)
-                            val y = Random.nextFloat().coerceIn(0.12f, 0.88f)
-                            lootCrates.add(SurvivorLoot(x, y, 2, 3, 5, if (Random.nextBoolean()) 1 else 0))
-                            message = "🚚 夜间发现补给车残骸！地图上出现了新的补给箱。"
-                        }
-                    }
+                    message = "🌙 第 $day 天夜袭！守住安全屋！"
+                    val playerAlive = hp > 0 && baseHp > 0
+                    val initialRolls = if (playerAlive) {
+                        List((3 + day).coerceAtMost(12)) { nextZombieSpawnRoll() }
+                    } else emptyList()
+                    val eventRoll = Random.nextInt(3)
+                    val hordeRolls = if (eventRoll == 0 && playerAlive) {
+                        List((4 + day).coerceAtMost(12)) { nextZombieSpawnRoll() }
+                    } else emptyList()
+                    val supplyRoll = if (eventRoll == 2) {
+                        SurvivalSimulation.SupplyDropRoll(
+                            xRoll = Random.nextFloat(),
+                            yRoll = Random.nextFloat(),
+                            hasMedkit = Random.nextBoolean()
+                        )
+                    } else null
+                    val nightEvent = survivalViewModel.resolveNightEvent(
+                        day = day,
+                        playerAlive = playerAlive,
+                        eventRoll = eventRoll,
+                        initialZombieRolls = initialRolls,
+                        hordeZombieRolls = hordeRolls,
+                        supplyDropRoll = supplyRoll,
+                        zombies = zombies.toList(),
+                        lootCrates = lootCrates.toList(),
+                        foggy = foggy
+                    )
+                    zombies.clear()
+                    zombies.addAll(nightEvent.state.zombies)
+                    lootCrates.clear()
+                    lootCrates.addAll(nightEvent.state.lootCrates)
+                    foggy = nightEvent.state.foggy
+                    nightEvent.message?.let { message = it }
                 }
             }
             val activeFarmPlots = survivalViewModel.ensureFarmPlots(if (farmLevel > 0) farmLevel * 2 else farmPlots.size)
