@@ -731,7 +731,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
             } else {
             Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
             var followPlayer by remember { mutableStateOf(true) }
-            var localCamera by remember { mutableStateOf<LocalWorldCamera?>(null) }
             var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
             val localChunkCache = remember { LocalChunkCache(96) }
             val effectiveCamera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
@@ -1467,4 +1466,3 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
 }
 
-private fun cameraRotationLabel(camera: LocalWorldCamera?): String = "${camera?.rotationDegrees?.toInt() ?: 0}°"
