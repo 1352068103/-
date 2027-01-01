@@ -1160,3 +1160,10 @@
 - 绘制层继续遍历所有外环和内环，沿用现有全球轮廓渲染；本次只修正国家/地区点选语义，不宣称已升级 Natural Earth 分辨率或补齐道路、河流数据。
 - 增加多边形洞判定的基础测试数据；完整 GeoJSON 加载与实际洞数据覆盖仍需后续测试/实机验收。
 - 当前提交同时记录 CI #493（提交 `60633fd`）成功；#492 为被后续 push 取消。
+
+
+### 2027-01-02：修复国家多边形洞测试的类作用域问题
+
+- Actions #495（提交 `ea17154`）单元测试失败，日志显示 `GlobalCountryGeometryTestKt > initializationError`。定位为新增测试函数被追加在测试类结束括号之后，JUnit 无法将其识别为测试类成员。
+- 已将 `polygonHoleIsExcludedFromCountry` 移回 `GlobalCountryGeometryTest` 类内部，保留外环命中、洞内排除、外环外排除三项断言。
+- 这是测试源码结构错误，不是国家多边形洞算法运行断言失败；修复后的新 Actions 必须重新验证。

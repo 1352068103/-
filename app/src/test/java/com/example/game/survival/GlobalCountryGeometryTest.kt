@@ -32,7 +32,6 @@ class GlobalCountryGeometryTest {
     @Test fun invalidRingCannotContainPoint() {
         assertFalse(GlobalCountryGeometry.contains(WorldGeoPoint(0.0, 0.0), listOf(0.0 to 0.0, 1.0 to 1.0)))
     }
-}
 
     @Test fun polygonHoleIsExcludedFromCountry() {
         val outer = listOf(
@@ -45,3 +44,4 @@ class GlobalCountryGeometryTest {
         assertFalse(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(5.0, 105.0), outer, listOf(hole)))
         assertFalse(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(12.0, 105.0), outer, listOf(hole)))
     }
+}
