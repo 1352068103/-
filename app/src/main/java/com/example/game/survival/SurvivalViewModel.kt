@@ -226,6 +226,37 @@ internal class SurvivalViewModel : ViewModel() {
         _state.value = _state.value.copy(attackCooldown = value.coerceAtLeast(0))
     }
 
+    fun setSelectedResidentId(value: Int) {
+        _state.value = _state.value.copy(selectedResidentId = value)
+    }
+
+    fun setStoryChoice(value: Int) {
+        _state.value = _state.value.copy(storyChoice = value.coerceIn(0, 1))
+    }
+
+    fun setSelectedCropType(value: CropType) {
+        _state.value = _state.value.copy(selectedCropType = value)
+    }
+
+    fun setSelectedKitchenRecipe(value: Int) {
+        _state.value = _state.value.copy(selectedKitchenRecipe = value.coerceAtLeast(0))
+    }
+
+    fun setFacilityLevels(
+        dormLevel: Int? = null,
+        farmLevel: Int? = null,
+        workshopLevel: Int? = null,
+        cafeteriaLevel: Int? = null
+    ) {
+        val current = _state.value
+        _state.value = current.copy(
+            dormLevel = (dormLevel ?: current.dormLevel).coerceIn(0, 3),
+            farmLevel = (farmLevel ?: current.farmLevel).coerceIn(0, 3),
+            workshopLevel = (workshopLevel ?: current.workshopLevel).coerceIn(0, 3),
+            cafeteriaLevel = (cafeteriaLevel ?: current.cafeteriaLevel).coerceIn(0, 3)
+        )
+    }
+
     fun setMessage(value: String) {
         _state.value = _state.value.copy(message = value)
     }
