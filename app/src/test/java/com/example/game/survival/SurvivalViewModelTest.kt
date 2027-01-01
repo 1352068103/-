@@ -150,6 +150,7 @@ internal class SurvivalViewModelTest {
 
         viewModel.addKills(3)
         viewModel.setAttackCooldown(2)
+        viewModel.markPlaceSearched("market")
         val firstTick = viewModel.advanceClock()
 
         assertEquals(3, viewModel.state.value.kills)
@@ -157,6 +158,12 @@ internal class SurvivalViewModelTest {
         assertEquals(firstTick.state.elapsedTicks, viewModel.state.value.elapsedTicks)
         assertEquals(firstTick.state.day, viewModel.state.value.day)
         assertEquals(firstTick.state.isNight, viewModel.state.value.isNight)
+        assertEquals(setOf("market"), viewModel.state.value.searchedPlaces)
+
+        viewModel.resetRunProgress()
+        viewModel.resetSearchedPlaces()
+        assertEquals(0, viewModel.state.value.kills)
+        assertTrue(viewModel.state.value.searchedPlaces.isEmpty())
     }
 
     @Test
