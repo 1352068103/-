@@ -430,16 +430,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
             zombies.clear()
             zombies.addAll(supportResult.state.zombies)
             supportResult.message?.let { message = it }
-            // Story chapters unlock over several days; only one conversation can be pending.
-            if (activeStory == null && !night && elapsed % 24 == 2) {
-                val event = when {
-                    day >= 2 && storyStage == 0 -> SurvivorStoryEvent(1, "今天又有新人掉下来了", "清晨，屋顶传来一声巨响。一个抱着旧相机的年轻人连人带行李掉进了晾衣区。他自称季遥，来自地球，上一秒还在便利店挑饭团。周砚抬头看了看破洞：‘看来得把屋顶也列进维修计划。’", "先检查伤势，邀请加入", "给他水和食物，慢慢聊")
-                    day >= 3 && storyStage == 1 -> SurvivorStoryEvent(2, "仓库里的异世界零食", "仓库少了一箱补给。追查后发现，是新来的星际工程师把罐头、魔法莓果和矮人麦酒混在一起，试图制作‘跨世界营养餐’。厨房现在闻起来像一场小型传送事故。", "让大家一起试吃", "没收实验材料，先整理仓库")
-                    day >= 4 && storyStage == 2 -> SurvivorStoryEvent(3, "来自天上的快递", "一只冒着烟的迷你飞船迫降在北边桥下。驾驶员在公共频道里大喊：‘请问这里有人会修星际导航吗？我好像把回家的路撞没了！’陈默已经拿起工具箱，周砚则兴奋得两眼发光。", "派工程师去接人", "先让守卫确认安全")
-                    day >= 5 && storyStage == 3 -> SurvivorStoryEvent(4, "世界来客登记处", "季遥整理了大家的经历：有人睡醒就到了这里，有人传送失败，有人从飞船残骸里爬出来。所有人的来历都不同，唯一相同的是他们都把这里当成了意外的终点。季遥提议建一面‘来客留言墙’，说不定能找到回家的线索。", "建立来客档案墙", "先扩建宿舍，接纳更多人")
-                    else -> null
-                }
-                if (event != null) activeStory = event
+            // Story eligibility and chapter content are owned by the simulation.
+            survivalViewModel.advanceStory(day, night, elapsed, storyStage, activeStory)?.let {
+                activeStory = it
             }
             val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
             val cleanup = survivalViewModel.cleanupDefeatedZombies(freeSlots)
