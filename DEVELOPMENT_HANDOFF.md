@@ -465,3 +465,9 @@
 - 增加 4 项状态接线测试，覆盖取料扣料并保存订单、夜间保留订单、完成入库并清单、换岗退还材料。
 - 修正厨房完成事件：模拟结果明确返回被锁定菜谱 ID，避免 UI 在订单删除后错误读取当前选择菜谱；移除重构期间误加的“厨房订单取消”提示，恢复原有无提示行为。
 - 本轮等待 Actions 的 Unit tests 与 Debug APK 构建；未进行 Android 实机验证。500ms 主循环仍未整体迁出，任务 1 继续标记为进行中。
+
+
+### CI #333 修复记录
+
+- run `53053931527`（提交 `bc144bf852ed128f2b3e1201163c1a4c3d42656b`）失败，Unit tests 编译阶段报 `SurvivalSimulationTest.kt` 缺少 `ColonyEquipmentRecipes` 与 `ColonyRecipes` imports；APK job 因依赖测试 job 失败而跳过。
+- 本次仅补齐测试文件的两个显式 imports，并记录失败原因；没有改动游戏逻辑。修复提交后重新跑完整 CI。
