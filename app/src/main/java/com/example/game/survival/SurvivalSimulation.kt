@@ -91,6 +91,34 @@ internal object SurvivalSimulation {
         return state.copy(baseHp = baseHp, zombies = zombies, walls = walls)
     }
 
+    internal data class DawnSettlementResult(
+        val inventory: ColonyInventory,
+        val campMorale: Int
+    )
+
+    /** Applies the original dawn meal consumption and morale settlement rules. */
+    internal fun settleDawn(
+        inventory: ColonyInventory,
+        residents: List<SurvivorResident>,
+        cafeteriaLevel: Int,
+        campMorale: Int
+    ): DawnSettlementResult {
+        var nextInventory = inventory
+        var morale = campMorale
+        val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
+        if (inventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
+            val meals = residents.size.coerceAtMost(inventory[ColonyItem.FOOD])
+            nextInventory = inventory.consume(mapOf(ColonyItem.FOOD to meals)) ?: inventory
+            morale = (morale + meals / 2 + 1).coerceAtMost(100)
+        } else if (residents.isNotEmpty()) {
+            morale = (morale - 3).coerceAtLeast(0)
+        }
+        if (cafeteriaLevel > 0 || kitchenHands > 0) {
+            morale = (morale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100)
+        }
+        return DawnSettlementResult(nextInventory, morale)
+    }
+
     internal data class ResidentSupportResult(
         val state: SurvivalState,
         val playerHp: Int,

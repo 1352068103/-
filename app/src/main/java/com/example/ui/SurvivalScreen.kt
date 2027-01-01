@@ -221,13 +221,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     day++
                     searchedPlaces.clear()
                     foggy = false
-                    val kitchenHands = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
-
-                    if (colonyInventory[ColonyItem.FOOD] > 0 && residents.isNotEmpty()) {
-                        val meals = residents.size.coerceAtMost(colonyInventory[ColonyItem.FOOD])
-                        spendResource(ColonyItem.FOOD, meals)
-                        campMorale = (campMorale + meals / 2 + 1).coerceAtMost(100)
-                    } else if (residents.isNotEmpty()) campMorale = (campMorale - 3).coerceAtLeast(0)
+                    val dawnSettlement = survivalViewModel.settleDawn(
+                        inventory = colonyInventory,
+                        residents = residents.toList(),
+                        cafeteriaLevel = cafeteriaLevel,
+                        campMorale = campMorale
+                    )
+                    colonyInventory = dawnSettlement.inventory
+                    campMorale = dawnSettlement.campMorale
 
                     if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } &&
                         npcHomes.size < 6 && colonyInventory[ColonyItem.WOOD] >= 8
@@ -242,9 +243,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             survivalViewModel.startConstruction(SurvivorConstruction(hx, hy, builder.id))
                             message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……"
                         }
-                    }
-                    if (cafeteriaLevel > 0 || kitchenHands > 0) {
-                        campMorale = (campMorale + cafeteriaLevel * 2 + kitchenHands).coerceAtMost(100)
                     }
                     if (message.isBlank() || message.startsWith("欢迎")) {
                         message = "☀️ 天亮了！居民们开始忙碌起来。"

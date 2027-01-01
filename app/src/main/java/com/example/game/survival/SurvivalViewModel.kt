@@ -68,6 +68,15 @@ internal class SurvivalViewModel : ViewModel() {
         return next
     }
 
+    fun settleDawn(
+        inventory: ColonyInventory,
+        residents: List<SurvivorResident>,
+        cafeteriaLevel: Int,
+        campMorale: Int
+    ): SurvivalSimulation.DawnSettlementResult = SurvivalSimulation.settleDawn(
+        inventory, residents, cafeteriaLevel, campMorale
+    )
+
     fun advanceResidentSupport(
         elapsed: Int,
         isNight: Boolean,

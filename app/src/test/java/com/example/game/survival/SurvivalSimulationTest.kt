@@ -149,6 +149,28 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun dawnSettlementConsumesMealsAndAppliesKitchenMoraleBonus() {
+        val residents = listOf(
+            SurvivorResident(1, "居民甲", 0),
+            SurvivorResident(2, "居民乙", 1),
+            SurvivorResident(3, "厨师", 2, assignment = 2)
+        )
+        val inventory = ColonyInventory(mapOf(ColonyItem.FOOD to 2))
+        val result = SurvivalSimulation.settleDawn(inventory, residents, cafeteriaLevel = 1, campMorale = 65)
+        assertEquals(0, result.inventory[ColonyItem.FOOD])
+        assertEquals(70, result.campMorale)
+    }
+
+    @Test
+    fun dawnSettlementPenalizesHungryResidentsAndDoesNotChangeEmptyCamp() {
+        val residents = listOf(SurvivorResident(1, "居民甲", 0))
+        val result = SurvivalSimulation.settleDawn(ColonyInventory(), residents, 0, 65)
+        assertEquals(62, result.campMorale)
+        val empty = SurvivalSimulation.settleDawn(ColonyInventory(), emptyList(), 0, 65)
+        assertEquals(65, empty.campMorale)
+    }
+
+    @Test
     fun constructionDoesNotProgressAtNight() {
         val state = SurvivalState(construction = SurvivorConstruction(0.4f, 0.4f, 1, 0.25f))
         val resident = SurvivorResident(1, "林芽", 0, x = 0.4f, y = 0.4f)

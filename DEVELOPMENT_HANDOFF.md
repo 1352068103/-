@@ -711,3 +711,12 @@
 
 - 修正 `residentSupportRecoversInjuredResidentsAndRaisesMoraleDuringDay` 的士气断言：居民 HP 从 30 恢复至 33，但仍低于 40，原规则要求本 tick 士气 -1，因此结果为 64。
 - 该修正只调整测试期望，不改变居民恢复、士气结算或其他玩法逻辑；等待后续 Actions 重新验证。
+
+
+### 2027-01-01：每日清晨资源与士气结算迁移
+
+- 将每日清晨的食物消耗、饥饿士气惩罚、食堂等级加成和在岗厨师加成迁入纯 Kotlin `SurvivalSimulation.settleDawn`，由 ViewModel 提供调用入口。
+- 保持原公式：最多按居民人数消耗食物；有食物时士气增加 `meals / 2 + 1`，无食物时士气减少 3；食堂加成 `cafeteriaLevel * 2 + kitchenHands`；士气上限 100、下限 0。
+- UI 仍负责每日触发时机和居民自动建造编排；不改变昼夜节奏、资源数量、建造行为或提示文案。
+- 新增测试覆盖有食物与厨师/食堂加成、无食物惩罚及空营地边界。
+- 等待本提交 Actions 单元测试与 Debug APK 构建；Android 实机未测试。
