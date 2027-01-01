@@ -327,20 +327,24 @@ internal object SurvivalSimulation {
         elapsed: Int,
         playerHp: Int
     ): SurvivalState {
-        val zombies = state.zombies.map { it.copy() }.toMutableList()
-        val walls = state.walls.map { it.copy() }.toMutableList()
+        val zombies = state.zombies.toMutableList()
+        val walls = state.walls.toMutableList()
         var baseHp = state.baseHp
 
-        zombies.forEach { zombie ->
-            if (playerHp <= 0 || baseHp <= 0) return@forEach
+        for (zombieIndex in zombies.indices) {
+            if (playerHp <= 0 || baseHp <= 0) continue
+            var zombie = zombies[zombieIndex]
             val dx = 0.5f - zombie.x
             val dy = 0.5f - zombie.y
             val distance = kotlin.math.hypot(dx, dy).coerceAtLeast(0.001f)
-            val wall = walls.firstOrNull {
+            val wallIndex = walls.indexOfFirst {
                 kotlin.math.hypot(it.x - zombie.x, it.y - zombie.y) < 0.055f
             }
-            if (wall != null) {
-                if (elapsed % 2 == 0) wall.hp -= if (zombie.kind >= 2) 3 else 1
+            if (wallIndex >= 0) {
+                if (elapsed % 2 == 0) {
+                    val wall = walls[wallIndex]
+                    walls[wallIndex] = wall.copy(hp = wall.hp - if (zombie.kind >= 2) 3 else 1)
+                }
             } else if (distance > 0.045f) {
                 val speed = when (zombie.kind) {
                     1 -> 0.020f
@@ -348,8 +352,10 @@ internal object SurvivalSimulation {
                     3 -> 0.005f
                     else -> 0.012f
                 }
-                zombie.x += dx / distance * speed
-                zombie.y += dy / distance * speed
+                zombie = zombie.copy(
+                    x = zombie.x + dx / distance * speed,
+                    y = zombie.y + dy / distance * speed
+                )
             } else if (elapsed % 2 == 0) {
                 baseHp = (baseHp - when (zombie.kind) {
                     2 -> 5
@@ -362,8 +368,9 @@ internal object SurvivalSimulation {
                 val coveringTurrets = state.turretPositions.count { position ->
                     kotlin.math.hypot(position.first - zombie.x, position.second - zombie.y) < 0.34f
                 }
-                if (coveringTurrets > 0) zombie.hp -= coveringTurrets * 0.28f
+                if (coveringTurrets > 0) zombie = zombie.copy(hp = zombie.hp - coveringTurrets * 0.28f)
             }
+            zombies[zombieIndex] = zombie
         }
         return state.copy(baseHp = baseHp, zombies = zombies, walls = walls)
     }
@@ -485,12 +492,19 @@ internal object SurvivalSimulation {
             val repair = (engineerPower + engineerSkill).toInt().coerceAtMost(7)
             baseHp = (baseHp + repair.coerceAtLeast(1)).coerceAtMost(100)
         }
-        val zombies = state.zombies.map { it.copy() }.toMutableList()
+        val zombies = state.zombies.toMutableList()
         if (baseHp > 0 && elapsed % 2 == 0 && guardPower > 0) {
-            val guardTarget = zombies.minByOrNull { kotlin.math.hypot(it.x - 0.5f, it.y - 0.5f) }
+            val guardTargetIndex = zombies.indices.minByOrNull { index ->
+                kotlin.math.hypot(zombies[index].x - 0.5f, zombies[index].y - 0.5f)
+            }
             val patrolRange = 0.38f + guardSkill * 0.025f
-            if (guardTarget != null && kotlin.math.hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < patrolRange) {
-                guardTarget.hp -= guardPower * 0.22f + guardSkill * 0.08f
+            if (guardTargetIndex != null) {
+                val guardTarget = zombies[guardTargetIndex]
+                if (kotlin.math.hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < patrolRange) {
+                    zombies[guardTargetIndex] = guardTarget.copy(
+                        hp = guardTarget.hp - guardPower * 0.22f - guardSkill * 0.08f
+                    )
+                }
             }
         }
 
