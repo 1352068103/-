@@ -21,8 +21,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.abs
 
 private data class EarthRing(val points: List<Pair<Double, Double>>)
 private data class EarthMapData(val rings: List<EarthRing>) {
@@ -85,18 +84,22 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
             val data = map ?: return@Canvas
             val mapWidth = size.width
             val mapHeight = size.height
+            val worldWidth = minOf(mapWidth, mapHeight * 2f)
+            val worldHeight = worldWidth / 2f
+            val worldLeft = (mapWidth - worldWidth) / 2f
+            val worldTop = (mapHeight - worldHeight) / 2f
             withTransform({
-                translate(left = pan.x, top = pan.y)
+                translate(left = worldLeft + pan.x, top = worldTop + pan.y)
                 scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
             }) {
                 // Subtle graticule, drawn in geographic coordinates.
                 for (longitude in -180..180 step 30) {
-                    val x = (longitude + 180.0).toFloat() / 360f * mapWidth
-                    drawLine(Color(0x334D91A5), Offset(x, 0f), Offset(x, mapHeight), 1f)
+                    val x = (longitude + 180.0).toFloat() / 360f * worldWidth
+                    drawLine(Color(0x334D91A5), Offset(x, 0f), Offset(x, worldHeight), 1f)
                 }
                 for (latitude in -60..60 step 30) {
-                    val y = (90.0 - latitude).toFloat() / 180f * mapHeight
-                    drawLine(Color(0x334D91A5), Offset(0f, y), Offset(mapWidth, y), 1f)
+                    val y = (90.0 - latitude).toFloat() / 180f * worldHeight
+                    drawLine(Color(0x334D91A5), Offset(0f, y), Offset(worldWidth, y), 1f)
                 }
                 data.rings.forEach { ring ->
                     val path = Path()
