@@ -19,6 +19,11 @@ internal class SurvivalViewModel : ViewModel() {
     private fun snapshotInventory(inventory: ColonyInventory): ColonyInventory =
         inventory.copy(amounts = inventory.amounts.toMap())
 
+    private fun snapshotRecipe(recipe: ColonyRecipe): ColonyRecipe = recipe.copy(
+        ingredients = recipe.ingredients.toMap(),
+        products = recipe.products.toMap()
+    )
+
     fun setPlayerPosition(x: Float, y: Float) {
         _state.value = _state.value.copy(
             playerX = x.coerceIn(0.05f, 0.95f),
@@ -474,8 +479,9 @@ internal class SurvivalViewModel : ViewModel() {
         atStockpile: Boolean,
         atKitchen: Boolean
     ): SurvivalSimulation.KitchenTickResult {
+        val safeRecipe = snapshotRecipe(recipe)
         val result = SurvivalSimulation.workKitchen(
-            _state.value, residentId, snapshotInventory(inventory), recipe, kitchenLevel,
+            _state.value, residentId, snapshotInventory(inventory), safeRecipe, kitchenLevel,
             enabled, canWork, isNight, atStockpile, atKitchen
         )
         _state.value = result.state.copy(inventory = result.inventory)

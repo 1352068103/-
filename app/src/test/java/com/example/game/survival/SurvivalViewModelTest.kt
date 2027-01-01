@@ -439,6 +439,73 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun kitchenOrdersDoNotRetainCallerOwnedRecipeMaps() {
+        val viewModel = SurvivalViewModel()
+        val ingredients = mutableMapOf(
+            com.example.game.ColonyItem.POTATO to 2,
+            com.example.game.ColonyItem.WATER to 1
+        )
+        val products = mutableMapOf(com.example.game.ColonyItem.FOOD to 2)
+        val recipe = com.example.game.ColonyRecipe(
+            id = "mutable-test-recipe",
+            ingredients = ingredients,
+            products = products
+        )
+        viewModel.setInventory(
+            com.example.game.ColonyInventory(
+                mapOf(
+                    com.example.game.ColonyItem.POTATO to 2,
+                    com.example.game.ColonyItem.WATER to 1
+                )
+            )
+        )
+
+        viewModel.workKitchen(
+            residentId = 1,
+            inventory = viewModel.state.value.inventory,
+            recipe = recipe,
+            kitchenLevel = 1,
+            enabled = true,
+            canWork = true,
+            isNight = false,
+            atStockpile = true,
+            atKitchen = false
+        )
+
+        val reservedOrder = viewModel.state.value.kitchenOrders.getValue(1)
+        ingredients[com.example.game.ColonyItem.WATER] = 99
+        products[com.example.game.ColonyItem.FOOD] = 99
+
+        assertEquals(
+            mapOf(
+                com.example.game.ColonyItem.POTATO to 2,
+                com.example.game.ColonyItem.WATER to 1
+            ),
+            reservedOrder.cargo
+        )
+        assertEquals(2, reservedOrder.recipe.products[com.example.game.ColonyItem.FOOD])
+
+        repeat(13) {
+            viewModel.workKitchen(
+                residentId = 1,
+                inventory = viewModel.state.value.inventory,
+                recipe = recipe,
+                kitchenLevel = 1,
+                enabled = true,
+                canWork = true,
+                isNight = false,
+                atStockpile = false,
+                atKitchen = true
+            )
+        }
+
+        assertEquals(0, viewModel.state.value.inventory[com.example.game.ColonyItem.POTATO])
+        assertEquals(0, viewModel.state.value.inventory[com.example.game.ColonyItem.WATER])
+        assertEquals(2, viewModel.state.value.inventory[com.example.game.ColonyItem.FOOD])
+        assertFalse(viewModel.state.value.kitchenOrders.containsKey(1))
+    }
+
+    @Test
     fun inventoryDoesNotRetainCallerOwnedMutableAmounts() {
         val viewModel = SurvivalViewModel()
         val amounts = mutableMapOf(com.example.game.ColonyItem.WOOD to 7)
