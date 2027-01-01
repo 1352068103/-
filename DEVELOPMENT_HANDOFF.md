@@ -1144,3 +1144,10 @@
 - 新增单元测试覆盖新加坡范围内/外判断、国家边界点、日期变更线两侧岛屿识别及非法环容错。
 - 数据仍来自 Natural Earth 110m 国家轮廓，适用于全球概览定位，不可用于精确国界法律判定；微小岛屿、争议地区及复杂边界需要后续升级更高分辨率数据和多边形洞处理。
 - 本轮代码与文档在同一提交中更新，等待 GitHub Actions 完整验证；尚未进行 Android 实机视觉验收。
+
+
+### 2027-01-01：国家识别编译问题修复与验证记录
+
+- 国家识别首轮提交 `4f9dd9da501e9c676e8ec2fbf05c9bc59a2d4943` 的 Actions #491 失败，日志明确指出 `GlobalEarthMap.kt` 未导入 `GlobalCountryGeometry`，属于 UI 包调用 survival 包内部几何对象时缺少 import，并非几何实现或测试逻辑失败。
+- 已补充 `import com.example.game.survival.GlobalCountryGeometry`，修复提交 `98eb654e3fc8367cc29431c30a769b6afd9372f7`。
+- 本次修复后必须以新提交 Actions 结果为准；#491 仍记录为失败，不得把它标记为通过。国家识别功能仍待新 CI 与 Android 实机验证。
