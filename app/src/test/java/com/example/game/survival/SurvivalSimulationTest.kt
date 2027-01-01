@@ -48,6 +48,62 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun storyUnlocksFirstChapterOnlyAtEligibleDawnTick() {
+        val early = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 1, isNight = false, elapsed = 2,
+            storyStage = 0, activeStory = null
+        )
+        assertNull(early.state.activeStory)
+
+        val event = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 2, isNight = false, elapsed = 26,
+            storyStage = 0, activeStory = null
+        ).state.activeStory
+        assertEquals(1, event?.id)
+        assertEquals("今天又有新人掉下来了", event?.title)
+        assertEquals("先检查伤势，邀请加入", event?.choiceA)
+    }
+
+    @Test
+    fun storyDoesNotUnlockAtNightOrWhileAnotherConversationIsPending() {
+        val pending = SurvivorStoryEvent(1, "pending", "text", "A", "B")
+        val duringNight = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 3, isNight = true, elapsed = 26,
+            storyStage = 1, activeStory = null
+        )
+        val whilePending = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 3, isNight = false, elapsed = 26,
+            storyStage = 1, activeStory = pending
+        )
+        assertNull(duringNight.state.activeStory)
+        assertEquals(pending, whilePending.state.activeStory)
+    }
+
+    @Test
+    fun storyChaptersUnlockInOrderAndStopAfterFourthChapter() {
+        val second = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 3, isNight = false, elapsed = 50,
+            storyStage = 1, activeStory = null
+        ).state.activeStory
+        val third = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 4, isNight = false, elapsed = 74,
+            storyStage = 2, activeStory = null
+        ).state.activeStory
+        val fourth = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 5, isNight = false, elapsed = 98,
+            storyStage = 3, activeStory = null
+        ).state.activeStory
+        val complete = SurvivalSimulation.advanceStory(
+            SurvivalState(), day = 8, isNight = false, elapsed = 122,
+            storyStage = 4, activeStory = null
+        ).state.activeStory
+        assertEquals(2, second?.id)
+        assertEquals(3, third?.id)
+        assertEquals(4, fourth?.id)
+        assertNull(complete)
+    }
+
+    @Test
     fun timedZombieSpawnPreservesNightAndDayKindThresholdsAndPositionBounds() {
         val night = SurvivalSimulation.spawnZombie(
             SurvivalState(),
