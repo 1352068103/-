@@ -922,3 +922,13 @@
 - 输入对象未被原地修改的断言改为比较输入/输出列表引用，并继续检查受击后的实体值，覆盖列表替换与实体不可变更新。
 - 最新验证记录：GitHub Actions run `53141596303` 的 Unit tests job 已完成并成功；截至本次文档更新，Build and upload APK job 仍在运行，不能将整条 workflow 标记为全绿。
 - 本轮仍未进行 Android 实机验证；待最新 Actions 完成后再记录 APK 构建结论。
+
+### 2027-01-01：模拟状态集合入口防御性快照
+
+- 审计发现部分 ViewModel 方法会直接把调用方传入的只读接口集合写进 StateFlow；Kotlin 的 `List` / `Map` 只读接口并不保证底层对象不可变，调用方若继续持有原始 MutableList / MutableMap，仍可能绕过 ViewModel 修改已发布状态。
+- 新增库存快照规范化，在 setInventory、updateInventory 与 resetRun 写入时复制 amounts Map，避免外部持有的可变库存表污染权威状态。
+- updateResidents 现在复制 transform 返回的居民列表；自动建造、剧情选择与清晨结算入口也复制传入居民列表。
+- 丧尸生成、夜袭事件与战斗结算入口复制传入丧尸、墙体、炮塔坐标和补给箱列表，避免外部可变列表成为 StateFlow 内部集合的别名。
+- 农场、工坊和食堂经营入口统一使用库存快照；不改变任何资源数量、战斗数值、居民规则或事件逻辑。
+- 新增回归测试：调用方在 setInventory / updateInventory 后继续修改原始 MutableMap，不应影响状态库存；调用方清空 updateResidents 返回的原始 MutableList，也不应影响已发布居民名单。
+- 前一轮 Actions run `53141968366` 已完整通过：Unit tests 与 Build and upload APK 均成功，APK Artifact 上传成功。当前这一批防御性快照修改尚待新一轮 Actions 验证；尚未进行 Android 实机验证。
