@@ -198,12 +198,24 @@ fun SurvivalScreen(onExit: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(500)
-            val currentResidents = survivalViewModel.state.value.residents
-            val currentSimulationState = survivalViewModel.state.value
             val clockTick = survivalViewModel.advanceClock()
-            val tickElapsed = clockTick.state.elapsedTicks
-            val tickDay = clockTick.state.day
-            val tickNight = clockTick.state.isNight
+            val tickState = clockTick.state
+            val tickElapsed = tickState.elapsedTicks
+            val tickDay = tickState.day
+            val tickNight = tickState.isNight
+            val currentResidents = tickState.residents
+            val tickFarmLevel = tickState.farmLevel
+            val tickWorkshopLevel = tickState.workshopLevel
+            val tickCafeteriaLevel = tickState.cafeteriaLevel
+            val tickSelectedCrop = tickState.selectedCropType
+            val tickKitchenRecipe = ColonyRecipes.ALL
+                .filter { it.requiredKitchenLevel <= tickCafeteriaLevel }
+                .ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
+                .let { it[tickState.selectedKitchenRecipe.coerceIn(0, it.lastIndex)] }
+            val tickConstruction = tickState.construction
+            val tickFarmLastWorkedDay = tickState.farmLastWorkedDay
+            val tickKitchenCargoIds = tickState.kitchenOrders.keys
+            val tickWorkshopCargoIds = tickState.workshopOrders.keys
             if (clockTick.phaseChanged) {
                 if (!tickNight) {
                     survivalViewModel.resetSearchedPlaces()
@@ -212,7 +224,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         inventory = survivalViewModel.state.value.inventory,
                         residents = currentResidents,
                         cafeteriaLevel = cafeteriaLevel,
-                        campMorale = currentSimulationState.campMorale
+                        campMorale = survivalViewModel.state.value.campMorale
                     )
 
                     val constructionStart = survivalViewModel.tryStartAutomaticConstruction(
@@ -255,26 +267,26 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     nightEvent.message?.let { survivalViewModel.setMessage(it) }
                 }
             }
-            val activeFarmPlots = survivalViewModel.ensureFarmPlots(if (farmLevel > 0) farmLevel * 2 else farmPlots.size)
+            val activeFarmPlots = survivalViewModel.ensureFarmPlots(if (tickFarmLevel > 0) tickFarmLevel * 2 else tickState.farmPlots.size)
             // ResidentSystem owns deterministic work/home targeting and movement.
             val movedResidents = currentResidents.mapIndexed { index, resident ->
                 ResidentSystem.moveOne(
                     index = index,
                     residents = currentResidents,
                     night = tickNight,
-                    construction = npcConstruction,
+                    construction = tickConstruction,
                     farmPlots = activeFarmPlots,
-                    farmLastWorkedDay = farmLastWorkedDay,
+                    farmLastWorkedDay = tickFarmLastWorkedDay,
                     day = tickDay,
-                    kitchenCargoResidentIds = kitchenCargo.keys,
-                    workshopCargoResidentIds = workshopOrders.keys
+                    kitchenCargoResidentIds = tickKitchenCargoIds,
+                    workshopCargoResidentIds = tickWorkshopCargoIds
                 )
             }
             survivalViewModel.updateResidents { movedResidents }
             // Farm work starts only after a resident reaches their assigned plot.
             // The per-plot day gate prevents the 500ms loop from consuming water repeatedly.
             movedResidents.forEachIndexed { index, resident ->
-                if (farmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !tickNight && activeFarmPlots.isNotEmpty()) {
+                if (tickFarmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !tickNight && activeFarmPlots.isNotEmpty()) {
                     val workerIndex = movedResidents.take(index).count { it.assignment == 0 }
                     val plotIndex = workerIndex % activeFarmPlots.size
                     val column = plotIndex % 3
@@ -286,7 +298,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         val work = survivalViewModel.workFarmPlot(
                             plotId = plot.id,
                             inventory = survivalViewModel.state.value.inventory,
-                            selectedCropType = selectedCropType,
+                            selectedCropType = tickSelectedCrop,
                             day = tickDay,
                             mutationRoll = Random.nextFloat()
                         )
@@ -319,8 +331,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val result = survivalViewModel.workWorkshop(
                     residentId = resident.id,
                     inventory = survivalViewModel.state.value.inventory,
-                    workshopLevel = workshopLevel,
-                    enabled = resident.assignment == 1 && workshopLevel > 0 && resident.onDuty && resident.hp >= 40,
+                    workshopLevel = tickWorkshopLevel,
+                    enabled = resident.assignment == 1 && tickWorkshopLevel > 0 && resident.onDuty && resident.hp >= 40,
                     night = tickNight,
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
                     atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
@@ -346,9 +358,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val result = survivalViewModel.workKitchen(
                     residentId = resident.id,
                     inventory = survivalViewModel.state.value.inventory,
-                    recipe = activeKitchenRecipe,
-                    kitchenLevel = cafeteriaLevel,
-                    enabled = resident.assignment == 2 && cafeteriaLevel > 0,
+                    recipe = tickKitchenRecipe,
+                    kitchenLevel = tickCafeteriaLevel,
+                    enabled = resident.assignment == 2 && tickCafeteriaLevel > 0,
                     canWork = resident.onDuty && resident.hp >= 40,
                     isNight = tickNight,
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
@@ -392,8 +404,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
             )
             supportResult.message?.let { survivalViewModel.setMessage(it) }
             // Story eligibility and chapter content are owned by the simulation.
-            survivalViewModel.advanceStory(tickDay, tickNight, tickElapsed, currentSimulationState.storyStage, currentSimulationState.activeStory)
-            val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+            survivalViewModel.advanceStory(tickDay, tickNight, tickElapsed, survivalViewModel.state.value.storyStage, survivalViewModel.state.value.activeStory)
+            val tickInventory = survivalViewModel.state.value.inventory
+            val tickBagUsed = tickInventory[ColonyItem.WOOD] +
+                tickInventory[ColonyItem.SCRAP] +
+                tickInventory[ColonyItem.AMMO] +
+                tickInventory[ColonyItem.MEDKIT]
+            val freeSlots = (bagCapacity - tickBagUsed).coerceAtLeast(0)
             val cleanup = survivalViewModel.cleanupDefeatedZombies(freeSlots)
             // Defeated walls are removed by the authoritative cleanup result.
             val deadCount = cleanup.killed
