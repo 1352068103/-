@@ -734,11 +734,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
             var localCamera by remember { mutableStateOf<LocalWorldCamera?>(null) }
             var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
             val localChunkCache = remember { LocalChunkCache(96) }
-            val effectiveCamera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
+            val effectiveCamera = localCamera ?: LocalWorldCamera(LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
             LaunchedEffect(px, py, followPlayer, localCanvasSize) {
                 if (followPlayer && localCanvasSize.width > 0 && localCanvasSize.height > 0) {
                     val current = localCamera ?: effectiveCamera
-                    localCamera = current.copy(centerX = px * 1024.0, centerY = py * 1024.0)
+                    localCamera = current.copy(centerX = LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, centerY = LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters)
                 }
             }
             val localTerrainChunks = remember(effectiveCamera, localCanvasSize) {
@@ -756,7 +756,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     .onSizeChanged { measured ->
                         localCanvasSize = measured
                         if (localCamera == null && measured.width > 0 && measured.height > 0) {
-                            localCamera = LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(measured.width, measured.height) / 1024.0)
+                            localCamera = LocalWorldCamera(LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters, minOf(measured.width, measured.height) / 1024.0)
                         }
                     }
                     .pointerInput(effectiveCamera) {
@@ -771,13 +771,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         detectTapGestures { tap ->
                             val worldX = effectiveCamera.centerX + (tap.x - size.width / 2.0) / effectiveCamera.pixelsPerMeter
                             val worldY = effectiveCamera.centerY + (tap.y - size.height / 2.0) / effectiveCamera.pixelsPerMeter
-                            placeBuilding((worldX / 1024.0).toFloat(), (worldY / 1024.0).toFloat())
+                            val legacyPosition = LocalWorldPosition(worldX, worldY).toLegacyNormalized()
+                            placeBuilding(legacyPosition.first.toFloat(), legacyPosition.second.toFloat())
                         }
                     }
             ) {
                 val w = size.width
                 val h = size.height
-                val camera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(w, h) / 1024.0)
+                val camera = localCamera ?: LocalWorldCamera(LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters, minOf(w, h) / 1024.0)
                 val pixelsPerMeter = camera.pixelsPerMeter.toFloat()
                 val cameraScaleX = pixelsPerMeter * 1024f / w
                 val cameraScaleY = pixelsPerMeter * 1024f / h
