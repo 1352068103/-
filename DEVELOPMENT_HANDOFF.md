@@ -932,3 +932,12 @@
 - 农场、工坊和食堂经营入口统一使用库存快照；不改变任何资源数量、战斗数值、居民规则或事件逻辑。
 - 新增回归测试：调用方在 setInventory / updateInventory 后继续修改原始 MutableMap，不应影响状态库存；调用方清空 updateResidents 返回的原始 MutableList，也不应影响已发布居民名单。
 - 前一轮 Actions run `53141968366` 已完整通过：Unit tests 与 Build and upload APK 均成功，APK Artifact 上传成功。当前这一批防御性快照修改尚待新一轮 Actions 验证；尚未进行 Android 实机验证。
+
+
+### 2027-01-01：厨房菜谱输入深拷贝
+
+- 审计发现厨房订单会直接保存调用方传入的 `ColonyRecipe`；其 ingredients / products 虽然类型为只读 Map，底层仍可能由调用方持有 MutableMap，后续修改会污染已发布的订单快照，甚至改变已预留材料和最终产物。
+- `SurvivalViewModel.workKitchen` 现在在进入模拟层前复制菜谱及其 ingredients / products Map，订单保存的是隔离后的配方快照。
+- 新增回归测试：启动厨房订单后修改调用方持有的材料表和产物表，订单材料、菜谱产量及最终库存均保持开工时的原始值。
+- 不改变菜谱内容、材料成本、烹饪进度、厨房等级门槛或食物产量。
+- 代码与测试提交：`36306828093698718b5f3da66309ebe9b7c16aaf`。上一提交 Actions #460（run `53142723694`）已通过 Unit tests 与 Debug APK；本次深拷贝改动尚未获得新的 Actions 验证，等待本次文档提交触发的 CI。尚未进行 Android 实机验证。
