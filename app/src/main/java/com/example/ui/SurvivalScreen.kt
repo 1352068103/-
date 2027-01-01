@@ -213,7 +213,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
             night = clockTick.state.isNight
             if (clockTick.phaseChanged) {
                 if (!night) {
-                    day++
                     searchedPlaces.clear()
                     foggy = false
                     val dawnSettlement = survivalViewModel.settleDawn(
