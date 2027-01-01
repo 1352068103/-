@@ -389,11 +389,12 @@ internal class SurvivalViewModel : ViewModel() {
         enabled: Boolean,
         night: Boolean,
         atStockpile: Boolean,
-        atBench: Boolean
+        atBench: Boolean,
+        canWork: Boolean = true
     ): SurvivalSimulation.WorkshopTickResult {
         val result = SurvivalSimulation.workWorkshop(
             _state.value, residentId, inventory, workshopLevel,
-            enabled, night, atStockpile, atBench
+            enabled, night, atStockpile, atBench, canWork
         )
         _state.value = result.state.copy(inventory = result.inventory)
         return result
