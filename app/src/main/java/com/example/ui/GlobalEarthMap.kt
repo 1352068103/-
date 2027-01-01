@@ -85,7 +85,12 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
                 detectTransformGestures { centroid, panChange, zoomChange, _ ->
                     val nextZoom = (zoom * zoomChange).coerceIn(1f, 12f)
                     val ratio = nextZoom / zoom
-                    pan = (pan - centroid) * ratio + centroid + panChange
+                    val proposed = (pan - centroid) * ratio + centroid + panChange
+                    val clamped = GlobalMapProjection.clampPan(
+                        size.width.toDouble(), size.height.toDouble(), nextZoom.toDouble(),
+                        proposed.x.toDouble(), proposed.y.toDouble()
+                    )
+                    pan = Offset(clamped.first.toFloat(), clamped.second.toFloat())
                     zoom = nextZoom
                 }
             }.pointerInput(zoom, pan) {

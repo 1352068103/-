@@ -27,4 +27,24 @@ class GlobalMapProjectionTest {
         assertEquals(-45.0, point.latitude, 1e-9)
         assertEquals(45.0, point.longitude, 1e-9)
     }
+    @Test fun forwardAndInverseProjectionRoundTripAtMultipleZoomLevels() {
+        val original = WorldGeoPoint(37.7749, -122.4194)
+        listOf(1.0, 2.5, 8.0).forEach { zoom ->
+            val screen = GlobalMapProjection.geoToScreen(original, 1200.0, 600.0, zoom, -120.0, 75.0)!!
+            val restored = GlobalMapProjection.screenToGeo(screen.first, screen.second, 1200.0, 600.0, zoom, -120.0, 75.0)!!
+            assertEquals(original.latitude, restored.latitude, 1e-9)
+            assertEquals(original.longitude, restored.longitude, 1e-9)
+        }
+    }
+
+    @Test fun panClampKeepsWorldEdgesReachable() {
+        val clamped = GlobalMapProjection.clampPan(1000.0, 500.0, 2.0, 9000.0, -9000.0)
+        assertEquals(0.0, clamped.first, 1e-9)
+        assertEquals(-500.0, clamped.second, 1e-9)
+    }
+
+    @Test fun invalidViewportOrZoomIsRejected() {
+        assertNull(GlobalMapProjection.geoToScreen(WorldGeoPoint(0.0, 0.0), 0.0, 500.0))
+        assertNull(GlobalMapProjection.geoToScreen(WorldGeoPoint(0.0, 0.0), 1000.0, 500.0, 0.0))
+    }
 }

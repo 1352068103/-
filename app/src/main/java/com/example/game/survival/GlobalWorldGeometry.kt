@@ -104,4 +104,30 @@ internal object GlobalMapProjection {
         val latitude = 90.0 - localY / worldHeight * 180.0
         return WorldGeoPoint(latitude.coerceIn(-90.0, 90.0), longitude.coerceIn(-180.0, 180.0))
     }
+
+    fun geoToScreen(
+        point: WorldGeoPoint, viewportWidth: Double, viewportHeight: Double,
+        zoom: Double = 1.0, panX: Double = 0.0, panY: Double = 0.0
+    ): Pair<Double, Double>? {
+        if (viewportWidth <= 0.0 || viewportHeight <= 0.0 || zoom <= 0.0) return null
+        val worldWidth = min(viewportWidth, viewportHeight * 2.0)
+        val worldHeight = worldWidth / 2.0
+        val left = (viewportWidth - worldWidth) / 2.0
+        val top = (viewportHeight - worldHeight) / 2.0
+        return (left + panX + (point.longitude + 180.0) / 360.0 * worldWidth * zoom) to
+            (top + panY + (90.0 - point.latitude) / 180.0 * worldHeight * zoom)
+    }
+
+    fun clampPan(
+        viewportWidth: Double, viewportHeight: Double, zoom: Double, panX: Double, panY: Double
+    ): Pair<Double, Double> {
+        if (viewportWidth <= 0.0 || viewportHeight <= 0.0 || zoom <= 0.0) return 0.0 to 0.0
+        val worldWidth = min(viewportWidth, viewportHeight * 2.0)
+        val worldHeight = worldWidth / 2.0
+        val left = (viewportWidth - worldWidth) / 2.0
+        val top = (viewportHeight - worldHeight) / 2.0
+        val minX = viewportWidth - left - worldWidth * zoom
+        val minY = viewportHeight - top - worldHeight * zoom
+        return panX.coerceIn(minX, -left) to panY.coerceIn(minY, -top)
+    }
 }
