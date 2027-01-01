@@ -23,3 +23,9 @@
 - "Rendered" means a draw call uses the loaded bitmap.
 - "Animated" means frame/state switching is implemented; merely loading multiple frames does not prove animation.
 - Do not describe an asset as integrated or animated unless the corresponding source path has been checked.
+
+
+## Newly registered resident: 橘枇缇
+- Added to the default survival roster with stable resident ID `4`, origin `海底王国`, and a combat/security role slot.
+- Until the supplied multi-view character sheet is sliced into a clean transparent portrait, the local-map renderer uses a dedicated pale blue-white hair, navy outfit, and blue-eye procedural fallback. It does not incorrectly reuse another resident's portrait.
+- Source art status: the user supplied a 1536×1024 multi-view sheet in chat. The original sheet and its individual crops have **not yet been committed** to this repository; do not mark the final portrait/expression/chibi asset integration complete.

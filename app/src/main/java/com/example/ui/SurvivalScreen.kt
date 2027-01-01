@@ -1133,6 +1133,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         "白露" -> "bailu.png"
                         "库梨" -> "kuli.png"
                         "喵闹" -> "miaonao.png"
+                        // 橘枇缇的原始角色设定图为多视图素材表，独立透明立绘尚待切图；
+                        // 先使用专属配色的程序化小人，避免错误复用其他居民肖像。
                         else -> null
                     }
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
@@ -1206,9 +1208,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     } else {
                         drawPaperCharacter(
                             x = w * rx, y = h * ry + bob, scale = 0.68f,
-                            coat = if (resident.name == "喵闹") Color(0xFF34313D) else coat,
-                            hair = if (resident.name == "喵闹") Color(0xFF171820) else hair,
-                            catEars = resident.name == "喵闹", eyeColor = if (resident.name == "喵闹") Color(0xFFE34D5B) else Color(0xFF493C3B),
+                            coat = when (resident.name) { "喵闹" -> Color(0xFF34313D); "橘枇缇" -> Color(0xFF283B70); else -> coat },
+                            hair = when (resident.name) { "喵闹" -> Color(0xFF171820); "橘枇缇" -> Color(0xFFE5E9FF); else -> hair },
+                            catEars = resident.name == "喵闹" || resident.name == "橘枇缇",
+                            eyeColor = when (resident.name) { "喵闹" -> Color(0xFFE34D5B); "橘枇缇" -> Color(0xFF7899E8); else -> Color(0xFF493C3B) },
                             actionPose = actionPose, variant = resident.id, walkPhase = phase,
                             attackPose = resident.hp < 40
                         )

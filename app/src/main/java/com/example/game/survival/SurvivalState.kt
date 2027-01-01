@@ -79,9 +79,10 @@ internal data class SurvivalState(
     val residents: List<SurvivorResident> = listOf(
         SurvivorResident(1, "林芽", 0, origin = "本地·废土居民"),
         SurvivorResident(2, "周砚", 1, origin = "地球·现代"),
-        SurvivorResident(3, "陈默", 2, origin = "地球·现代")
+        SurvivorResident(3, "陈默", 2, origin = "地球·现代"),
+        SurvivorResident(4, "橘枇缇", 2, origin = "海底王国", x = 0.62f, y = 0.48f)
     ),
-    val nextResidentId: Int = 4,
+    val nextResidentId: Int = 5,
     val selectedResidentId: Int = 1,
     val selectedBuildingId: String? = null,
     val doorStates: Map<String, DoorRuntimeState> = emptyMap(),
@@ -119,5 +120,5 @@ internal data class SurvivalState(
     val trustScore: Int = 0
 )
 
-internal val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹", "库梨")
+internal val residentNames = listOf("林芽", "周砚", "小满", "陈默", "阿禾", "苏木", "顾川", "宁宁", "叶舟", "唐梨", "许照", "白露", "程野", "乔安", "闻溪", "陆沉", "夏禾", "沈星", "喵闹", "库梨", "橘枇缇")
 internal val visitorOrigins = listOf("地球·现代", "精灵森域", "矮人炉乡", "兽人旷野", "星际殖民地", "浮空魔法城", "机械纪元", "海底王国")
