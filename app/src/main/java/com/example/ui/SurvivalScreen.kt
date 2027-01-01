@@ -177,6 +177,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val turretCount = survivalState.turretCount
     var buildMode by remember { mutableIntStateOf(0) }
     var showGlobalMap by remember { mutableStateOf(false) }
+    var followPlayer by remember { mutableStateOf(true) }
+    var localCamera by remember { mutableStateOf<LocalWorldCamera?>(null) }
     val turretPositions = survivalState.turretPositions
     val elapsed = survivalState.elapsedTicks
     var playerStep by remember { mutableIntStateOf(0) }
@@ -730,7 +732,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
             Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
-            var followPlayer by remember { mutableStateOf(true) }
             var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
             val localChunkCache = remember { LocalChunkCache(96) }
             val effectiveCamera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
@@ -759,18 +760,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         }
                     }
                     .pointerInput(effectiveCamera) {
-                        detectTransformGestures { centroid, pan, zoom, _ ->
+                        detectTransformGestures { centroid, pan, zoom, rotationChange ->
                             followPlayer = false
                             val current = localCamera ?: effectiveCamera
                             val panned = current.panByPixels(pan.x.toDouble(), pan.y.toDouble())
-                            localCamera = panned.zoomAt(zoom.toDouble(), centroid.x.toDouble(), centroid.y.toDouble(), size.width.toDouble(), size.height.toDouble())
+                            val zoomed = panned.zoomAt(zoom.toDouble(), centroid.x.toDouble(), centroid.y.toDouble(), size.width.toDouble(), size.height.toDouble())
+                            localCamera = zoomed.rotateAt(rotationChange.toDouble(), centroid.x.toDouble(), centroid.y.toDouble(), size.width.toDouble(), size.height.toDouble())
                         }
                     }
                     .pointerInput(buildMode, wood, scrap, effectiveCamera) {
                         detectTapGestures { tap ->
-                            val worldX = effectiveCamera.centerX + (tap.x - size.width / 2.0) / effectiveCamera.pixelsPerMeter
-                            val worldY = effectiveCamera.centerY + (tap.y - size.height / 2.0) / effectiveCamera.pixelsPerMeter
-                            placeBuilding((worldX / 1024.0).toFloat(), (worldY / 1024.0).toFloat())
+                            val world = effectiveCamera.screenToWorld(tap.x.toDouble(), tap.y.toDouble(), size.width.toDouble(), size.height.toDouble())
+                            placeBuilding((world.xMeters / 1024.0).toFloat(), (world.yMeters / 1024.0).toFloat())
                         }
                     }
             ) {
@@ -783,6 +784,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val cameraTranslateX = w / 2f - w / 2f * cameraScaleX + (512.0 - camera.centerX).toFloat() * pixelsPerMeter
                 val cameraTranslateY = h / 2f - h / 2f * cameraScaleY + (512.0 - camera.centerY).toFloat() * pixelsPerMeter
                 withTransform({
+                    rotate(camera.rotationDegrees.toFloat(), pivot = Offset(w / 2f, h / 2f))
                     translate(left = cameraTranslateX, top = cameraTranslateY)
                     scale(cameraScaleX, cameraScaleY, pivot = Offset.Zero)
                 }) {
@@ -1284,16 +1286,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { followPlayer = true },
-                    enabled = !followPlayer,
-                    modifier = Modifier.weight(1f)
-                ) { Text(if (followPlayer) "📍 正在跟随玩家" else "📍 回到玩家") }
-                Text(
-                    "拖动地图可自由观察 · 双指缩放",
-                    color = Color(0xFFB9D7E8),
-                    modifier = Modifier.weight(1f)
-                )
+                Button(onClick = { followPlayer = true; localCamera = (localCamera ?: effectiveCamera).copy(centerX = px * 1024.0, centerY = py * 1024.0, rotationDegrees = 0.0) }, enabled = !followPlayer || (localCamera?.rotationDegrees ?: 0.0) != 0.0, modifier = Modifier.weight(1f)) { Text(if (followPlayer && (localCamera?.rotationDegrees ?: 0.0) == 0.0) "📍 跟随玩家" else "📍 回到玩家") }
+                Button(onClick = { followPlayer = false; localCamera = (localCamera ?: effectiveCamera).rotateAt(-45.0, localCanvasSize.width / 2.0, localCanvasSize.height / 2.0, localCanvasSize.width.toDouble(), localCanvasSize.height.toDouble()) }) { Text("↶") }
+                Button(onClick = { followPlayer = false; localCamera = (localCamera ?: effectiveCamera).rotateAt(45.0, localCanvasSize.width / 2.0, localCanvasSize.height / 2.0, localCanvasSize.width.toDouble(), localCanvasSize.height.toDouble()) }) { Text("↷") }
+                Text("旋转 ${(localCamera?.rotationDegrees ?: 0.0).toInt()}° · 双指旋转/缩放", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
             }
             val selectedBuilding = DaxinganlingCityMap.buildings.firstOrNull { it.id == survivalState.selectedBuildingId }
             if (selectedBuilding != null && selectedBuilding.kind != DaxinganlingCityMap.BuildingKind.SHELTER) {
