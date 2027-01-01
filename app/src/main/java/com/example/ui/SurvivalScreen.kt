@@ -730,17 +730,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
             Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
-            var followPlayer by remember { mutableStateOf(true) }
             var localCamera by remember { mutableStateOf<LocalWorldCamera?>(null) }
             var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
             val localChunkCache = remember { LocalChunkCache(96) }
-            val effectiveCamera = localCamera ?: LocalWorldCamera(LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
-            LaunchedEffect(px, py, followPlayer, localCanvasSize) {
-                if (followPlayer && localCanvasSize.width > 0 && localCanvasSize.height > 0) {
-                    val current = localCamera ?: effectiveCamera
-                    localCamera = current.copy(centerX = LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, centerY = LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters)
-                }
-            }
+            val effectiveCamera = localCamera ?: LocalWorldCamera(512.0, 512.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
             val localTerrainChunks = remember(effectiveCamera, localCanvasSize) {
                 if (localCanvasSize.width <= 0 || localCanvasSize.height <= 0) emptyList()
                 else {
@@ -756,12 +749,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     .onSizeChanged { measured ->
                         localCanvasSize = measured
                         if (localCamera == null && measured.width > 0 && measured.height > 0) {
-                            localCamera = LocalWorldCamera(LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters, minOf(measured.width, measured.height) / 1024.0)
+                            localCamera = LocalWorldCamera(512.0, 512.0, minOf(measured.width, measured.height) / 1024.0)
                         }
                     }
                     .pointerInput(effectiveCamera) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
-                            followPlayer = false
                             val current = localCamera ?: effectiveCamera
                             val panned = current.panByPixels(pan.x.toDouble(), pan.y.toDouble())
                             localCamera = panned.zoomAt(zoom.toDouble(), centroid.x.toDouble(), centroid.y.toDouble(), size.width.toDouble(), size.height.toDouble())
@@ -771,14 +763,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         detectTapGestures { tap ->
                             val worldX = effectiveCamera.centerX + (tap.x - size.width / 2.0) / effectiveCamera.pixelsPerMeter
                             val worldY = effectiveCamera.centerY + (tap.y - size.height / 2.0) / effectiveCamera.pixelsPerMeter
-                            val legacyPosition = LocalWorldPosition(worldX, worldY).toLegacyNormalized()
-                            placeBuilding(legacyPosition.first.toFloat(), legacyPosition.second.toFloat())
+                            placeBuilding((worldX / 1024.0).toFloat(), (worldY / 1024.0).toFloat())
                         }
                     }
             ) {
                 val w = size.width
                 val h = size.height
-                val camera = localCamera ?: LocalWorldCamera(LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).xMeters, LocalWorldPosition.fromNormalized(px.toDouble(), py.toDouble()).yMeters, minOf(w, h) / 1024.0)
+                val camera = localCamera ?: LocalWorldCamera(512.0, 512.0, minOf(w, h) / 1024.0)
                 val pixelsPerMeter = camera.pixelsPerMeter.toFloat()
                 val cameraScaleX = pixelsPerMeter * 1024f / w
                 val cameraScaleY = pixelsPerMeter * 1024f / h
@@ -1283,18 +1274,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     walkPhase = if (playerStep % 2 == 0) -0.8f else 0.8f
                 )
                 }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { followPlayer = true },
-                    enabled = !followPlayer,
-                    modifier = Modifier.weight(1f)
-                ) { Text(if (followPlayer) "📍 正在跟随玩家" else "📍 回到玩家") }
-                Text(
-                    "拖动地图可自由观察 · 双指缩放",
-                    color = Color(0xFFB9D7E8),
-                    modifier = Modifier.weight(1f)
-                )
             }
             }
             val selectedBuilding = DaxinganlingCityMap.buildings.firstOrNull { it.id == survivalState.selectedBuildingId }
