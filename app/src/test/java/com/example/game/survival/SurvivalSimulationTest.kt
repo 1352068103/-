@@ -14,6 +14,40 @@ import org.junit.Test
 
 class SurvivalSimulationTest {
     @Test
+    fun clockAdvancesElapsedTicksAndCountsDownAttackCooldown() {
+        val state = SurvivalState(elapsedTicks = 5, attackCooldown = 2)
+        val result = SurvivalSimulation.advanceClock(state)
+        assertEquals(6, result.state.elapsedTicks)
+        assertEquals(1, result.state.attackCooldown)
+        assertEquals(1, result.state.day)
+        assertEquals(false, result.state.isNight)
+        assertEquals(false, result.phaseChanged)
+    }
+
+    @Test
+    fun clockEntersNightEveryTwentyFourTicksWithoutAdvancingDay() {
+        val state = SurvivalState(elapsedTicks = 23, day = 3, isNight = false)
+        val result = SurvivalSimulation.advanceClock(state)
+        assertEquals(24, result.state.elapsedTicks)
+        assertEquals(3, result.state.day)
+        assertEquals(true, result.state.isNight)
+        assertEquals(true, result.phaseChanged)
+        assertEquals(true, result.enteredNight)
+        assertEquals(false, result.enteredDawn)
+    }
+
+    @Test
+    fun clockAdvancesDayWhenNightEnds() {
+        val state = SurvivalState(elapsedTicks = 47, day = 3, isNight = true)
+        val result = SurvivalSimulation.advanceClock(state)
+        assertEquals(48, result.state.elapsedTicks)
+        assertEquals(4, result.state.day)
+        assertEquals(false, result.state.isNight)
+        assertEquals(true, result.enteredDawn)
+        assertEquals(false, result.enteredNight)
+    }
+
+    @Test
     fun workshopOrderIsStoredInSimulationStateAfterMaterialPickup() {
         val inventory = ColonyInventory(mapOf(ColonyItem.SCRAP to 4, ColonyItem.CLOTH to 1))
         val result = SurvivalSimulation.workWorkshop(

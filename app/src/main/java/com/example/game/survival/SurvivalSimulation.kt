@@ -44,6 +44,28 @@ internal object SurvivalSimulation {
 
 
 
+    internal data class ClockTickResult(
+        val state: SurvivalState,
+        val phaseChanged: Boolean,
+        val enteredNight: Boolean,
+        val enteredDawn: Boolean
+    )
+
+    /** Advances the 500ms survival clock and resolves deterministic day/night boundaries. */
+    internal fun advanceClock(state: SurvivalState): ClockTickResult {
+        val elapsed = state.elapsedTicks + 1
+        val phaseChanged = elapsed % 24 == 0
+        val enteredNight = phaseChanged && !state.isNight
+        val enteredDawn = phaseChanged && state.isNight
+        val next = state.copy(
+            elapsedTicks = elapsed,
+            attackCooldown = (state.attackCooldown - 1).coerceAtLeast(0),
+            isNight = if (phaseChanged) !state.isNight else state.isNight,
+            day = state.day + if (enteredDawn) 1 else 0
+        )
+        return ClockTickResult(next, phaseChanged, enteredNight, enteredDawn)
+    }
+
     /** Advances enemy movement and defensive combat without depending on Compose types. */
     internal fun advanceZombieCombat(
         state: SurvivalState,

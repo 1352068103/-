@@ -16,6 +16,25 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun advanceClock(): SurvivalSimulation.ClockTickResult {
+        val result = SurvivalSimulation.advanceClock(_state.value)
+        _state.value = result.state
+        return result
+    }
+
+    fun setAttackCooldown(value: Int) {
+        _state.value = _state.value.copy(attackCooldown = value.coerceAtLeast(0))
+    }
+
+    fun resetClock() {
+        _state.value = _state.value.copy(
+            elapsedTicks = 0,
+            attackCooldown = 0,
+            day = 1,
+            isNight = false
+        )
+    }
+
     fun startConstruction(site: SurvivorConstruction) {
         _state.value = _state.value.copy(construction = site)
     }
