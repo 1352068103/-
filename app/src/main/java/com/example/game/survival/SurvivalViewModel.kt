@@ -16,6 +16,18 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun setPlayerPosition(x: Float, y: Float) {
+        _state.value = _state.value.copy(
+            playerX = x.coerceIn(0.05f, 0.95f),
+            playerY = y.coerceIn(0.08f, 0.92f)
+        )
+    }
+
+    fun movePlayer(dx: Float, dy: Float) {
+        val current = _state.value
+        setPlayerPosition(current.playerX + dx, current.playerY + dy)
+    }
+
     fun setPlayerHp(value: Int) {
         _state.value = _state.value.copy(playerHp = value.coerceIn(0, 100))
     }
