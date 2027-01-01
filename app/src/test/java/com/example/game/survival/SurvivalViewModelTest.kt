@@ -201,4 +201,69 @@ internal class SurvivalViewModelTest {
         assertEquals(null, viewModel.state.value.activeStory)
         assertTrue(viewModel.state.value.residents.all { it.hp == 100 })
     }
+
+    @Test
+    fun farmWorkPublishesSeedConsumptionToAuthoritativeInventory() {
+        val viewModel = SurvivalViewModel()
+        val seed = com.example.game.CropType.POTATO.seedItem
+        viewModel.setInventory(com.example.game.ColonyInventory(mapOf(seed to 2)))
+        viewModel.ensureFarmPlots(1)
+
+        val work = viewModel.workFarmPlot(
+            plotId = "field-1",
+            inventory = viewModel.state.value.inventory,
+            selectedCropType = com.example.game.CropType.POTATO,
+            day = 1,
+            mutationRoll = 0.5f
+        )
+
+        assertTrue(work != null)
+        assertEquals(1, viewModel.state.value.inventory[seed])
+        assertEquals(work?.inventory, viewModel.state.value.inventory)
+    }
+
+    @Test
+    fun workshopWorkPublishesReservedMaterialsAndCraftedInventory() {
+        val viewModel = SurvivalViewModel()
+        val recipe = com.example.game.ColonyEquipmentRecipes.ALL.first()
+        val inventory = com.example.game.ColonyInventory(recipe.ingredients)
+        viewModel.setInventory(inventory)
+
+        val result = viewModel.workWorkshop(
+            residentId = 1,
+            inventory = inventory,
+            workshopLevel = recipe.requiredWorkshopLevel,
+            enabled = true,
+            night = false,
+            atStockpile = true,
+            atBench = false
+        )
+
+        assertEquals(result.inventory, viewModel.state.value.inventory)
+        assertTrue(viewModel.state.value.inventory != inventory)
+    }
+
+    @Test
+    fun kitchenWorkPublishesReservedIngredientsToAuthoritativeInventory() {
+        val viewModel = SurvivalViewModel()
+        val recipe = com.example.game.ColonyRecipes.ALL.first()
+        val inventory = com.example.game.ColonyInventory(recipe.ingredients)
+        viewModel.setInventory(inventory)
+
+        val result = viewModel.workKitchen(
+            residentId = 1,
+            inventory = inventory,
+            recipe = recipe,
+            kitchenLevel = recipe.requiredKitchenLevel,
+            enabled = true,
+            canWork = true,
+            isNight = false,
+            atStockpile = true,
+            atKitchen = false
+        )
+
+        assertEquals(result.inventory, viewModel.state.value.inventory)
+        assertTrue(viewModel.state.value.inventory != inventory)
+    }
+
 }
