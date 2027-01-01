@@ -314,7 +314,7 @@ internal class SurvivalViewModel : ViewModel() {
         val result = SurvivalSimulation.workFarmPlot(
             _state.value, plotId, inventory, selectedCropType, day, mutationRoll
         ) ?: return null
-        _state.value = result.state
+        _state.value = result.state.copy(inventory = result.work.inventory)
         return result.work
     }
 
@@ -407,7 +407,7 @@ internal class SurvivalViewModel : ViewModel() {
             _state.value, residentId, inventory, recipe, kitchenLevel,
             enabled, canWork, isNight, atStockpile, atKitchen
         )
-        _state.value = result.state
+        _state.value = result.state.copy(inventory = result.inventory)
         return result
     }
 
