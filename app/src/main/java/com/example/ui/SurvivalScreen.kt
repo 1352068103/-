@@ -815,7 +815,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val trees = survivalState.resourceNodes.filter { it.kind == SurvivalResourceKind.TREE }
                 trees.forEachIndexed { index, node ->
                     val tx = node.x; val ty = node.y
-                    if (!inPond(tx, ty) && !onTrail(tx, ty)) {
+                    if (true) {
                         val x = w * tx; val y = h * ty
                         val crown = if (index % 3 == 0) Color(0xFF31583D) else Color(0xFF3C6541)
                         drawCircle(Color(0x5530221B), 17f, Offset(x + 3f, y + 12f))
@@ -826,7 +826,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 survivalState.resourceNodes.filter { it.kind == SurvivalResourceKind.ROCK }.forEach { node ->
                     val rx = node.x; val ry = node.y
-                    if (!inPond(rx, ry)) {
+                    if (true) {
                         val x = w * rx; val y = h * ry
                         drawOval(Color(0x5530221B), Offset(x - 10f, y - 4f), androidx.compose.ui.geometry.Size(22f, 13f))
                         drawRoundRect(Color(0xFF8B9180), Offset(x - 9f, y - 9f), androidx.compose.ui.geometry.Size(18f, 13f), androidx.compose.ui.geometry.CornerRadius(5f))
