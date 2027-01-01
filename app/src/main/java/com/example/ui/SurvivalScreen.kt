@@ -366,10 +366,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             // Construction progression is owned by the simulation/ViewModel, not the Compose screen.
             survivalViewModel.advanceConstruction(night, movedResidents)?.let { message = it }
-            if (survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) {
+            if (survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0 && night && elapsed % 4 == 0 && survivalViewModel.state.value.zombies.size < 35) {
                 survivalViewModel.spawnZombie(day, night, nextZombieSpawnRoll(), survivalViewModel.state.value.zombies)
             }
-            val combatState = survivalViewModel.advanceZombieCombat(
+            survivalViewModel.advanceZombieCombat(
                 elapsed = elapsed,
                 playerHp = survivalViewModel.state.value.playerHp,
                 zombies = survivalViewModel.state.value.zombies,
