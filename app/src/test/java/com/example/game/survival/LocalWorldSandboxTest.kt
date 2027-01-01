@@ -37,9 +37,9 @@ class LocalWorldSandboxTest {
 
     @Test
     fun movementStopsAtBuildingAndSlidesAlongItsEdge() {
-        val start = LocalWorldPosition(100.0, 133.0)
+        val start = LocalWorldPosition(60.0, 133.0)
         val moved = LocalWorldCollision.move(start, 40.0, 0.0, stepMeters = 1.0)
-        assertTrue(moved.xMeters < 122.0)
+        assertTrue(moved.xMeters < 68.0)
         assertEquals(133.0, moved.yMeters, 0.0)
     }
 
