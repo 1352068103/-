@@ -20,8 +20,8 @@ internal data class SurvivorResident(
 
 internal data class SurvivorConstruction(val x: Float, val y: Float, val builderId: Int, val progress: Float = 0f)
 internal data class SurvivorStoryEvent(val id: Int, val title: String, val text: String, val choiceA: String, val choiceB: String)
-internal data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3f, val kind: Int = 0)
-internal data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
+internal data class SurvivorZombie(val x: Float, val y: Float, val hp: Float = 3f, val kind: Int = 0)
+internal data class SurvivorWall(val x: Float, val y: Float, val kind: Int, val hp: Int = 8)
 internal data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
 internal data class SurvivorHome(val x: Float, val y: Float, val level: Int = 1)
 internal enum class ResidentWorkshopEvent { NONE, MATERIALS_COLLECTED, CRAFTED, MATERIALS_RETURNED }
