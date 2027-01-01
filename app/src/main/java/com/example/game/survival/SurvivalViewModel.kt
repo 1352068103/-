@@ -226,6 +226,10 @@ internal class SurvivalViewModel : ViewModel() {
         _state.value = _state.value.copy(attackCooldown = value.coerceAtLeast(0))
     }
 
+    fun addKills(amount: Int = 1) {
+        if (amount > 0) _state.value = _state.value.copy(kills = _state.value.kills + amount)
+    }
+
     fun resetClock() {
         _state.value = _state.value.copy(
             elapsedTicks = 0,
