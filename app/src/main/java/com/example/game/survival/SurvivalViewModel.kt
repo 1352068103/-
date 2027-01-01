@@ -16,6 +16,9 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    private fun snapshotInventory(inventory: ColonyInventory): ColonyInventory =
+        inventory.copy(amounts = inventory.amounts.toMap())
+
     fun setPlayerPosition(x: Float, y: Float) {
         _state.value = _state.value.copy(
             playerX = x.coerceIn(0.05f, 0.95f),
@@ -78,7 +81,7 @@ internal class SurvivalViewModel : ViewModel() {
 
     fun resetRun(inventory: ColonyInventory) {
         _state.value = SurvivalState(
-            inventory = inventory,
+            inventory = snapshotInventory(inventory),
             message = "新家园计划重新启动！欢迎所有世界的迷路居民！"
         )
     }
@@ -88,11 +91,11 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
     fun setInventory(inventory: ColonyInventory) {
-        _state.value = _state.value.copy(inventory = inventory)
+        _state.value = _state.value.copy(inventory = snapshotInventory(inventory))
     }
 
     fun updateInventory(transform: (ColonyInventory) -> ColonyInventory) {
-        _state.value = _state.value.copy(inventory = transform(_state.value.inventory))
+        _state.value = _state.value.copy(inventory = snapshotInventory(transform(_state.value.inventory)))
     }
 
     fun addResources(items: Map<com.example.game.ColonyItem, Int>) {
@@ -108,7 +111,7 @@ internal class SurvivalViewModel : ViewModel() {
 
     fun updateResidents(transform: (List<SurvivorResident>) -> List<SurvivorResident>) {
         val current = _state.value
-        val updatedResidents = transform(current.residents)
+        val updatedResidents = transform(current.residents).toList()
         val remainingIds = updatedResidents.map { it.id }.toSet()
         val removedIds = current.residents.map { it.id }.toSet() - remainingIds
 
@@ -198,8 +201,10 @@ internal class SurvivalViewModel : ViewModel() {
         inventory: ColonyInventory,
         residents: List<SurvivorResident>
     ): SurvivalSimulation.TickResult {
-        val current = _state.value.copy(inventory = inventory, residents = residents)
-        val result = SurvivalSimulation.tryStartAutomaticConstruction(current, inventory, residents)
+        val safeInventory = snapshotInventory(inventory)
+        val safeResidents = residents.toList()
+        val current = _state.value.copy(inventory = safeInventory, residents = safeResidents)
+        val result = SurvivalSimulation.tryStartAutomaticConstruction(current, safeInventory, safeResidents)
         _state.value = result.state
         return result
     }
@@ -216,8 +221,8 @@ internal class SurvivalViewModel : ViewModel() {
         campMorale: Int
     ): SurvivalSimulation.TickResult {
         val current = _state.value.copy(
-            inventory = inventory,
-            residents = residents,
+            inventory = snapshotInventory(inventory),
+            residents = residents.toList(),
             nextResidentId = nextResidentId,
             rescuedStranger = rescuedStranger,
             trustScore = trustScore,
@@ -251,7 +256,7 @@ internal class SurvivalViewModel : ViewModel() {
         roll: SurvivalSimulation.ZombieSpawnRoll,
         zombies: List<SurvivorZombie>
     ): SurvivalState {
-        val current = _state.value.copy(zombies = zombies)
+        val current = _state.value.copy(zombies = zombies.toList())
         val next = SurvivalSimulation.spawnZombie(current, day, isNight, roll)
         _state.value = next
         return next
@@ -269,8 +274,8 @@ internal class SurvivalViewModel : ViewModel() {
         foggy: Boolean
     ): SurvivalSimulation.TickResult {
         val current = _state.value.copy(
-            zombies = zombies,
-            lootCrates = lootCrates,
+            zombies = zombies.toList(),
+            lootCrates = lootCrates.toList(),
             foggy = foggy
         )
         val result = SurvivalSimulation.resolveNightEvent(
@@ -377,7 +382,7 @@ internal class SurvivalViewModel : ViewModel() {
         mutationRoll: Float
     ): ResidentFarmWorkResult? {
         val result = SurvivalSimulation.workFarmPlot(
-            _state.value, plotId, inventory, selectedCropType, day, mutationRoll
+            _state.value, plotId, snapshotInventory(inventory), selectedCropType, day, mutationRoll
         ) ?: return null
         _state.value = result.state.copy(inventory = result.work.inventory)
         return result.work
@@ -394,9 +399,9 @@ internal class SurvivalViewModel : ViewModel() {
     ): SurvivalState {
         val current = _state.value.copy(
             playerHp = playerHp,
-            zombies = zombies,
-            walls = walls,
-            turretPositions = turretPositions,
+            zombies = zombies.toList(),
+            walls = walls.toList(),
+            turretPositions = turretPositions.toList(),
             baseHp = baseHp
         )
         val next = SurvivalSimulation.advanceZombieCombat(current, elapsed, playerHp)
@@ -417,7 +422,7 @@ internal class SurvivalViewModel : ViewModel() {
         cafeteriaLevel: Int,
         campMorale: Int
     ): SurvivalSimulation.DawnSettlementResult {
-        val result = SurvivalSimulation.settleDawn(inventory, residents, cafeteriaLevel, campMorale)
+        val result = SurvivalSimulation.settleDawn(snapshotInventory(inventory), residents.toList(), cafeteriaLevel, campMorale)
         _state.value = _state.value.copy(inventory = result.inventory, campMorale = result.campMorale)
         return result
     }
@@ -451,7 +456,7 @@ internal class SurvivalViewModel : ViewModel() {
         canWork: Boolean = true
     ): SurvivalSimulation.WorkshopTickResult {
         val result = SurvivalSimulation.workWorkshop(
-            _state.value, residentId, inventory, workshopLevel,
+            _state.value, residentId, snapshotInventory(inventory), workshopLevel,
             enabled, night, atStockpile, atBench, canWork
         )
         _state.value = result.state.copy(inventory = result.inventory)
@@ -470,7 +475,7 @@ internal class SurvivalViewModel : ViewModel() {
         atKitchen: Boolean
     ): SurvivalSimulation.KitchenTickResult {
         val result = SurvivalSimulation.workKitchen(
-            _state.value, residentId, inventory, recipe, kitchenLevel,
+            _state.value, residentId, snapshotInventory(inventory), recipe, kitchenLevel,
             enabled, canWork, isNight, atStockpile, atKitchen
         )
         _state.value = result.state.copy(inventory = result.inventory)
