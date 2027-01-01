@@ -28,6 +28,42 @@ internal class SurvivalViewModel : ViewModel() {
         setPlayerPosition(current.playerX + dx, current.playerY + dy)
     }
 
+    fun setFoggy(value: Boolean) {
+        _state.value = _state.value.copy(foggy = value)
+    }
+
+    fun setZombies(zombies: List<SurvivorZombie>) {
+        _state.value = _state.value.copy(zombies = zombies.toList())
+    }
+
+    fun updateZombies(transform: (List<SurvivorZombie>) -> List<SurvivorZombie>) {
+        _state.value = _state.value.copy(zombies = transform(_state.value.zombies).toList())
+    }
+
+    fun addWall(wall: SurvivorWall) {
+        _state.value = _state.value.copy(walls = _state.value.walls + wall)
+    }
+
+    fun addTurret(x: Float, y: Float) {
+        val positions = _state.value.turretPositions + (x to y)
+        _state.value = _state.value.copy(turretPositions = positions, turretCount = positions.size)
+    }
+
+    fun removeLoot(crate: SurvivorLoot) {
+        _state.value = _state.value.copy(lootCrates = _state.value.lootCrates - crate)
+    }
+
+    fun resetWorldEntities() {
+        _state.value = _state.value.copy(
+            zombies = emptyList(),
+            walls = emptyList(),
+            turretPositions = emptyList(),
+            turretCount = 0,
+            lootCrates = SurvivalState().lootCrates,
+            foggy = false
+        )
+    }
+
     fun setPlayerHp(value: Int) {
         _state.value = _state.value.copy(playerHp = value.coerceIn(0, 100))
     }
