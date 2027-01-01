@@ -1475,3 +1475,12 @@
 - 用户提供的多视图设定图尚未完成透明抠图、主立绘/表情/Q 版动作切片，也尚未提交为 Android assets。因此本次完成的是居民数据与地图占位身份接入，不把原图素材集成误报为完成。
 - CI 与 Android 实机验收：本次提交后待 Actions 验证；实机画面尚未验收。
 - 下一步：将原始设定图拆为独立透明 PNG，优先主立绘和标准站姿，再接入居民详情/对话头像，最后接入 Q 版表情动作。
+
+
+### 2027-01-02：橘枇缇素材包接入 Android 资源流水线
+
+- 用户已将 `jupiti_game_assets.zip` 上传至仓库根目录（当前 main 可见，大小约 230 KB）。
+- `app/build.gradle.kts` 新增 `unpackJupitiAssets` Copy 任务：从仓库 ZIP 解压到 build/generated Android assets，并让 main sourceSet 收录；preBuild 自动依赖解压任务，避免把 ZIP 当作运行时图片。
+- `SurvivalScreen` 将 jupiti.png 纳入居民图片加载清单，并把“橘枇缇”映射到专属 PNG；地图渲染不再使用程序化占位人形。其余 portrait/idle/walk 图片也纳入加载，但表情 UI 与多帧动画尚未接线。
+- `ASSET_INDEX.md` 记录来源、加载与渲染状态，明确静态渲染不等于动画完成。
+- 本次 CI：提交后待 Actions 验证；Android 真机显示/比例/透明边缘仍待实测。

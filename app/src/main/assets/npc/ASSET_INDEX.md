@@ -29,3 +29,10 @@
 - Added to the default survival roster with stable resident ID `4`, origin `海底王国`, and a combat/security role slot.
 - Until the supplied multi-view character sheet is sliced into a clean transparent portrait, the local-map renderer uses a dedicated pale blue-white hair, navy outfit, and blue-eye procedural fallback. It does not incorrectly reuse another resident's portrait.
 - Source art status: the user supplied a 1536×1024 multi-view sheet in chat. The original sheet and its individual crops have **not yet been committed** to this repository; do not mark the final portrait/expression/chibi asset integration complete.
+
+
+## 橘枇缇素材包（用户上传）
+- Source archive: repository root `jupiti_game_assets.zip`.
+- Gradle task `unpackJupitiAssets` extracts its `npc/residents/` entries into generated Android assets before `preBuild`; source ZIP remains the single source of truth.
+- Loaded by `SurvivalScreen`: `jupiti.png`, `jupiti_portrait.png`, `jupiti_idle.png`, `jupiti_walk.png`.
+- Map renderer currently renders `jupiti.png` as the resident's dedicated static sprite. Portrait/idle/walk variants are packaged and loaded, but expression UI and frame animation are not yet wired. Do not mark those as animated.

@@ -80,6 +80,16 @@ secrets {
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
+// The uploaded resident pack is kept as one source ZIP in the repository.
+// Unpack it into generated Android assets so AssetManager can load its PNGs normally.
+val generatedJupitiAssets = layout.buildDirectory.dir("generated/assets/jupiti")
+val unpackJupitiAssets by tasks.registering(Copy::class) {
+  from(zipTree(rootProject.file("jupiti_game_assets.zip")))
+  into(generatedJupitiAssets)
+}
+android.sourceSets.getByName("main").assets.srcDir(generatedJupitiAssets)
+tasks.named("preBuild").configure { dependsOn(unpackJupitiAssets) }
+
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {

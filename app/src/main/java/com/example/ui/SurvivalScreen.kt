@@ -77,7 +77,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         }.getOrNull()
     }
     val residentSprites = remember(assetContext) {
-        listOf("linya.png", "zhouyan.png", "xuzhao.png", "bailu.png", "kuli.png", "miaonao.png").mapNotNull { file ->
+        listOf("linya.png", "zhouyan.png", "xuzhao.png", "bailu.png", "kuli.png", "miaonao.png", "jupiti.png", "jupiti_portrait.png", "jupiti_idle.png", "jupiti_walk.png").mapNotNull { file ->
             runCatching {
                 assetContext.assets.open("npc/residents/$file").use { BitmapFactory.decodeStream(it).asImageBitmap() }
             }.getOrNull()?.let { file to it }
@@ -1133,12 +1133,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         "白露" -> "bailu.png"
                         "库梨" -> "kuli.png"
                         "喵闹" -> "miaonao.png"
-                        // 橘枇缇的原始角色设定图为多视图素材表，独立透明立绘尚待切图；
-                        // 先使用专属配色的程序化小人，避免错误复用其他居民肖像。
+                        "橘枇缇" -> "jupiti.png"
                         else -> null
                     }
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
-                    val portrait = if (resident.name == "橘枇缇") null else residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
+                    val portrait = residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
                     if (portrait != null) {
                         // The named resident portrait stays identity-stable while its size and
                         // foot-anchored bob react to the same simulation action state.
