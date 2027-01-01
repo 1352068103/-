@@ -39,13 +39,19 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 private data class EarthRing(val points: List<Pair<Double, Double>>)
-private data class EarthCountry(val name: String, val iso3: String, val rings: List<EarthRing>)
+private data class EarthPolygon(val outer: EarthRing, val holes: List<EarthRing>)
+private data class EarthCountry(val name: String, val iso3: String, val polygons: List<EarthPolygon>) {
+    val rings: List<EarthRing> get() = polygons.flatMap { listOf(it.outer) + it.holes }
+}
 private data class EarthMapData(val countries: List<EarthCountry>) {
     val rings: List<EarthRing> get() = countries.flatMap { it.rings }
 
     fun countryAt(point: WorldGeoPoint): EarthCountry? =
         countries.firstOrNull { country ->
-            country.rings.any { ring -> GlobalCountryGeometry.contains(point, ring.points) }
+            country.polygons.any { polygon ->
+                GlobalCountryGeometry.contains(point, polygon.outer.points) &&
+                    polygon.holes.none { hole -> GlobalCountryGeometry.contains(point, hole.points) }
+            }
         }
 
     companion object {
@@ -69,18 +75,23 @@ private data class EarthMapData(val countries: List<EarthCountry>) {
                     }
                     else -> emptyList()
                 }
-                val rings = ArrayList<EarthRing>()
+                val parsedPolygons = ArrayList<EarthPolygon>()
                 for (polygon in polygons) {
                     if (polygon.length() == 0) continue
-                    val outer = polygon.getJSONArray(0)
-                    val points = ArrayList<Pair<Double, Double>>(outer.length())
-                    for (pointIndex in 0 until outer.length()) {
-                        val point = outer.getJSONArray(pointIndex)
-                        if (point.length() >= 2) points += point.getDouble(0) to point.getDouble(1)
+                    val parsedRings = ArrayList<EarthRing>()
+                    for (ringIndex in 0 until polygon.length()) {
+                        val coordinates = polygon.getJSONArray(ringIndex)
+                        val points = ArrayList<Pair<Double, Double>>(coordinates.length())
+                        for (pointIndex in 0 until coordinates.length()) {
+                            val point = coordinates.getJSONArray(pointIndex)
+                            if (point.length() >= 2) points += point.getDouble(0) to point.getDouble(1)
+                        }
+                        if (points.size >= 3) parsedRings += EarthRing(points)
                     }
-                    if (points.size >= 3) rings += EarthRing(points)
+                    val outer = parsedRings.firstOrNull() ?: continue
+                    parsedPolygons += EarthPolygon(outer, parsedRings.drop(1))
                 }
-                if (rings.isNotEmpty()) countries += EarthCountry(name, iso3, rings)
+                if (parsedPolygons.isNotEmpty()) countries += EarthCountry(name, iso3, parsedPolygons)
             }
             return EarthMapData(countries)
         }
