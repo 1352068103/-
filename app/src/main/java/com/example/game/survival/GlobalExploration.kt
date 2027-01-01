@@ -11,6 +11,12 @@ import kotlin.math.min
  * Sparse global exploration mask. Each cell is a 0.01° geographic chunk;
  * only visited chunks are stored, so the whole planet is never preallocated.
  */
+internal data class WorldChunkRun(
+    val latitudeBand: Int,
+    val startLongitudeBand: Int,
+    val endLongitudeBand: Int
+)
+
 internal object GlobalExploration {
     const val DEFAULT_REVEAL_RADIUS_METERS = 1_500.0
     private const val CELL_EDGE_ALLOWANCE_METERS = 800.0
@@ -90,6 +96,32 @@ internal object GlobalExploration {
         if (GlobalWorldGeometry.distanceMeters(center, point) <= searchRadius) {
             result += WorldChunkAddress(latitudeBand, longitudeBand)
         }
+    }
+
+    /**
+     * Converts sparse explored cells into horizontal runs for map rendering.
+     * The result is deterministic and can be memoized until the explored set changes.
+     */
+    fun fogRuns(chunks: Set<WorldChunkAddress>): List<WorldChunkRun> {
+        if (chunks.isEmpty()) return emptyList()
+        val runs = ArrayList<WorldChunkRun>()
+        chunks.groupBy { it.latitudeBand }.toSortedMap().forEach { (latitudeBand, row) ->
+            val longitudes = row.asSequence().map { it.longitudeBand }.distinct().sorted().toList()
+            if (longitudes.isEmpty()) return@forEach
+            var start = longitudes.first()
+            var end = start
+            longitudes.drop(1).forEach { longitude ->
+                if (longitude == end + 1) {
+                    end = longitude
+                } else {
+                    runs += WorldChunkRun(latitudeBand, start, end)
+                    start = longitude
+                    end = longitude
+                }
+            }
+            runs += WorldChunkRun(latitudeBand, start, end)
+        }
+        return runs
     }
 
     /** Stable compact representation for persistence; malformed entries are ignored on load. */

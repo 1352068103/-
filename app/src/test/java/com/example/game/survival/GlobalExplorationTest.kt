@@ -48,6 +48,31 @@ class GlobalExplorationTest {
         assertFalse(GlobalExploration.isExplored(decoded, WorldGeoPoint(0.0, 0.0)))
     }
 
+    @Test
+    fun fogRunsMergeAdjacentChunksAndStayOrderedByLatitude() {
+        val chunks = setOf(
+            WorldChunkAddress(4, 8),
+            WorldChunkAddress(2, 20),
+            WorldChunkAddress(4, 7),
+            WorldChunkAddress(4, 10),
+            WorldChunkAddress(2, 21),
+            WorldChunkAddress(4, 8)
+        )
+        assertEquals(
+            listOf(
+                WorldChunkRun(2, 20, 21),
+                WorldChunkRun(4, 7, 8),
+                WorldChunkRun(4, 10, 10)
+            ),
+            GlobalExploration.fogRuns(chunks)
+        )
+    }
+
+    @Test
+    fun fogRunsForEmptyExplorationAreEmpty() {
+        assertTrue(GlobalExploration.fogRuns(emptySet()).isEmpty())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun revealRejectsUnboundedRadius() {
         GlobalExploration.reveal(emptySet(), WorldGeoPoint(0.0, 0.0), 100_001.0)

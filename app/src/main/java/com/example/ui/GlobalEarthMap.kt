@@ -35,6 +35,7 @@ import com.example.game.survival.GlobalMapProjection
 import com.example.game.survival.WorldChunkAddress
 import com.example.game.survival.GlobalWorldGeometry
 import com.example.game.survival.GlobalCountryGeometry
+import com.example.game.survival.GlobalExploration
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
@@ -134,6 +135,7 @@ internal fun GlobalEarthMap(
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var selectedPoint by remember { mutableStateOf<WorldGeoPoint?>(null) }
+    val exploredFogRuns = remember(exploredChunks) { GlobalExploration.fogRuns(exploredChunks) }
 
     Box(modifier) {
         Canvas(
@@ -208,36 +210,19 @@ internal fun GlobalEarthMap(
                 // chunk runs from an offscreen layer, keeping the mask aligned at every zoom.
                 if (playerLocation != null) {
                     drawRect(Color(0xE6000812))
-                    val rows = exploredChunks.groupBy { it.latitudeBand }
-                    rows.forEach { (latitudeBand, chunks) ->
-                        val longitudes = chunks.map { it.longitudeBand }.distinct().sorted()
-                        if (longitudes.isEmpty()) return@forEach
-                        var runStart = longitudes.first()
-                        var runEnd = runStart
-                        fun clearRun(start: Int, end: Int) {
-                            val left = worldWidth * start / WorldChunkAddress.LONGITUDE_BANDS
-                            val right = worldWidth * (end + 1) / WorldChunkAddress.LONGITUDE_BANDS
-                            val top = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - latitudeBand - 1) /
-                                WorldChunkAddress.LATITUDE_BANDS
-                            val bottom = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - latitudeBand) /
-                                WorldChunkAddress.LATITUDE_BANDS
-                            drawRect(
-                                color = Color.Transparent,
-                                topLeft = Offset(left, top),
-                                size = androidx.compose.ui.geometry.Size(right - left, bottom - top),
-                                blendMode = BlendMode.Clear
-                            )
-                        }
-                        longitudes.drop(1).forEach { longitude ->
-                            if (longitude == runEnd + 1) {
-                                runEnd = longitude
-                            } else {
-                                clearRun(runStart, runEnd)
-                                runStart = longitude
-                                runEnd = longitude
-                            }
-                        }
-                        clearRun(runStart, runEnd)
+                    exploredFogRuns.forEach { run ->
+                        val left = worldWidth * run.startLongitudeBand / WorldChunkAddress.LONGITUDE_BANDS
+                        val right = worldWidth * (run.endLongitudeBand + 1) / WorldChunkAddress.LONGITUDE_BANDS
+                        val top = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - run.latitudeBand - 1) /
+                            WorldChunkAddress.LATITUDE_BANDS
+                        val bottom = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - run.latitudeBand) /
+                            WorldChunkAddress.LATITUDE_BANDS
+                        drawRect(
+                            color = Color.Transparent,
+                            topLeft = Offset(left, top),
+                            size = androidx.compose.ui.geometry.Size(right - left, bottom - top),
+                            blendMode = BlendMode.Clear
+                        )
                     }
                 }
             }
