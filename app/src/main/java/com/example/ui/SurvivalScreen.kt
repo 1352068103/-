@@ -1138,7 +1138,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         else -> null
                     }
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
-                    val portrait = residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
+                    val portrait = if (resident.name == "橘枇缇") null else residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
                     if (portrait != null) {
                         // The named resident portrait stays identity-stable while its size and
                         // foot-anchored bob react to the same simulation action state.
