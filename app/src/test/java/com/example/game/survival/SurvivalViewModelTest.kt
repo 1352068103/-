@@ -58,6 +58,26 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun playerAndBaseHealthArePublishedThroughTheSingleStateSnapshot() {
+        val viewModel = SurvivalViewModel()
+
+        viewModel.setPlayerHp(47)
+        viewModel.setBaseHp(28)
+
+        assertEquals(47, viewModel.state.value.playerHp)
+        assertEquals(28, viewModel.state.value.baseHp)
+
+        viewModel.setPlayerHp(140)
+        viewModel.setBaseHp(-10)
+        assertEquals(100, viewModel.state.value.playerHp)
+        assertEquals(0, viewModel.state.value.baseHp)
+
+        viewModel.resetHealth()
+        assertEquals(100, viewModel.state.value.playerHp)
+        assertEquals(100, viewModel.state.value.baseHp)
+    }
+
+    @Test
     fun resetResidentsRestoresInitialRosterAndStoryProgress() {
         val viewModel = SurvivalViewModel()
         viewModel.addResident(SurvivorResident(4, "测试居民", 2))
