@@ -71,6 +71,32 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun zombieCombatKeepsOriginalWallAndTurretDamageRules() {
+        val state = SurvivalState(
+            zombies = listOf(SurvivorZombie(0.2f, 0.5f, hp = 3f, kind = 1)),
+            walls = listOf(SurvivorWall(0.2f, 0.5f, kind = 0, hp = 8)),
+            turretPositions = listOf(0.2f to 0.5f)
+        )
+        val result = SurvivalSimulation.advanceZombieCombat(state, elapsed = 6, playerHp = 100)
+        assertEquals(7, result.walls.single().hp)
+        assertEquals(2.72f, result.zombies.single().hp, 0.0001f)
+        assertEquals(100, result.baseHp)
+    }
+
+    @Test
+    fun zombieCombatPreservesMovementSpeedAndBaseDamageCadence() {
+        val state = SurvivalState(
+            zombies = listOf(
+                SurvivorZombie(0.2f, 0.5f, kind = 1),
+                SurvivorZombie(0.46f, 0.5f, kind = 3)
+            )
+        )
+        val result = SurvivalSimulation.advanceZombieCombat(state, elapsed = 2, playerHp = 100)
+        assertEquals(0.22f, result.zombies[0].x, 0.0001f)
+        assertEquals(93, result.baseHp)
+    }
+
+    @Test
     fun constructionDoesNotProgressAtNight() {
         val state = SurvivalState(construction = SurvivorConstruction(0.4f, 0.4f, 1, 0.25f))
         val resident = SurvivorResident(1, "林芽", 0, x = 0.4f, y = 0.4f)

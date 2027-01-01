@@ -49,6 +49,25 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
 
+    fun advanceZombieCombat(
+        elapsed: Int,
+        playerHp: Int,
+        zombies: List<SurvivorZombie>,
+        walls: List<SurvivorWall>,
+        turretPositions: List<Pair<Float, Float>>,
+        baseHp: Int
+    ): SurvivalState {
+        val current = _state.value.copy(
+            zombies = zombies,
+            walls = walls,
+            turretPositions = turretPositions,
+            baseHp = baseHp
+        )
+        val next = SurvivalSimulation.advanceZombieCombat(current, elapsed, playerHp)
+        _state.value = next
+        return next
+    }
+
     fun workWorkshop(
         residentId: Int,
         inventory: ColonyInventory,

@@ -44,6 +44,53 @@ internal object SurvivalSimulation {
 
 
 
+    /** Advances enemy movement and defensive combat without depending on Compose types. */
+    internal fun advanceZombieCombat(
+        state: SurvivalState,
+        elapsed: Int,
+        playerHp: Int
+    ): SurvivalState {
+        val zombies = state.zombies.map { it.copy() }.toMutableList()
+        val walls = state.walls.map { it.copy() }.toMutableList()
+        var baseHp = state.baseHp
+
+        zombies.forEach { zombie ->
+            if (playerHp <= 0 || baseHp <= 0) return@forEach
+            val dx = 0.5f - zombie.x
+            val dy = 0.5f - zombie.y
+            val distance = kotlin.math.hypot(dx, dy).coerceAtLeast(0.001f)
+            val wall = walls.firstOrNull {
+                kotlin.math.hypot(it.x - zombie.x, it.y - zombie.y) < 0.055f
+            }
+            if (wall != null) {
+                if (elapsed % 2 == 0) wall.hp -= if (zombie.kind >= 2) 3 else 1
+            } else if (distance > 0.045f) {
+                val speed = when (zombie.kind) {
+                    1 -> 0.020f
+                    2 -> 0.007f
+                    3 -> 0.005f
+                    else -> 0.012f
+                }
+                zombie.x += dx / distance * speed
+                zombie.y += dy / distance * speed
+            } else if (elapsed % 2 == 0) {
+                baseHp = (baseHp - when (zombie.kind) {
+                    2 -> 5
+                    3 -> 7
+                    1 -> 3
+                    else -> 2
+                }).coerceAtLeast(0)
+            }
+            if (elapsed % 3 == 0) {
+                val coveringTurrets = state.turretPositions.count { position ->
+                    kotlin.math.hypot(position.first - zombie.x, position.second - zombie.y) < 0.34f
+                }
+                if (coveringTurrets > 0) zombie.hp -= coveringTurrets * 0.28f
+            }
+        }
+        return state.copy(baseHp = baseHp, zombies = zombies, walls = walls)
+    }
+
     fun workWorkshop(
         state: SurvivalState,
         residentId: Int,

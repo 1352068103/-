@@ -379,26 +379,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
             // Construction progression is owned by the simulation/ViewModel, not the Compose screen.
             survivalViewModel.advanceConstruction(night, residents)?.let { message = it }
             if (hp > 0 && baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) spawnZombie()
-            zombies.forEach { z ->
-                if (hp <= 0 || baseHp <= 0) return@forEach
-                val dx = 0.5f - z.x
-                val dy = 0.5f - z.y
-                val d = hypot(dx, dy).coerceAtLeast(0.001f)
-                val wall = walls.firstOrNull { hypot(it.x - z.x, it.y - z.y) < 0.055f }
-                if (wall != null) {
-                    if (elapsed % 2 == 0) wall.hp -= if (z.kind >= 2) 3 else 1
-                } else if (d > 0.045f) {
-                    val speed = when (z.kind) { 1 -> 0.020f; 2 -> 0.007f; 3 -> 0.005f; else -> 0.012f }
-                    z.x += dx / d * speed
-                    z.y += dy / d * speed
-                } else if (elapsed % 2 == 0) {
-                    baseHp = (baseHp - when (z.kind) { 2 -> 5; 3 -> 7; 1 -> 3; else -> 2 }).coerceAtLeast(0)
-                }
-                if (elapsed % 3 == 0) {
-                    val coveringTurrets = turretPositions.count { p -> hypot(p.x / 10000f - z.x, p.y / 10000f - z.y) < 0.34f }
-                    if (coveringTurrets > 0) z.hp -= coveringTurrets * 0.28f
-                }
-            }
+            val combatState = survivalViewModel.advanceZombieCombat(
+                elapsed = elapsed,
+                playerHp = hp,
+                zombies = zombies.toList(),
+                walls = walls.toList(),
+                turretPositions = turretPositions.map { it.x / 10000f to it.y / 10000f },
+                baseHp = baseHp
+            )
+            baseHp = combatState.baseHp
+            zombies.clear()
+            zombies.addAll(combatState.zombies)
+            walls.clear()
+            walls.addAll(combatState.walls)
             // Night raids can injure residents; daylight allows slow recovery.
             if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && residents.isNotEmpty()) {
                 val victimIndex = Random.nextInt(residents.size)
