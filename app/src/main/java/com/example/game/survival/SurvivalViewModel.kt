@@ -388,7 +388,7 @@ internal class SurvivalViewModel : ViewModel() {
             _state.value, residentId, inventory, workshopLevel,
             enabled, night, atStockpile, atBench
         )
-        _state.value = result.state
+        _state.value = result.state.copy(inventory = result.inventory)
         return result
     }
 
