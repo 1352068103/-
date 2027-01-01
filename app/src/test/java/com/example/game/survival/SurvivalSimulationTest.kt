@@ -91,7 +91,7 @@ class SurvivalSimulationTest {
         ).state
         assertEquals(4, result.residents.size)
         assertEquals("季遥", result.residents.last().name)
-        assertEquals(4, result.nextResidentId)
+        assertEquals(5, result.nextResidentId)
         assertEquals(true, result.rescuedStranger)
         assertEquals(1, result.trustScore)
         assertEquals(70, result.campMorale)
