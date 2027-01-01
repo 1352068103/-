@@ -16,6 +16,18 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun setPlayerHp(value: Int) {
+        _state.value = _state.value.copy(playerHp = value.coerceIn(0, 100))
+    }
+
+    fun setBaseHp(value: Int) {
+        _state.value = _state.value.copy(baseHp = value.coerceIn(0, 100))
+    }
+
+    fun resetHealth() {
+        _state.value = _state.value.copy(playerHp = 100, baseHp = 100)
+    }
+
     fun setInventory(inventory: ColonyInventory) {
         _state.value = _state.value.copy(inventory = inventory)
     }
@@ -213,6 +225,7 @@ internal class SurvivalViewModel : ViewModel() {
         baseHp: Int
     ): SurvivalState {
         val current = _state.value.copy(
+            playerHp = playerHp,
             zombies = zombies,
             walls = walls,
             turretPositions = turretPositions,
@@ -255,7 +268,7 @@ internal class SurvivalViewModel : ViewModel() {
         val next = SurvivalSimulation.advanceResidentSupport(
             _state.value, elapsed, isNight, playerHp, nightInjury, loyaltyRolls
         )
-        _state.value = next.state
+        _state.value = next.state.copy(playerHp = next.playerHp)
         return next
     }
 
