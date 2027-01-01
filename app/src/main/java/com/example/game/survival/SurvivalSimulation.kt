@@ -44,6 +44,81 @@ internal object SurvivalSimulation {
 
 
 
+    internal data class ZombieSpawnRoll(
+        val kindRoll: Int,
+        val xRoll: Float,
+        val edgeIsTop: Boolean
+    )
+
+    internal data class SupplyDropRoll(
+        val xRoll: Float,
+        val yRoll: Float,
+        val hasMedkit: Boolean
+    )
+
+    /** Resolves the original night raid and its random encounter from explicit rolls. */
+    internal fun resolveNightEvent(
+        state: SurvivalState,
+        day: Int,
+        playerAlive: Boolean,
+        eventRoll: Int,
+        initialZombieRolls: List<ZombieSpawnRoll>,
+        hordeZombieRolls: List<ZombieSpawnRoll>,
+        supplyDropRoll: SupplyDropRoll?
+    ): TickResult {
+        val zombies = state.zombies.toMutableList()
+        val lootCrates = state.lootCrates.toMutableList()
+        var foggy = false
+
+        fun appendZombies(rolls: List<ZombieSpawnRoll>) {
+            rolls.forEach { roll ->
+                val kind = when {
+                    day >= 6 && roll.kindRoll < 7 -> 3
+                    day >= 3 && roll.kindRoll < 20 -> 2
+                    roll.kindRoll < 42 -> 1
+                    else -> 0
+                }
+                val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; 3 -> 14f; else -> 3f }
+                zombies.add(
+                    SurvivorZombie(
+                        roll.xRoll.coerceIn(0.04f, 0.96f),
+                        if (roll.edgeIsTop) 0.03f else 0.97f,
+                        hp,
+                        kind
+                    )
+                )
+            }
+        }
+
+        if (playerAlive) appendZombies(initialZombieRolls)
+        val message = when (eventRoll.coerceIn(0, 2)) {
+            0 -> {
+                if (playerAlive) appendZombies(hordeZombieRolls)
+                "🚨 尸潮来袭！大量丧尸正在逼近！"
+            }
+            1 -> {
+                foggy = true
+                "🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！"
+            }
+            else -> {
+                supplyDropRoll?.let { roll ->
+                    lootCrates.add(
+                        SurvivorLoot(
+                            roll.xRoll.coerceIn(0.08f, 0.92f),
+                            roll.yRoll.coerceIn(0.12f, 0.88f),
+                            2, 3, 5, if (roll.hasMedkit) 1 else 0
+                        )
+                    )
+                }
+                "🚚 夜间发现补给车残骸！地图上出现了新的补给箱。"
+            }
+        }
+        return TickResult(
+            state.copy(zombies = zombies, lootCrates = lootCrates, foggy = foggy),
+            message
+        )
+    }
+
     internal data class ClockTickResult(
         val state: SurvivalState,
         val phaseChanged: Boolean,
