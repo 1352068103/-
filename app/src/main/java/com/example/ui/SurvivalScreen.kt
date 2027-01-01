@@ -119,12 +119,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
 
     val npcHomes = survivalState.homes
     val npcConstruction = survivalState.construction
-    var day by remember { mutableIntStateOf(1) }
-    var night by remember { mutableStateOf(false) }
+    val day = survivalState.day
+    val night = survivalState.isNight
     val foggy = survivalState.foggy
-    var kills by remember { mutableIntStateOf(0) }
+    val kills = survivalState.kills
     var message by remember { mutableStateOf("欢迎来到新家园计划！先捡些材料，把这片废墟收拾成能住人的地方吧！") }
-    var attackCooldown by remember { mutableIntStateOf(0) }
+    val attackCooldown = survivalState.attackCooldown
     val zombies = survivalState.zombies
     val residents = survivalState.residents
     val nextResidentId = survivalState.nextResidentId
@@ -173,7 +173,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val turretCount = survivalState.turretCount
     var buildMode by remember { mutableIntStateOf(0) }
     val turretPositions = survivalState.turretPositions
-    var elapsed by remember { mutableIntStateOf(0) }
+    val elapsed = survivalState.elapsedTicks
     var playerStep by remember { mutableIntStateOf(0) }
     val searchedPlaces = remember { mutableStateListOf<String>() }
     val lootCrates = survivalState.lootCrates
@@ -201,12 +201,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
             val currentResidents = survivalViewModel.state.value.residents
             val currentSimulationState = survivalViewModel.state.value
             val clockTick = survivalViewModel.advanceClock()
-            elapsed = clockTick.state.elapsedTicks
-            attackCooldown = clockTick.state.attackCooldown
-            day = clockTick.state.day
-            night = clockTick.state.isNight
+            val elapsed = clockTick.state.elapsedTicks
+            val tickAttackCooldown = clockTick.state.attackCooldown
+            val day = clockTick.state.tickDay
+            val night = clockTick.state.isNight
             if (clockTick.phaseChanged) {
-                if (!night) {
+                if (!tickNight) {
                     searchedPlaces.clear()
                     survivalViewModel.setFoggy(false)
                     val dawnSettlement = survivalViewModel.settleDawn(
@@ -225,15 +225,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         message = "☀️ 天亮了！居民们开始忙碌起来。"
                     }
                 }
-                if (night) {
-                    message = "🌙 第 $day 天夜袭！守住安全屋！"
+                if (tickNight) {
+                    message = "🌙 第 $tickDay 天夜袭！守住安全屋！"
                     val playerAlive = survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0
                     val initialRolls = if (playerAlive) {
-                        List((3 + day).coerceAtMost(12)) { nextZombieSpawnRoll() }
+                        List((3 + tickDay).coerceAtMost(12)) { nextZombieSpawnRoll() }
                     } else emptyList()
                     val eventRoll = Random.nextInt(3)
                     val hordeRolls = if (eventRoll == 0 && playerAlive) {
-                        List((4 + day).coerceAtMost(12)) { nextZombieSpawnRoll() }
+                        List((4 + tickDay).coerceAtMost(12)) { nextZombieSpawnRoll() }
                     } else emptyList()
                     val supplyRoll = if (eventRoll == 2) {
                         SurvivalSimulation.SupplyDropRoll(
@@ -243,7 +243,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         )
                     } else null
                     val nightEvent = survivalViewModel.resolveNightEvent(
-                        day = day,
+                        day = tickDay,
                         playerAlive = playerAlive,
                         eventRoll = eventRoll,
                         initialZombieRolls = initialRolls,
@@ -262,20 +262,20 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 ResidentSystem.moveOne(
                     index = index,
                     residents = currentResidents,
-                    night = night,
+                    night = tickNight,
                     construction = npcConstruction,
                     farmPlots = activeFarmPlots,
                     farmLastWorkedDay = farmLastWorkedDay,
-                    day = day,
+                    day = tickDay,
                     kitchenCargoResidentIds = kitchenCargo.keys,
                     workshopCargoResidentIds = workshopOrders.keys
                 )
             }
             survivalViewModel.updateResidents { movedResidents }
             // Farm work starts only after a resident reaches their assigned plot.
-            // The per-plot day gate prevents the 500ms loop from consuming water repeatedly.
+            // The per-plot tickDay gate prevents the 500ms loop from consuming water repeatedly.
             movedResidents.forEachIndexed { index, resident ->
-                if (farmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !night && activeFarmPlots.isNotEmpty()) {
+                if (farmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !tickNight && activeFarmPlots.isNotEmpty()) {
                     val workerIndex = movedResidents.take(index).count { it.assignment == 0 }
                     val plotIndex = workerIndex % activeFarmPlots.size
                     val column = plotIndex % 3
@@ -288,7 +288,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             plotId = plot.id,
                             inventory = survivalViewModel.state.value.inventory,
                             selectedCropType = selectedCropType,
-                            day = day,
+                            day = tickDay,
                             mutationRoll = Random.nextFloat()
                         )
                         if (work != null) {
@@ -322,7 +322,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     inventory = survivalViewModel.state.value.inventory,
                     workshopLevel = workshopLevel,
                     enabled = resident.assignment == 1 && workshopLevel > 0 && resident.onDuty && resident.hp >= 40,
-                    night = night,
+                    night = tickNight,
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
                     atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
                 )
@@ -351,7 +351,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     kitchenLevel = cafeteriaLevel,
                     enabled = resident.assignment == 2 && cafeteriaLevel > 0,
                     canWork = resident.onDuty && resident.hp >= 40,
-                    isNight = night,
+                    isNight = tickNight,
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
                     atKitchen = hypot(resident.x - kitchenX, resident.y - kitchenY) < 0.018f
                 )
@@ -365,12 +365,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
             }
             // Construction progression is owned by the simulation/ViewModel, not the Compose screen.
-            survivalViewModel.advanceConstruction(night, movedResidents)?.let { message = it }
-            if (survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0 && night && elapsed % 4 == 0 && survivalViewModel.state.value.zombies.size < 35) {
-                survivalViewModel.spawnZombie(day, night, nextZombieSpawnRoll(), survivalViewModel.state.value.zombies)
+            survivalViewModel.advanceConstruction(tickNight, movedResidents)?.let { message = it }
+            if (survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0 && tickNight && tickElapsed % 4 == 0 && survivalViewModel.state.value.zombies.size < 35) {
+                survivalViewModel.spawnZombie(tickDay, tickNight, nextZombieSpawnRoll(), survivalViewModel.state.value.zombies)
             }
             survivalViewModel.advanceZombieCombat(
-                elapsed = elapsed,
+                elapsed = tickElapsed,
                 playerHp = survivalViewModel.state.value.playerHp,
                 zombies = survivalViewModel.state.value.zombies,
                 walls = survivalViewModel.state.value.walls,
@@ -378,32 +378,32 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 baseHp = survivalViewModel.state.value.baseHp
             )
             // Night raids can injure residents; daylight allows slow recovery.
-            val nightInjury = if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && currentResidents.isNotEmpty()) {
+            val nightInjury = if (tickNight && tickElapsed % 12 == 0 && Random.nextInt(100) < 18 && currentResidents.isNotEmpty()) {
                 Random.nextInt(currentResidents.size) to Random.nextInt(8, 19)
             } else null
-            val loyaltyRolls = if (!night && elapsed % 8 == 0) {
+            val loyaltyRolls = if (!tickNight && tickElapsed % 8 == 0) {
                 currentResidents.count { it.loyalty < 100 }.let { count -> List(count) { Random.nextInt(4) } }
             } else emptyList()
             val supportResult = survivalViewModel.advanceResidentSupport(
-                elapsed = elapsed,
-                isNight = night,
+                elapsed = tickElapsed,
+                isNight = tickNight,
                 playerHp = survivalViewModel.state.value.playerHp,
                 nightInjury = nightInjury,
                 loyaltyRolls = loyaltyRolls
             )
             supportResult.message?.let { message = it }
             // Story eligibility and chapter content are owned by the simulation.
-            survivalViewModel.advanceStory(day, night, elapsed, currentSimulationState.storyStage, currentSimulationState.activeStory)
+            survivalViewModel.advanceStory(tickDay, tickNight, tickElapsed, currentSimulationState.storyStage, currentSimulationState.activeStory)
             val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
             val cleanup = survivalViewModel.cleanupDefeatedZombies(freeSlots)
             // Defeated walls are removed by the authoritative cleanup result.
             val deadCount = cleanup.killed
             if (deadCount > 0) {
                 // Defeated zombies were removed by cleanupDefeatedZombies.
-                kills += deadCount
+                survivalViewModel.addKills(deadCount)
                 addResources(mapOf(ColonyItem.SCRAP to cleanup.scrapDropped))
             }
-            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $day 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $day 天，击杀 $kills 只丧尸。"
+            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $tickDay 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $tickDay 天，击杀 $kills 只丧尸。"
         }
     }
 
@@ -415,8 +415,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     fun attack() {
         if (ammo <= 0 || attackCooldown > 0 || hp <= 0) { message = "弹药不足或正在装填！"; return }
         spendResource(ColonyItem.AMMO, 1)
-        attackCooldown = 2
-        survivalViewModel.setAttackCooldown(attackCooldown)
+        survivalViewModel.setAttackCooldown(2)
         val target = zombies.minByOrNull { hypot(it.x - px, it.y - py) }
         if (target != null && hypot(target.x - px, target.y - py) < 0.42f) {
             val targetIndex = zombies.indexOf(target)
@@ -428,7 +427,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 survivalViewModel.updateZombies { current ->
                     current.filterIndexed { index, _ -> index != targetIndex }
                 }
-                kills++
+                survivalViewModel.addKills()
                 val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
                 if (freeSlots > 0) addResources(mapOf(ColonyItem.SCRAP to 1))
                 val afterScrap = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
