@@ -212,7 +212,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 .filter { it.requiredKitchenLevel <= tickCafeteriaLevel }
                 .ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
                 .let { it[tickState.selectedKitchenRecipe.coerceIn(0, it.lastIndex)] }
-            val tickConstruction = tickState.construction
             val tickFarmLastWorkedDay = tickState.farmLastWorkedDay
             val tickKitchenCargoIds = tickState.kitchenOrders.keys
             val tickWorkshopCargoIds = tickState.workshopOrders.keys
@@ -223,7 +222,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val dawnSettlement = survivalViewModel.settleDawn(
                         inventory = survivalViewModel.state.value.inventory,
                         residents = currentResidents,
-                        cafeteriaLevel = cafeteriaLevel,
+                        cafeteriaLevel = tickCafeteriaLevel,
                         campMorale = survivalViewModel.state.value.campMorale
                     )
 
@@ -267,6 +266,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     nightEvent.message?.let { survivalViewModel.setMessage(it) }
                 }
             }
+            val tickConstruction = survivalViewModel.state.value.construction
             val activeFarmPlots = survivalViewModel.ensureFarmPlots(if (tickFarmLevel > 0) tickFarmLevel * 2 else tickState.farmPlots.size)
             // ResidentSystem owns deterministic work/home targeting and movement.
             val movedResidents = currentResidents.mapIndexed { index, resident ->
@@ -370,7 +370,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     SurvivalSimulation.KitchenEvent.MATERIALS_COLLECTED ->
                         survivalViewModel.setMessage("📦 ${resident.name}领取了${result.order?.recipe?.id}的食材，订单菜谱已锁定。")
                     SurvivalSimulation.KitchenEvent.COOKED ->
-                        survivalViewModel.setMessage("🍲 ${resident.name}完成了${result.completedRecipeId ?: activeKitchenRecipe.id}！携带的食材已加工，熟食入库。")
+                        survivalViewModel.setMessage("🍲 ${resident.name}完成了${result.completedRecipeId ?: tickKitchenRecipe.id}！携带的食材已加工，熟食入库。")
                     SurvivalSimulation.KitchenEvent.MATERIALS_RETURNED,
                     SurvivalSimulation.KitchenEvent.NONE -> Unit
                 }
