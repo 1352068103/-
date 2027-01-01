@@ -306,4 +306,74 @@ internal class SurvivalViewModelTest {
         assertTrue(viewModel.state.value.inventory != inventory)
     }
 
+    @Test
+    fun removingResidentRefundsReservedKitchenAndWorkshopCargoAndClearsAssignments() {
+        val viewModel = SurvivalViewModel()
+        val kitchenRecipe = com.example.game.ColonyRecipes.ALL.first()
+        val workshopRecipe = com.example.game.ColonyEquipmentRecipes.ALL.first()
+        val initialItems = (kitchenRecipe.ingredients.entries + workshopRecipe.ingredients.entries)
+            .groupBy { it.key }
+            .mapValues { (_, entries) -> entries.sumOf { it.value } }
+        val initialInventory = com.example.game.ColonyInventory(initialItems)
+        viewModel.setInventory(initialInventory)
+        viewModel.setSelectedResidentId(1)
+        viewModel.startConstruction(SurvivorConstruction(0.4f, 0.5f, builderId = 1))
+
+        viewModel.workWorkshop(
+            residentId = 1,
+            inventory = viewModel.state.value.inventory,
+            workshopLevel = workshopRecipe.requiredWorkshopLevel,
+            enabled = true,
+            night = false,
+            atStockpile = true,
+            atBench = false
+        )
+        viewModel.workKitchen(
+            residentId = 1,
+            inventory = viewModel.state.value.inventory,
+            recipe = kitchenRecipe,
+            kitchenLevel = kitchenRecipe.requiredKitchenLevel,
+            enabled = true,
+            canWork = true,
+            isNight = false,
+            atStockpile = true,
+            atKitchen = false
+        )
+        assertTrue(viewModel.state.value.kitchenOrders.containsKey(1))
+        assertTrue(viewModel.state.value.workshopOrders.containsKey(1))
+        assertTrue(viewModel.state.value.inventory != initialInventory)
+
+        // Also cover callers that remove residents through the general list-update API.
+        viewModel.updateResidents { residents -> residents.filterNot { it.id == 1 } }
+
+        val state = viewModel.state.value
+        assertEquals(listOf(2, 3), state.residents.map { it.id })
+        assertEquals(initialInventory, state.inventory)
+        assertFalse(state.kitchenOrders.containsKey(1))
+        assertFalse(state.workshopOrders.containsKey(1))
+        assertEquals(2, state.selectedResidentId)
+        assertEquals(null, state.construction)
+    }
+
+    @Test
+    fun removeResidentReturnsFalseForUnknownIdAndRemovesExistingResident() {
+        val viewModel = SurvivalViewModel()
+
+        assertFalse(viewModel.removeResident(999))
+        assertTrue(viewModel.removeResident(2))
+
+        assertEquals(listOf(1, 3), viewModel.state.value.residents.map { it.id })
+        assertEquals(1, viewModel.state.value.selectedResidentId)
+        assertFalse(viewModel.removeResident(2))
+    }
+
+    @Test
+    fun removingLastResidentClearsSelection() {
+        val viewModel = SurvivalViewModel()
+        viewModel.updateResidents { emptyList() }
+
+        assertTrue(viewModel.state.value.residents.isEmpty())
+        assertEquals(-1, viewModel.state.value.selectedResidentId)
+    }
+
 }
