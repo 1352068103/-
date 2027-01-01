@@ -393,23 +393,26 @@ fun SurvivalScreen(onExit: () -> Unit) {
             walls.clear()
             walls.addAll(combatState.walls)
             // Night raids can injure residents; daylight allows slow recovery.
-            if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && residents.isNotEmpty()) {
-                val victimIndex = Random.nextInt(residents.size)
-                val victim = residents[victimIndex]
-                residents[victimIndex] = victim.copy(hp = (victim.hp - Random.nextInt(8, 19)).coerceAtLeast(1))
-                message = "🩸 夜袭波及了 ${victim.name}！需要安排休养。"
-            }
-            if (!night && elapsed % 8 == 0) {
-                residents.indices.forEach { index ->
-                    val resident = residents[index]
-                    if (resident.hp < 100) {
-                        val recovery = if (resident.hp < 40 || !resident.onDuty) 3 else 1
-                        residents[index] = resident.copy(hp = (resident.hp + recovery).coerceAtMost(100))
-                    }
-                    if (resident.loyalty < 100 && Random.nextInt(4) == 0) residents[index] = residents[index].copy(loyalty = (residents[index].loyalty + 1).coerceAtMost(100))
-                }
-                campMorale = (campMorale + if (residents.any { it.hp < 40 }) -1 else 1).coerceIn(0, 100)
-            }
+            val nightInjury = if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && residents.isNotEmpty()) {
+                Random.nextInt(residents.size) to Random.nextInt(8, 19)
+            } else null
+            val loyaltyRolls = if (!night && elapsed % 8 == 0) {
+                residents.count { it.loyalty < 100 }.let { count -> List(count) { Random.nextInt(4) } }
+            } else emptyList()
+            val supportResult = survivalViewModel.advanceResidentSupport(
+                elapsed = elapsed,
+                playerHp = hp,
+                nightInjury = nightInjury,
+                loyaltyRolls = loyaltyRolls
+            )
+            hp = supportResult.playerHp
+            baseHp = supportResult.state.baseHp
+            campMorale = supportResult.state.campMorale
+            residents.clear()
+            residents.addAll(supportResult.state.residents)
+            zombies.clear()
+            zombies.addAll(supportResult.state.zombies)
+            supportResult.message?.let { message = it }
             // Story chapters unlock over several days; only one conversation can be pending.
             if (activeStory == null && !night && elapsed % 24 == 2) {
                 val event = when {
@@ -420,34 +423,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     else -> null
                 }
                 if (event != null) activeStory = event
-            }
-            // Role skills now change behavior, while level and gear provide the shared base strength.
-            val doctors = residents.filter { it.role == 0 && it.hp > 0 && it.onDuty }
-            val engineers = residents.filter { it.role == 1 && it.hp > 0 && it.onDuty }
-            val guards = residents.filter { it.role == 2 && it.hp > 0 && it.onDuty }
-            val doctorPower = doctors.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
-            val engineerPower = engineers.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
-            val guardPower = guards.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
-            val doctorSkill = doctors.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
-            val engineerSkill = engineers.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
-            val guardSkill = guards.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
-            // Doctor: each skill rank adds a point to each treatment pulse.
-            if (hp > 0 && elapsed % 6 == 0 && hp < 100 && doctorPower > 0) {
-                val healing = (doctorPower + doctorSkill).toInt().coerceAtMost(7)
-                hp = (hp + healing.coerceAtLeast(1)).coerceAtMost(100)
-            }
-            // Engineer: skill ranks add repair points and repair pulses happen more often.
-            if (baseHp > 0 && elapsed % (if (engineerSkill >= 2f) 6 else 8) == 0 && baseHp < 100 && engineerPower > 0) {
-                val repair = (engineerPower + engineerSkill).toInt().coerceAtMost(7)
-                baseHp = (baseHp + repair.coerceAtLeast(1)).coerceAtMost(100)
-            }
-            // Guard: skill ranks extend patrol range and increase damage.
-            if (baseHp > 0 && elapsed % 2 == 0 && guardPower > 0) {
-                val guardTarget = zombies.minByOrNull { hypot(it.x - 0.5f, it.y - 0.5f) }
-                val patrolRange = 0.38f + guardSkill * 0.025f
-                if (guardTarget != null && hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < patrolRange) {
-                    guardTarget.hp -= guardPower * 0.22f + guardSkill * 0.08f
-                }
             }
             walls.removeAll { it.hp <= 0 }
             val dead = zombies.filter { it.hp <= 0f }

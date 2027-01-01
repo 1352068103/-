@@ -91,6 +91,87 @@ internal object SurvivalSimulation {
         return state.copy(baseHp = baseHp, zombies = zombies, walls = walls)
     }
 
+    internal data class ResidentSupportResult(
+        val state: SurvivalState,
+        val playerHp: Int,
+        val message: String? = null
+    )
+
+    /** Applies resident recovery, morale, and role support using caller-provided random rolls. */
+    internal fun advanceResidentSupport(
+        state: SurvivalState,
+        elapsed: Int,
+        playerHp: Int,
+        nightInjury: Pair<Int, Int>?,
+        loyaltyRolls: List<Int>
+    ): ResidentSupportResult {
+        val residents = state.residents.toMutableList()
+        var currentPlayerHp = playerHp
+        var baseHp = state.baseHp
+        var morale = state.campMorale
+        var message: String? = null
+
+        if (nightInjury != null && residents.isNotEmpty()) {
+            val (victimIndex, damage) = nightInjury
+            val victim = residents[victimIndex.coerceIn(residents.indices)]
+            residents[victimIndex.coerceIn(residents.indices)] = victim.copy(
+                hp = (victim.hp - damage).coerceAtLeast(1)
+            )
+            message = "🩸 夜袭波及了 ${victim.name}！需要安排休养。"
+        }
+
+        if (!state.isNight && elapsed % 8 == 0) {
+            var loyaltyRollIndex = 0
+            residents.indices.forEach { index ->
+                var resident = residents[index]
+                if (resident.hp < 100) {
+                    val recovery = if (resident.hp < 40 || !resident.onDuty) 3 else 1
+                    resident = resident.copy(hp = (resident.hp + recovery).coerceAtMost(100))
+                }
+                if (resident.loyalty < 100) {
+                    val roll = loyaltyRolls.getOrElse(loyaltyRollIndex) { 3 }
+                    loyaltyRollIndex++
+                    if (roll == 0) resident = resident.copy(loyalty = (resident.loyalty + 1).coerceAtMost(100))
+                }
+                residents[index] = resident
+            }
+            morale = (morale + if (residents.any { it.hp < 40 }) -1 else 1).coerceIn(0, 100)
+        }
+
+        val doctors = residents.filter { it.role == 0 && it.hp > 0 && it.onDuty }
+        val engineers = residents.filter { it.role == 1 && it.hp > 0 && it.onDuty }
+        val guards = residents.filter { it.role == 2 && it.hp > 0 && it.onDuty }
+        val doctorPower = doctors.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
+        val engineerPower = engineers.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
+        val guardPower = guards.fold(0f) { total, resident -> total + (resident.level + resident.gear) * resident.hp / 100f }
+        val doctorSkill = doctors.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
+        val engineerSkill = engineers.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
+        val guardSkill = guards.fold(0f) { total, resident -> total + resident.skill * resident.hp / 100f }
+
+        if (currentPlayerHp > 0 && elapsed % 6 == 0 && currentPlayerHp < 100 && doctorPower > 0) {
+            val healing = (doctorPower + doctorSkill).toInt().coerceAtMost(7)
+            currentPlayerHp = (currentPlayerHp + healing.coerceAtLeast(1)).coerceAtMost(100)
+        }
+        if (baseHp > 0 && elapsed % (if (engineerSkill >= 2f) 6 else 8) == 0 && baseHp < 100 && engineerPower > 0) {
+            val repair = (engineerPower + engineerSkill).toInt().coerceAtMost(7)
+            baseHp = (baseHp + repair.coerceAtLeast(1)).coerceAtMost(100)
+        }
+        val zombies = state.zombies.map { it.copy() }.toMutableList()
+        if (baseHp > 0 && elapsed % 2 == 0 && guardPower > 0) {
+            val guardTarget = zombies.minByOrNull { kotlin.math.hypot(it.x - 0.5f, it.y - 0.5f) }
+            val patrolRange = 0.38f + guardSkill * 0.025f
+            if (guardTarget != null && kotlin.math.hypot(guardTarget.x - 0.5f, guardTarget.y - 0.5f) < patrolRange) {
+                guardTarget.hp -= guardPower * 0.22f + guardSkill * 0.08f
+            }
+        }
+
+        return ResidentSupportResult(
+            state = state.copy(residents = residents, baseHp = baseHp, zombies = zombies, campMorale = morale),
+            playerHp = currentPlayerHp,
+            message = message
+        )
+    }
+
     fun workWorkshop(
         state: SurvivalState,
         residentId: Int,

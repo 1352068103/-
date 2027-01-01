@@ -68,6 +68,19 @@ internal class SurvivalViewModel : ViewModel() {
         return next
     }
 
+    fun advanceResidentSupport(
+        elapsed: Int,
+        playerHp: Int,
+        nightInjury: Pair<Int, Int>?,
+        loyaltyRolls: List<Int>
+    ): SurvivalSimulation.ResidentSupportResult {
+        val next = SurvivalSimulation.advanceResidentSupport(
+            _state.value, elapsed, playerHp, nightInjury, loyaltyRolls
+        )
+        _state.value = next.state
+        return next
+    }
+
     fun workWorkshop(
         residentId: Int,
         inventory: ColonyInventory,

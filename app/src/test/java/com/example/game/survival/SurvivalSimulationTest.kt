@@ -97,6 +97,48 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun residentSupportRecoversInjuredResidentsAndRaisesMoraleDuringDay() {
+        val state = SurvivalState(
+            isNight = false,
+            campMorale = 65,
+            residents = listOf(SurvivorResident(1, "林芽", 0, hp = 30, loyalty = 50, onDuty = true))
+        )
+        val result = SurvivalSimulation.advanceResidentSupport(state, 8, 100, null, listOf(3))
+        assertEquals(33, result.state.residents.single().hp)
+        assertEquals(65, result.state.residents.single().loyalty)
+        assertEquals(66, result.state.campMorale)
+    }
+
+    @Test
+    fun residentSupportAppliesNightInjuryAndPreservesMessage() {
+        val state = SurvivalState(
+            isNight = true,
+            residents = listOf(SurvivorResident(1, "林芽", 0, hp = 50))
+        )
+        val result = SurvivalSimulation.advanceResidentSupport(state, 12, 100, 0 to 12, emptyList())
+        assertEquals(38, result.state.residents.single().hp)
+        assertEquals("🩸 夜袭波及了 林芽！需要安排休养。", result.message)
+    }
+
+    @Test
+    fun residentRolesKeepDoctorHealingEngineerRepairAndGuardDamage() {
+        val residents = listOf(
+            SurvivorResident(1, "医生", 0, level = 2),
+            SurvivorResident(2, "工程师", 1, level = 2),
+            SurvivorResident(3, "守卫", 2, level = 2)
+        )
+        val state = SurvivalState(
+            baseHp = 90,
+            residents = residents,
+            zombies = listOf(SurvivorZombie(0.55f, 0.5f, hp = 10f))
+        )
+        val result = SurvivalSimulation.advanceResidentSupport(state, 6, 90, null, emptyList())
+        assertEquals(92, result.playerHp)
+        assertEquals(92, result.state.baseHp)
+        assertEquals(9.56f, result.state.zombies.single().hp, 0.0001f)
+    }
+
+    @Test
     fun constructionDoesNotProgressAtNight() {
         val state = SurvivalState(construction = SurvivorConstruction(0.4f, 0.4f, 1, 0.25f))
         val resident = SurvivorResident(1, "林芽", 0, x = 0.4f, y = 0.4f)
