@@ -48,6 +48,69 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun acceptingFirstStoryVisitorAddsResidentAndRaisesTrustAndMorale() {
+        val event = SurvivorStoryEvent(1, "title", "text", "A", "B")
+        val result = SurvivalSimulation.resolveStoryChoice(
+            SurvivalState(), event, choice = 0, residentCapacity = 8
+        ).state
+        assertEquals(4, result.residents.size)
+        assertEquals("季遥", result.residents.last().name)
+        assertEquals(4, result.nextResidentId)
+        assertEquals(true, result.rescuedStranger)
+        assertEquals(1, result.trustScore)
+        assertEquals(70, result.campMorale)
+        assertEquals(1, result.storyStage)
+        assertNull(result.activeStory)
+    }
+
+    @Test
+    fun firstStoryAlternativeDoesNotExceedResidentCapacity() {
+        val state = SurvivalState(
+            residents = List(8) { index -> SurvivorResident(index + 1, "居民$index", 0) },
+            nextResidentId = 9
+        )
+        val result = SurvivalSimulation.resolveStoryChoice(
+            state, SurvivorStoryEvent(1, "title", "text", "A", "B"),
+            choice = 0, residentCapacity = 8
+        ).state
+        assertEquals(8, result.residents.size)
+        assertEquals(false, result.rescuedStranger)
+    }
+
+    @Test
+    fun storyChoiceWithoutEngineerAwardsFallbackScrapOnly() {
+        val state = SurvivalState(
+            residents = listOf(SurvivorResident(1, "林芽", 0)),
+            inventory = ColonyInventory()
+        )
+        val result = SurvivalSimulation.resolveStoryChoice(
+            state, SurvivorStoryEvent(3, "title", "text", "A", "B"),
+            choice = 0, residentCapacity = 8
+        ).state
+        assertEquals(1, result.inventory[ColonyItem.SCRAP])
+        assertEquals(0, result.trustScore)
+        assertEquals("🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。", result.message)
+    }
+
+    @Test
+    fun storyChoiceBUpdatesResourcesAndPreservesOriginalNetTrust() {
+        val state = SurvivalState(
+            residents = listOf(SurvivorResident(1, "居民", 0, loyalty = 1)),
+            inventory = ColonyInventory(),
+            trustScore = 7
+        )
+        val result = SurvivalSimulation.resolveStoryChoice(
+            state, SurvivorStoryEvent(4, "title", "text", "A", "B"),
+            choice = 1, residentCapacity = 8
+        ).state
+        assertEquals(7, result.trustScore)
+        assertEquals(2, result.inventory[ColonyItem.SCRAP])
+        assertEquals(2, result.inventory[ColonyItem.WOOD])
+        assertEquals(1, result.residents.single().loyalty)
+        assertEquals(4, result.storyStage)
+    }
+
+    @Test
     fun storyUnlocksFirstChapterOnlyAtEligibleDawnTick() {
         val early = SurvivalSimulation.advanceStory(
             SurvivalState(), day = 1, isNight = false, elapsed = 2,
