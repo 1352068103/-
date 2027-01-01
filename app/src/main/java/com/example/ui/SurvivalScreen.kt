@@ -682,7 +682,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             Text(message, color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
             Text("🎒 背包 $bagUsed/$bagCapacity · 🩹 急救包 $medkits · 🍲 食物 $food · 🏠 自建小屋 ${npcHomes.size}/6 · ${nearbyPlace?.name ?: "附近没有可搜索地点"}", color = Color(0xFFD4E0C9))
             Text("🏡 聚落人气 $campMorale/100 · 新来者口碑 $trustScore · 世界来客档案 $storyStage/4", color = Color(0xFFB9D7E8))
-            Text("🧭 当前区域：${SurvivalWorldTerrain.biomeAt(survivalState.playerX, survivalState.playerY).displayName} · 已探索 ${survivalState.exploredTiles.size}/${SurvivalWorldTerrain.FOG_COLUMNS * SurvivalWorldTerrain.FOG_ROWS} 格", color = Color(0xFFD4E0C9))
+            Text("🧭 已探索 ${survivalState.exploredTiles.size} 格 · 全球真实地理地图正在重构", color = Color(0xFFD4E0C9))
             if (activeStory != null) {
                 Column(Modifier.fillMaxWidth().background(Color(0xFF35483F), RoundedCornerShape(12.dp)).border(1.dp, Color(0xFFFFD36E), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("📖 ${activeStory!!.title}", color = Color(0xFFFFD36E), fontWeight = FontWeight.Black)
@@ -729,23 +729,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val n = noise(gx, gy)
                     val pond = inPond(cx, cy)
                     val trail = !pond && onTrail(cx, cy)
-                    val biome = SurvivalWorldTerrain.biomeAt(cx, cy)
-                    val grass = when (biome) {
-                        SurvivalWorldTerrain.Biome.FOREST -> if (n > 0.5f) Color(0xFF3F6542) else Color(0xFF365A3C)
-                        SurvivalWorldTerrain.Biome.PLAINS -> when ((n * 5f).toInt()) {
-                            0 -> Color(0xFF526F48)
-                            1 -> Color(0xFF58764B)
-                            2 -> Color(0xFF5D794E)
-                            3 -> Color(0xFF627D50)
-                            else -> Color(0xFF55734A)
-                        }
-                        SurvivalWorldTerrain.Biome.DESERT -> if (n > 0.5f) Color(0xFFB99A62) else Color(0xFFA98954)
-                        SurvivalWorldTerrain.Biome.SNOW -> if (n > 0.5f) Color(0xFFB8C8BD) else Color(0xFFA8BDB4)
-                        SurvivalWorldTerrain.Biome.SWAMP -> if (n > 0.5f) Color(0xFF536B4B) else Color(0xFF455D43)
+                    val grass = when ((n * 5f).toInt()) {
+                        0 -> Color(0xFF526F48)
+                        1 -> Color(0xFF58764B)
+                        2 -> Color(0xFF5D794E)
+                        3 -> Color(0xFF627D50)
+                        else -> Color(0xFF55734A)
                     }
                     val tile = when {
                         pond -> if (n > 0.55f) Color(0xFF477E83) else Color(0xFF3E7279)
-                        trail -> if (biome == SurvivalWorldTerrain.Biome.DESERT) Color(0xFFC5A875) else if (n > 0.5f) Color(0xFF9B805B) else Color(0xFF8B7252)
+                        trail -> if (n > 0.5f) Color(0xFF9B805B) else Color(0xFF8B7252)
                         else -> grass
                     }
                     drawRect(tile, Offset(left, top), androidx.compose.ui.geometry.Size(cell + 1f, cell + 1f))

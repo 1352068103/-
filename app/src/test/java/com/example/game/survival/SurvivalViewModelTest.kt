@@ -89,15 +89,6 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
-    fun worldHasFiveDeterministicBiomesAroundTheSettlement() {
-        assertEquals(SurvivalWorldTerrain.Biome.FOREST, SurvivalWorldTerrain.biomeAt(0.20f, 0.20f))
-        assertEquals(SurvivalWorldTerrain.Biome.SNOW, SurvivalWorldTerrain.biomeAt(0.80f, 0.20f))
-        assertEquals(SurvivalWorldTerrain.Biome.SWAMP, SurvivalWorldTerrain.biomeAt(0.20f, 0.80f))
-        assertEquals(SurvivalWorldTerrain.Biome.DESERT, SurvivalWorldTerrain.biomeAt(0.80f, 0.80f))
-        assertEquals(SurvivalWorldTerrain.Biome.PLAINS, SurvivalWorldTerrain.biomeAt(0.50f, 0.55f))
-    }
-
-    @Test
     fun residentUpdatesArePublishedThroughTheSingleStateSnapshot() {
         val viewModel = SurvivalViewModel()
         val original = viewModel.state.value.residents.single { it.id == 1 }
