@@ -16,6 +16,21 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun advanceStory(
+        day: Int,
+        isNight: Boolean,
+        elapsed: Int,
+        storyStage: Int,
+        activeStory: SurvivorStoryEvent?
+    ): SurvivorStoryEvent? {
+        val current = _state.value.copy(storyStage = storyStage, activeStory = activeStory)
+        val result = SurvivalSimulation.advanceStory(
+            current, day, isNight, elapsed, storyStage, activeStory
+        )
+        _state.value = result.state
+        return result.state.activeStory
+    }
+
     fun spawnZombie(
         day: Int,
         isNight: Boolean,
