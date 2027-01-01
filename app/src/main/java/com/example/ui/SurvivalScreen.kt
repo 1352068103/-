@@ -811,10 +811,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             val tileWorldX = tileX * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
                             val tileWorldY = tileY * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
                             val tileLeft = w * tileWorldX / 1024f
-                            val tileTop = h * tileWorldY / 1024f
+                            val tileWorldCenterX = (tileX + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+                            val tileWorldCenterY = (tileY + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+                            val elevation = LocalWorldElevation.heightMeters(tileWorldCenterX, tileWorldCenterY).toFloat()
+                            val slope = LocalWorldElevation.slopeMetersPerMeter(tileWorldCenterX, tileWorldCenterY).toFloat()
+                            val tileTop = h * tileWorldY / 1024f - elevation * 0.18f
                             val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
                             val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
-                            drawRect(color, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(tileWidth + 0.25f, tileHeight + 0.25f))
+                            val terrainTint = (elevation / LocalWorldElevation.MAX_HEIGHT_METERS.toFloat() * 0.10f + slope.coerceAtMost(1f) * 0.06f).coerceIn(0f, 0.16f)
+                            drawRect(color.copy(red = (color.red + terrainTint).coerceAtMost(1f), green = (color.green + terrainTint * 0.7f).coerceAtMost(1f)), Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(tileWidth + 0.25f, tileHeight + 0.25f))
                         }
                     }
                 }
@@ -868,7 +873,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val bw = w * building.width
                     val bh = h * building.height
                     val left = w * building.x - bw / 2f
-                    val top = h * building.y - bh / 2f
+                    val groundTop = h * building.y - bh / 2f
+                    val buildingElevation = LocalWorldElevation.heightMeters(building.x * 1024.0, building.y * 1024.0).toFloat()
+                    val wallHeight = (13f + buildingElevation * 0.62f).coerceIn(13f, 25f)
+                    val top = groundTop - wallHeight
                     val shell = when (building.kind) {
                         DaxinganlingCityMap.BuildingKind.RESIDENTIAL -> Color(0xFF9A8D78)
                         DaxinganlingCityMap.BuildingKind.SHOP -> Color(0xFFB18B67)
@@ -877,7 +885,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         DaxinganlingCityMap.BuildingKind.RUIN -> Color(0xFF5B5B55)
                         DaxinganlingCityMap.BuildingKind.SHELTER -> Color(0xFF8D7658)
                     }
-                    drawRoundRect(Color(0x55302720), Offset(left + 2f, top + 3f), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(3f))
+                    drawRoundRect(Color(0x55302720), Offset(left + 4f, groundTop + 3f), androidx.compose.ui.geometry.Size(bw + wallHeight * 0.35f, bh), androidx.compose.ui.geometry.CornerRadius(3f))
+                    val rightWall = Path().apply {
+                        moveTo(left + bw, top + 3f)
+                        lineTo(left + bw + wallHeight * 0.35f, groundTop + 3f)
+                        lineTo(left + bw + wallHeight * 0.35f, groundTop + bh)
+                        lineTo(left + bw, top + bh + 3f)
+                        close()
+                    }
+                    drawPath(rightWall, Color(0xFF414A43))
+                    drawRoundRect(shell.copy(red = (shell.red * 0.78f), green = (shell.green * 0.78f), blue = (shell.blue * 0.78f)), Offset(left, top + wallHeight * 0.42f), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(3f))
                     drawRoundRect(shell, Offset(left, top), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(3f))
                     val roof = if (building.damage > 0.72f) Color(0xFF4E514D) else Color(0xFF555D5A)
                     drawRoundRect(roof, Offset(left + 2f, top + 2f), androidx.compose.ui.geometry.Size(bw - 4f, bh - 4f), androidx.compose.ui.geometry.CornerRadius(2f))
@@ -931,10 +948,13 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (true) {
                         val x = w * tx; val y = h * ty
                         val crown = if (index % 3 == 0) Color(0xFF31583D) else Color(0xFF3C6541)
-                        drawCircle(Color(0x5530221B), 17f, Offset(x + 3f, y + 12f))
-                        drawCircle(crown, 17f, Offset(x, y))
-                        drawCircle(if (index % 2 == 0) Color(0xFF668B50) else Color(0xFF527B49), 10f, Offset(x - 5f, y - 6f))
-                        drawCircle(Color(0xFF9BAE62), 2.5f, Offset(x + 5f, y - 8f))
+                        val treeHeight = LocalWorldElevation.heightMeters(tx * 1024.0, ty * 1024.0).toFloat()
+                        val crownLift = 13f + treeHeight * 0.28f
+                        drawOval(Color(0x5530221B), Offset(x - 12f, y + 8f), androidx.compose.ui.geometry.Size(25f, 12f))
+                        drawRoundRect(Color(0xFF604A32), Offset(x - 3f, y - 1f - crownLift * 0.35f), androidx.compose.ui.geometry.Size(6f, crownLift * 0.75f), androidx.compose.ui.geometry.CornerRadius(2f))
+                        drawCircle(crown, 17f + treeHeight * 0.12f, Offset(x, y - crownLift))
+                        drawCircle(if (index % 2 == 0) Color(0xFF668B50) else Color(0xFF527B49), 10f + treeHeight * 0.06f, Offset(x - 5f, y - crownLift - 6f))
+                        drawCircle(Color(0xFF9BAE62), 2.5f, Offset(x + 5f, y - crownLift - 8f))
                     }
                 }
                 survivalState.resourceNodes.filter { it.kind == SurvivalResourceKind.ROCK }.forEach { node ->
