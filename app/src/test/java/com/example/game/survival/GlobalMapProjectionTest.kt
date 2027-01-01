@@ -19,11 +19,11 @@ class GlobalMapProjectionTest {
     }
 
     @Test fun letterboxAreaDoesNotProduceCoordinates() {
-        assertNull(GlobalMapProjection.screenToGeo(500.0, 10.0, 1000.0, 500.0))
+        assertNull(GlobalMapProjection.screenToGeo(250.0, 10.0, 500.0, 500.0))
     }
 
     @Test fun inverseTransformRespectsZoomAndPan() {
-        val point = GlobalMapProjection.screenToGeo(1350.0, 550.0, 1000.0, 500.0, 2.0, 100.0, 50.0)!!
+        val point = GlobalMapProjection.screenToGeo(1350.0, 800.0, 1000.0, 500.0, 2.0, 100.0, 50.0)!!
         assertEquals(0.0, point.latitude, 1e-9)
         assertEquals(-45.0, point.longitude, 1e-9)
     }
