@@ -43,3 +43,5 @@
 - Walking/hauling adds a small two-phase height pulse to avoid a completely frozen map sprite while using the supplied walk pose.
 - These are currently single-image pose variants, not a true eight-direction sprite animation. The source sheet's eight-direction sequences still need precise frame slicing and transparent-edge validation before being advertised as complete.
 - Farm/craft/build activity badges and existing tool cues remain layered above the dedicated character sprite.
+
+- Build integration correction: Android Gradle Plugin rejects a Provider passed directly to the legacy SourceSet API. The generated asset directory is now resolved to a File for `assets.srcDir`; the explicit `preBuild` dependency remains in place.

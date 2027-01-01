@@ -1492,3 +1492,9 @@
 - 行走/搬运增加双相轻微高度脉冲，现有种田/建造/搬运工具提示继续叠加在角色图层上。
 - 当前三种图片是单张姿态图，尚非八方向逐帧动画；方向帧表仍需精确切片、透明边缘验收和方向映射，不能把轻微脉冲误报为完整走路动画。
 - CI：本次提交后等待 Actions；实机验收未完成。
+
+### 2027-01-02：修复橘枇缇素材解压任务的 Gradle 配置错误
+
+- 检查 Actions #532（提交 `22f436d`）发现失败并非 Kotlin 单测断言，而是 Android Gradle Plugin 配置错误：不能把 Provider 直接传给旧版 SourceSet API。
+- 已将 sourceSet 资源目录改为 `generatedJupitiAssets.get().asFile`，保留 `preBuild` 对解压任务的依赖。
+- 本修复已提交；需要新的 Actions 验证，不能提前标绿。

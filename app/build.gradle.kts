@@ -87,7 +87,7 @@ val unpackJupitiAssets by tasks.registering(Copy::class) {
   from(zipTree(rootProject.file("jupiti_game_assets.zip")))
   into(generatedJupitiAssets)
 }
-android.sourceSets.getByName("main").assets.srcDir(generatedJupitiAssets)
+android.sourceSets.getByName("main").assets.srcDir(generatedJupitiAssets.get().asFile)
 tasks.named("preBuild").configure { dependsOn(unpackJupitiAssets) }
 
 // Some unused dependencies are commented out below instead of being removed.
