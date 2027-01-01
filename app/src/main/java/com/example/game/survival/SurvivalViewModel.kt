@@ -1,0 +1,136 @@
+package com.example.game.survival
+
+import androidx.lifecycle.ViewModel
+import com.example.game.ColonyInventory
+import com.example.game.CropType
+import com.example.game.ColonyRecipe
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Owns the survival simulation snapshot exposed to Compose.
+ * The screen is currently migrating one simulation slice at a time.
+ */
+internal class SurvivalViewModel : ViewModel() {
+    private val _state = MutableStateFlow(SurvivalState())
+    val state: StateFlow<SurvivalState> = _state.asStateFlow()
+
+    fun startConstruction(site: SurvivorConstruction) {
+        _state.value = _state.value.copy(construction = site)
+    }
+
+    fun advanceConstruction(
+        isNight: Boolean,
+        residents: List<SurvivorResident>
+    ): String? {
+        val result = SurvivalSimulation.advanceConstruction(_state.value, isNight, residents)
+        _state.value = result.state
+        return result.message
+    }
+
+    fun ensureFarmPlots(desiredCount: Int): List<com.example.game.FarmPlot> {
+        _state.value = SurvivalSimulation.ensureFarmPlots(_state.value, desiredCount)
+        return _state.value.farmPlots
+    }
+
+    fun workFarmPlot(
+        plotId: String,
+        inventory: ColonyInventory,
+        selectedCropType: CropType,
+        day: Int,
+        mutationRoll: Float
+    ): ResidentFarmWorkResult? {
+        val result = SurvivalSimulation.workFarmPlot(
+            _state.value, plotId, inventory, selectedCropType, day, mutationRoll
+        ) ?: return null
+        _state.value = result.state
+        return result.work
+    }
+
+
+    fun advanceZombieCombat(
+        elapsed: Int,
+        playerHp: Int,
+        zombies: List<SurvivorZombie>,
+        walls: List<SurvivorWall>,
+        turretPositions: List<Pair<Float, Float>>,
+        baseHp: Int
+    ): SurvivalState {
+        val current = _state.value.copy(
+            zombies = zombies,
+            walls = walls,
+            turretPositions = turretPositions,
+            baseHp = baseHp
+        )
+        val next = SurvivalSimulation.advanceZombieCombat(current, elapsed, playerHp)
+        _state.value = next
+        return next
+    }
+
+    fun advanceResidentSupport(
+        elapsed: Int,
+        isNight: Boolean,
+        playerHp: Int,
+        nightInjury: Pair<Int, Int>?,
+        loyaltyRolls: List<Int>
+    ): SurvivalSimulation.ResidentSupportResult {
+        val next = SurvivalSimulation.advanceResidentSupport(
+            _state.value, elapsed, isNight, playerHp, nightInjury, loyaltyRolls
+        )
+        _state.value = next.state
+        return next
+    }
+
+    fun workWorkshop(
+        residentId: Int,
+        inventory: ColonyInventory,
+        workshopLevel: Int,
+        enabled: Boolean,
+        night: Boolean,
+        atStockpile: Boolean,
+        atBench: Boolean
+    ): SurvivalSimulation.WorkshopTickResult {
+        val result = SurvivalSimulation.workWorkshop(
+            _state.value, residentId, inventory, workshopLevel,
+            enabled, night, atStockpile, atBench
+        )
+        _state.value = result.state
+        return result
+    }
+
+    fun workKitchen(
+        residentId: Int,
+        inventory: ColonyInventory,
+        recipe: ColonyRecipe,
+        kitchenLevel: Int,
+        enabled: Boolean,
+        canWork: Boolean,
+        isNight: Boolean,
+        atStockpile: Boolean,
+        atKitchen: Boolean
+    ): SurvivalSimulation.KitchenTickResult {
+        val result = SurvivalSimulation.workKitchen(
+            _state.value, residentId, inventory, recipe, kitchenLevel,
+            enabled, canWork, isNight, atStockpile, atKitchen
+        )
+        _state.value = result.state
+        return result
+    }
+
+    fun resetKitchen() {
+        _state.value = _state.value.copy(kitchenOrders = emptyMap())
+    }
+
+    fun resetWorkshop() {
+        _state.value = _state.value.copy(workshopOrders = emptyMap())
+    }
+
+    fun resetFarm() {
+        _state.value = _state.value.copy(farmPlots = emptyList(), farmLastWorkedDay = emptyMap())
+    }
+
+    fun resetConstruction() {
+        _state.value = _state.value.copy(homes = emptyList(), construction = null)
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "萝卜保卫战",
+  "description": "经典萝卜塔防与肉鸽构筑深度融合：14座特色机制防御塔、进化分支、御魂装备合成、圣物局内肉鸽与多样地图首领挑战！",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
