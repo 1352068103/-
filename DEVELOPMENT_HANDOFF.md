@@ -822,3 +822,12 @@
 - 增加 ViewModel 测试覆盖击杀计数与时钟/冷却发布。
 - 游戏消息仍作为屏幕层即时反馈状态，后续再单独统一写入；纯视觉步行动画相位继续留在 Compose。
 - 本轮尚待 GitHub Actions Unit tests 与 Debug APK 构建验证，未进行 Android 实机测试。
+
+
+### 2027-01-01：日常搜刮标记与重新开局状态收口
+
+- 将每日已搜刮地点集合从 Compose 可变列表迁入 `SurvivalState.searchedPlaces`；搜刮成功通过 ViewModel 标记，跨日和重新开局通过状态接口清空。
+- 新增 `resetRunProgress`，重新开局统一清零击杀数；修正此前时钟/击杀状态改为只读后，重开按钮仍尝试直接赋值旧局部变量的问题。
+- 重开流程不再直接修改 day/night/elapsed/kills 等派生值，改由 `resetClock` 与 `resetRunProgress` 发布权威状态。
+- 增加 ViewModel 测试覆盖搜刮标记和击杀进度重置。
+- 本轮尚待 Actions 验证；Android 实机未测。
