@@ -220,7 +220,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         residents = currentResidents
                     )
                     constructionStart.message?.let { survivalViewModel.setMessage(it) }
-                    if (message.isBlank() || message.startsWith("欢迎")) {
+                    if (survivalViewModel.state.value.message.isBlank() || survivalViewModel.state.value.message.startsWith("欢迎")) {
                         survivalViewModel.setMessage("☀️ 天亮了！居民们开始忙碌起来。")
                     }
                 }
