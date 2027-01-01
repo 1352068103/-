@@ -316,8 +316,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
-            // Workshop workers delegate material reservation, hauling completion and crafting
-            // transactions to ResidentWorkshopSystem; movement coordinates stay in the screen.
+            // Workshop transactions and progress are owned by SurvivalSimulation;
+            // movement coordinates and distance checks stay in the screen.
             residents.forEachIndexed { index, resident ->
                 val workColumn = index % 5
                 val workRow = index / 5

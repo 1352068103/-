@@ -240,4 +240,45 @@ class SurvivalSimulationTest {
         assertEquals(SurvivalSimulation.KitchenEvent.NONE, result.event)
     }
 
+
+    @Test
+    fun workshopProgressUsesTheLockedRecipesWorkRequirement() {
+        val recipe = ColonyEquipmentRecipes.REINFORCED_GEAR
+        val order = ResidentWorkshopOrder(recipe, recipe.ingredients, 0.2f)
+        val state = SurvivalState(workshopOrders = mapOf(12 to order))
+        val result = SurvivalSimulation.workWorkshop(
+            state, 12, ColonyInventory(), 2, true, false, false, true
+        )
+        assertEquals(0.2f + 0.08f / recipe.workRequired, result.order?.progress ?: -1f, 0.0001f)
+        assertEquals(order, result.previousOrder)
+        assertEquals(ResidentWorkshopEvent.NONE, result.event)
+    }
+
+    @Test
+    fun workshopDoesNotReserveRecipesAboveWorkshopLevel() {
+        val inventory = ColonyInventory(mapOf(ColonyItem.SCRAP to 4, ColonyItem.CLOTH to 1))
+        val result = SurvivalSimulation.workWorkshop(
+            SurvivalState(), 13, inventory, 0, true, false, true, false
+        )
+        assertEquals(inventory, result.inventory)
+        assertNull(result.order)
+        assertEquals(ResidentWorkshopEvent.NONE, result.event)
+    }
+
+    @Test
+    fun workshopRefundsInvalidReservedCargoWhenCraftingFails() {
+        val recipe = ColonyEquipmentRecipes.BASIC_GEAR
+        val order = ResidentWorkshopOrder(recipe, mapOf(ColonyItem.SCRAP to 1), 0.99f)
+        val state = SurvivalState(workshopOrders = mapOf(14 to order))
+        val inventory = ColonyInventory(mapOf(ColonyItem.WOOD to 2))
+        val result = SurvivalSimulation.workWorkshop(
+            state, 14, inventory, 1, true, false, false, true
+        )
+        assertNull(result.order)
+        assertTrue(result.state.workshopOrders.isEmpty())
+        assertEquals(1, result.inventory[ColonyItem.SCRAP])
+        assertEquals(2, result.inventory[ColonyItem.WOOD])
+        assertEquals(ResidentWorkshopEvent.MATERIALS_RETURNED, result.event)
+    }
+
 }

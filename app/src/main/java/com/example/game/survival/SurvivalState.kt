@@ -24,6 +24,8 @@ internal data class SurvivorZombie(var x: Float, var y: Float, var hp: Float = 3
 internal data class SurvivorWall(val x: Float, val y: Float, val kind: Int, var hp: Int = 8)
 internal data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
 internal data class SurvivorHome(val x: Float, val y: Float, val level: Int = 1)
+internal enum class ResidentWorkshopEvent { NONE, MATERIALS_COLLECTED, CRAFTED, MATERIALS_RETURNED }
+
 internal data class ResidentWorkshopOrder(
     val recipe: com.example.game.ColonyEquipmentRecipe,
     val cargo: Map<ColonyItem, Int>,

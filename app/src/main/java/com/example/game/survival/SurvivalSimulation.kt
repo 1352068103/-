@@ -55,27 +55,95 @@ internal object SurvivalSimulation {
         atBench: Boolean
     ): WorkshopTickResult {
         val previousOrder = state.workshopOrders[residentId]
-        val result = ResidentWorkshopSystem.workAtPosition(
-            order = previousOrder,
-            inventory = inventory,
-            workshopLevel = workshopLevel,
-            enabled = enabled,
-            night = night,
-            atStockpile = atStockpile,
-            atBench = atBench
-        )
-        val orders = if (result.order == null) {
-            state.workshopOrders - residentId
-        } else {
-            state.workshopOrders + (residentId to result.order)
+
+        if (!enabled) {
+            if (previousOrder == null) {
+                return WorkshopTickResult(
+                    state, inventory, null, null, ResidentWorkshopEvent.NONE
+                )
+            }
+            return WorkshopTickResult(
+                state = state.copy(workshopOrders = state.workshopOrders - residentId),
+                inventory = inventory.add(previousOrder.cargo),
+                order = null,
+                previousOrder = previousOrder,
+                event = ResidentWorkshopEvent.MATERIALS_RETURNED
+            )
         }
-        return WorkshopTickResult(
-            state = state.copy(workshopOrders = orders),
-            inventory = result.inventory,
-            order = result.order,
-            previousOrder = previousOrder,
-            event = result.event
+
+        // Night pauses the order without losing reserved materials or progress.
+        if (night) {
+            return WorkshopTickResult(
+                state, inventory, previousOrder, previousOrder, ResidentWorkshopEvent.NONE
+            )
+        }
+
+        if (previousOrder == null) {
+            if (!atStockpile) {
+                return WorkshopTickResult(
+                    state, inventory, null, null, ResidentWorkshopEvent.NONE
+                )
+            }
+            val recipe = com.example.game.ColonyEquipmentRecipes.ALL.firstOrNull {
+                it.requiredWorkshopLevel <= workshopLevel && inventory.canAfford(it.ingredients)
+            } ?: return WorkshopTickResult(
+                state, inventory, null, null, ResidentWorkshopEvent.NONE
+            )
+            val reserved = inventory.consume(recipe.ingredients)
+                ?: return WorkshopTickResult(
+                    state, inventory, null, null, ResidentWorkshopEvent.NONE
+                )
+            val nextOrder = ResidentWorkshopOrder(recipe, recipe.ingredients)
+            return WorkshopTickResult(
+                state = state.copy(workshopOrders = state.workshopOrders + (residentId to nextOrder)),
+                inventory = reserved,
+                order = nextOrder,
+                previousOrder = null,
+                event = ResidentWorkshopEvent.MATERIALS_COLLECTED
+            )
+        }
+
+        if (!atBench) {
+            return WorkshopTickResult(
+                state, inventory, previousOrder, previousOrder, ResidentWorkshopEvent.NONE
+            )
+        }
+
+        val progress = (previousOrder.progress +
+            0.08f / previousOrder.recipe.workRequired.coerceAtLeast(1f)).coerceAtMost(1f)
+        if (progress < 1f - 0.0001f) {
+            val updatedOrder = previousOrder.copy(progress = progress)
+            return WorkshopTickResult(
+                state = state.copy(workshopOrders = state.workshopOrders + (residentId to updatedOrder)),
+                inventory = inventory,
+                order = updatedOrder,
+                previousOrder = previousOrder,
+                event = ResidentWorkshopEvent.NONE
+            )
+        }
+
+        val crafted = com.example.game.EquipmentCraftSimulation.craft(
+            previousOrder.recipe,
+            ColonyInventory(previousOrder.cargo),
+            workshopLevel
         )
+        return if (crafted != null) {
+            WorkshopTickResult(
+                state = state.copy(workshopOrders = state.workshopOrders - residentId),
+                inventory = inventory.add(mapOf(crafted.craftedItem to crafted.quantity)),
+                order = null,
+                previousOrder = previousOrder,
+                event = ResidentWorkshopEvent.CRAFTED
+            )
+        } else {
+            WorkshopTickResult(
+                state = state.copy(workshopOrders = state.workshopOrders - residentId),
+                inventory = inventory.add(previousOrder.cargo),
+                order = null,
+                previousOrder = previousOrder,
+                event = ResidentWorkshopEvent.MATERIALS_RETURNED
+            )
+        }
     }
 
     fun workKitchen(

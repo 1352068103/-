@@ -592,7 +592,7 @@
 ### F. 工坊、装备与制作
 
 - [~] 已有装备配方数据、等级门槛、真实材料消耗、装备库存；居民工坊订单已有取料、进度、完成产出、夜间暂停和退款接线。
-- [ ] 将 `ResidentWorkshopSystem.workAtPosition` 的核心算法完整合并到 `SurvivalSimulation`，避免模拟层只做 wrapper。
+- [x] 已将 `ResidentWorkshopSystem.workAtPosition` 的配方选择、材料原子预留/退款、夜间暂停、制作进度、等级校验与装备产出核心算法完整迁入 `SurvivalSimulation.workWorkshop`；旧 wrapper 与旧测试文件已移除，新增模拟层回归测试。
 - [ ] 支持玩家选择配方、生产数量和优先级，不只自动选择首个可用配方。
 - [ ] 实现真实材料搬运和工作台执行；缺料/库存满/设施关闭时安全等待或退款。
 - [ ] 将制作装备分配给居民：装备详情、角色装备栏、替换规则、卸下返还/回收规则。
@@ -661,3 +661,13 @@
 - #333 / run `53053931527` 曾因测试 imports 缺失失败，已在基线提交补齐；#334 已验证该修复通过。
 - 当前尚未 Android 实机验证生存模式订单、完整日夜循环、切后台恢复和素材显示。
 - 下一步严格顺序：先继续任务 1，将工坊核心逻辑从 `ResidentWorkshopSystem` 真正迁入 `SurvivalSimulation`，并继续迁出日夜/战斗/居民支援主循环；完成任务 1 后再进入任务 2 存档、任务 3 Room 迁移、任务 4 后台暂停。任务 5 与任务 6 作为独立重构线按依赖安排，不与玩法数值调整混做。
+
+
+### 2027-01-01：生存模拟解耦第五段：工坊算法真正迁入模拟层（待 CI）
+
+- 将工坊核心算法从 `ResidentWorkshopSystem.workAtPosition` 迁入 `SurvivalSimulation.workWorkshop`，模拟层不再调用旧系统 wrapper。
+- 保持原有配方顺序与自动选择规则、材料预留/退款、夜间暂停、工作台进度公式（每 tick `0.08f / workRequired`）、等级门槛、装备产出和失败退款行为不变。
+- `ResidentWorkshopEvent` 移入纯模拟模型；删除旧 `ResidentWorkshopSystem` wrapper 和只针对旧 wrapper 的测试，改由 `SurvivalSimulationTest` 直接验证。
+- 新增测试覆盖配方工作量进度、工坊等级不足不取料、无效预留材料在制作失败时退回；既有状态接线测试继续覆盖取料、夜间暂停、制作入库与换岗退款。
+- `SurvivalScreen` 仍只负责居民移动/站位与距离判断，提示文案未改。没有调整任何配方材料数量、工作量、距离阈值或 UI 文案。
+- 本轮等待 Actions 的 Unit tests 与 Debug APK 构建；未进行 Android 实机测试。任务 1 仍未完成，500ms 主循环其他日夜/战斗/居民支援逻辑仍留在界面层。
