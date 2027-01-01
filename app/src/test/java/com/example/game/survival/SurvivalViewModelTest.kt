@@ -145,6 +145,21 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun clockAndKillUpdatesArePublishedThroughTheSingleStateSnapshot() {
+        val viewModel = SurvivalViewModel()
+
+        viewModel.addKills(3)
+        viewModel.setAttackCooldown(2)
+        val firstTick = viewModel.advanceClock()
+
+        assertEquals(3, viewModel.state.value.kills)
+        assertEquals(1, firstTick.state.attackCooldown)
+        assertEquals(firstTick.state.elapsedTicks, viewModel.state.value.elapsedTicks)
+        assertEquals(firstTick.state.day, viewModel.state.value.day)
+        assertEquals(firstTick.state.isNight, viewModel.state.value.isNight)
+    }
+
+    @Test
     fun resetResidentsRestoresInitialRosterAndStoryProgress() {
         val viewModel = SurvivalViewModel()
         viewModel.addResident(SurvivorResident(4, "测试居民", 2))
