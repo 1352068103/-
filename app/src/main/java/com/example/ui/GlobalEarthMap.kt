@@ -1,0 +1,115 @@
+package com.example.ui
+
+import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalContext
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.max
+import kotlin.math.min
+
+private data class EarthRing(val points: List<Pair<Double, Double>>)
+private data class EarthMapData(val rings: List<EarthRing>) {
+    companion object {
+        fun load(context: Context): EarthMapData {
+            val json = context.assets.open("world/earth/countries-110m.geojson")
+                .bufferedReader().use { it.readText() }
+            val features = JSONObject(json).getJSONArray("features")
+            val rings = ArrayList<EarthRing>()
+            for (featureIndex in 0 until features.length()) {
+                val geometry = features.getJSONObject(featureIndex).optJSONObject("geometry") ?: continue
+                val type = geometry.optString("type")
+                val polygons = when (type) {
+                    "Polygon" -> listOf(geometry.getJSONArray("coordinates"))
+                    "MultiPolygon" -> {
+                        val multi = geometry.getJSONArray("coordinates")
+                        (0 until multi.length()).map { multi.getJSONArray(it) }
+                    }
+                    else -> emptyList()
+                }
+                for (polygon in polygons) {
+                    if (polygon.length() == 0) continue
+                    val outer = polygon.getJSONArray(0)
+                    val points = ArrayList<Pair<Double, Double>>(outer.length())
+                    for (pointIndex in 0 until outer.length()) {
+                        val point = outer.getJSONArray(pointIndex)
+                        if (point.length() >= 2) points += point.getDouble(0) to point.getDouble(1)
+                    }
+                    if (points.size >= 3) rings += EarthRing(points)
+                }
+            }
+            return EarthMapData(rings)
+        }
+    }
+}
+
+/**
+ * Global Natural Earth overview. Coordinates remain longitude/latitude; this
+ * equirectangular overview is for navigation only, not a distance ruler.
+ */
+@Composable
+fun GlobalEarthMap(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val map = remember(context) { runCatching { EarthMapData.load(context) }.getOrNull() }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+
+    Box(modifier) {
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTransformGestures { centroid, panChange, zoomChange, _ ->
+                    val nextZoom = (zoom * zoomChange).coerceIn(1f, 12f)
+                    val ratio = nextZoom / zoom
+                    pan = (pan - centroid) * ratio + centroid + panChange
+                    zoom = nextZoom
+                }
+            }
+        ) {
+            drawRect(Color(0xFF173B55))
+            val data = map ?: return@Canvas
+            val mapWidth = size.width
+            val mapHeight = size.height
+            withTransform({
+                translate(left = pan.x, top = pan.y)
+                scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
+            }) {
+                // Subtle graticule, drawn in geographic coordinates.
+                for (longitude in -180..180 step 30) {
+                    val x = (longitude + 180.0).toFloat() / 360f * mapWidth
+                    drawLine(Color(0x334D91A5), Offset(x, 0f), Offset(x, mapHeight), 1f)
+                }
+                for (latitude in -60..60 step 30) {
+                    val y = (90.0 - latitude).toFloat() / 180f * mapHeight
+                    drawLine(Color(0x334D91A5), Offset(0f, y), Offset(mapWidth, y), 1f)
+                }
+                data.rings.forEach { ring ->
+                    val path = Path()
+                    ring.points.forEachIndexed { index, point ->
+                        val x = ((point.first + 180.0) / 360.0 * mapWidth).toFloat()
+                        val y = ((90.0 - point.second) / 180.0 * mapHeight).toFloat()
+                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    path.close()
+                    drawPath(path, Color(0xFF78966A))
+                    drawPath(path, Color(0xFFB6C69A), style = Stroke(width = 0.65f))
+                }
+            }
+        }
+    }
+}
