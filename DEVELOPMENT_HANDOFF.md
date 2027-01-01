@@ -831,3 +831,12 @@
 - 重开流程不再直接修改 day/night/elapsed/kills 等派生值，改由 `resetClock` 与 `resetRunProgress` 发布权威状态。
 - 增加 ViewModel 测试覆盖搜刮标记和击杀进度重置。
 - 本轮尚待 Actions 验证；Android 实机未测。
+
+
+### 2027-01-01：游戏消息单一数据源迁移
+
+- `SurvivalScreen` 的提示消息改为只读 `SurvivalState.message`，移除 Compose 本地 `remember` 消息副本。
+- 新增 `SurvivalViewModel.setMessage`，搜刮、战斗、建造、居民操作、设施升级、夜袭/清晨提示、失败提示和重开提示统一发布到 StateFlow。
+- 保留原提示文本、触发条件与显示位置；不改变提示节奏或玩法结算。
+- 增加 ViewModel 测试验证消息写入权威状态。
+- 等待最新 GitHub Actions 单元测试与 Debug APK 构建；尚未进行 Android 实机验证。
