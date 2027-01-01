@@ -915,3 +915,10 @@
 - 新增回归测试，确认战斗和居民守卫结算不会修改输入状态中的原始丧尸/墙体对象，同时验证结算结果数值。
 - `playerStep` 仍用于玩家行走绘制的上下浮动与步态相位，属于有效的纯 UI 动画状态，保留在 Compose，不迁入模拟状态。
 - 等待本次 GitHub Actions 单元测试与 Debug APK 构建；尚未进行 Android 实机验证。
+
+### 2027-01-01：丧尸/木墙不可变更新回归测试修正与验证进度
+
+- 修正深层不可变更新测试对战斗结果类型的误用：`advanceZombieCombat` 直接返回 `SurvivalState`，测试改为从结果快照直接读取 `zombies` / `walls`，不再访问不存在的 `result.state`。
+- 输入对象未被原地修改的断言改为比较输入/输出列表引用，并继续检查受击后的实体值，覆盖列表替换与实体不可变更新。
+- 最新验证记录：GitHub Actions run `53141596303` 的 Unit tests job 已完成并成功；截至本次文档更新，Build and upload APK job 仍在运行，不能将整条 workflow 标记为全绿。
+- 本轮仍未进行 Android 实机验证；待最新 Actions 完成后再记录 APK 构建结论。
