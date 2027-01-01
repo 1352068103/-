@@ -148,6 +148,8 @@ internal class SurvivalViewModelTest {
     fun clockAndKillUpdatesArePublishedThroughTheSingleStateSnapshot() {
         val viewModel = SurvivalViewModel()
 
+        viewModel.setMessage("测试提示")
+        assertEquals("测试提示", viewModel.state.value.message)
         viewModel.addKills(3)
         viewModel.setAttackCooldown(2)
         viewModel.markPlaceSearched("market")
