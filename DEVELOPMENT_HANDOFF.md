@@ -1176,3 +1176,10 @@
 - 新增纯几何函数和单元测试，覆盖跨日期变更线 ring 连续展开、洞环与外环对齐到同一世界副本。
 - 该改动针对全球概览层的多边形绘制正确性，不提升 Natural Earth 110m 数据本身的海岸线分辨率，也不代表已接入河流、道路、建筑或完整局部生存地图。
 - 本次提交后以 GitHub Actions 单元测试和 Debug APK 构建结果为准；尚需 Android 实机检查跨线国家边缘、湖泊洞和地图缩放时的视觉表现。
+
+
+### 2027-01-02：修复全球地图渲染编译错误
+
+- GitHub Actions #497 编译失败，根因是 clipRect 扩展函数未导入，编译器报告 Unresolved reference 'clipRect'。
+- 在 GlobalEarthMap.kt 补充 androidx.compose.ui.graphics.drawscope.clipRect 导入；保留本轮跨日期变更线连续环绘制和 EvenOdd 内环填充实现。
+- 本次修复需由后续 Actions 完整验证；如仍有编译或测试失败，继续按实际日志修复。
