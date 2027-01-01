@@ -770,13 +770,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val w = size.width
                 val h = size.height
                 val camera = localCamera ?: LocalWorldCamera(512.0, 512.0, minOf(w, h) / 1024.0)
-                val basePixelsPerMeter = minOf(w, h) / 1024.0
-                val cameraScale = camera.pixelsPerMeter.toFloat() / basePixelsPerMeter
-                val cameraTranslateX = w / 2f - w / 2f * cameraScale + (512.0 - camera.centerX).toFloat() * camera.pixelsPerMeter.toFloat()
-                val cameraTranslateY = h / 2f - h / 2f * cameraScale + (512.0 - camera.centerY).toFloat() * camera.pixelsPerMeter.toFloat()
+                val pixelsPerMeter = camera.pixelsPerMeter.toFloat()
+                val cameraScaleX = pixelsPerMeter * 1024f / w
+                val cameraScaleY = pixelsPerMeter * 1024f / h
+                val cameraTranslateX = w / 2f - w / 2f * cameraScaleX + (512.0 - camera.centerX).toFloat() * pixelsPerMeter
+                val cameraTranslateY = h / 2f - h / 2f * cameraScaleY + (512.0 - camera.centerY).toFloat() * pixelsPerMeter
                 withTransform({
                     translate(left = cameraTranslateX, top = cameraTranslateY)
-                    scale(cameraScale, cameraScale, pivot = Offset.Zero)
+                    scale(cameraScaleX, cameraScaleY, pivot = Offset.Zero)
                 }) {
                 // Tile-backed terrain is the authoritative ground layer. Existing city details
                 // remain above it while the normalized overlay is migrated in later passes.
@@ -798,10 +799,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 LocalTileKind.BUILDING -> Color(0xFF77766B)
                                 LocalTileKind.RUBBLE -> Color(0xFF5B5B55)
                             }
-                            val tileLeft = w * (tileX * LocalWorldGrid.TILE_SIZE_METERS) / 1024f
-                            val tileTop = h * (tileY * LocalWorldGrid.TILE_SIZE_METERS) / 1024f
-                            val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS / 1024f
-                            val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS / 1024f
+                            val tileWorldX = tileX * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
+                            val tileWorldY = tileY * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
+                            val tileLeft = w * tileWorldX / 1024f
+                            val tileTop = h * tileWorldY / 1024f
+                            val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                            val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
                             drawRect(color, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(tileWidth + 0.25f, tileHeight + 0.25f))
                         }
                     }
