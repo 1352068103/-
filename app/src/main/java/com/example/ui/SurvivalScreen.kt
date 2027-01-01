@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -727,16 +730,54 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
             Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
-            val localTerrainChunks = remember {
-                (0 until 16).flatMap { chunkY ->
-                    (0 until 16).map { chunkX ->
-                        LocalCityChunkGenerator.generate(LocalChunkAddress(chunkX, chunkY))
-                    }
+            var localCamera by remember { mutableStateOf<LocalWorldCamera?>(null) }
+            var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
+            val localChunkCache = remember { LocalChunkCache(96) }
+            val effectiveCamera = localCamera ?: LocalWorldCamera(512.0, 512.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
+            val localTerrainChunks = remember(effectiveCamera, localCanvasSize) {
+                if (localCanvasSize.width <= 0 || localCanvasSize.height <= 0) emptyList()
+                else {
+                    val visible = effectiveCamera.visibleChunks(localCanvasSize.width.toDouble(), localCanvasSize.height.toDouble(), preloadRadius = 1)
+                    localChunkCache.retain(visible.toSet())
+                    visible.map { localChunkCache.getOrGenerate(it) }
                 }
             }
-            Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
+            Canvas(
+                Modifier.fillMaxWidth().height(300.dp)
+                    .border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp))
+                    .background(Color(0xFF526D4C), RoundedCornerShape(14.dp))
+                    .onSizeChanged { measured ->
+                        localCanvasSize = measured
+                        if (localCamera == null && measured.width > 0 && measured.height > 0) {
+                            localCamera = LocalWorldCamera(512.0, 512.0, minOf(measured.width, measured.height) / 1024.0)
+                        }
+                    }
+                    .pointerInput(effectiveCamera) {
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            val current = localCamera ?: effectiveCamera
+                            val panned = current.panByPixels(pan.x.toDouble(), pan.y.toDouble())
+                            localCamera = panned.zoomAt(zoom.toDouble(), centroid.x.toDouble(), centroid.y.toDouble(), size.width.toDouble(), size.height.toDouble())
+                        }
+                    }
+                    .pointerInput(buildMode, wood, scrap, effectiveCamera) {
+                        detectTapGestures { tap ->
+                            val worldX = effectiveCamera.centerX + (tap.x - size.width / 2.0) / effectiveCamera.pixelsPerMeter
+                            val worldY = effectiveCamera.centerY + (tap.y - size.height / 2.0) / effectiveCamera.pixelsPerMeter
+                            placeBuilding((worldX / 1024.0).toFloat(), (worldY / 1024.0).toFloat())
+                        }
+                    }
+            ) {
                 val w = size.width
                 val h = size.height
+                val camera = localCamera ?: LocalWorldCamera(512.0, 512.0, minOf(w, h) / 1024.0)
+                val basePixelsPerMeter = minOf(w, h) / 1024.0
+                val cameraScale = camera.pixelsPerMeter.toFloat() / basePixelsPerMeter
+                val cameraTranslateX = w / 2f - w / 2f * cameraScale + (512.0 - camera.centerX).toFloat() * camera.pixelsPerMeter.toFloat()
+                val cameraTranslateY = h / 2f - h / 2f * cameraScale + (512.0 - camera.centerY).toFloat() * camera.pixelsPerMeter.toFloat()
+                withTransform({
+                    translate(left = cameraTranslateX, top = cameraTranslateY)
+                    scale(cameraScale, cameraScale, pivot = Offset.Zero)
+                }) {
                 // Tile-backed terrain is the authoritative ground layer. Existing city details
                 // remain above it while the normalized overlay is migrated in later passes.
                 drawRect(Color(0xFF65704F), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
@@ -757,8 +798,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 LocalTileKind.BUILDING -> Color(0xFF77766B)
                                 LocalTileKind.RUBBLE -> Color(0xFF5B5B55)
                             }
-                            drawRect(color, Offset(w * tileX / 256f, h * tileY / 256f),
-                                androidx.compose.ui.geometry.Size(w / 256f + 0.25f, h / 256f + 0.25f))
+                            val tileLeft = w * (tileX * LocalWorldGrid.TILE_SIZE_METERS) / 1024f
+                            val tileTop = h * (tileY * LocalWorldGrid.TILE_SIZE_METERS) / 1024f
+                            val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS / 1024f
+                            val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS / 1024f
+                            drawRect(color, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(tileWidth + 0.25f, tileHeight + 0.25f))
                         }
                     }
                 }
@@ -1226,6 +1270,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     coat = Color(0xFF343B4A), hair = Color(0xFF24232D),
                     walkPhase = if (playerStep % 2 == 0) -0.8f else 0.8f
                 )
+                }
             }
             }
             val selectedBuilding = DaxinganlingCityMap.buildings.firstOrNull { it.id == survivalState.selectedBuildingId }
