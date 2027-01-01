@@ -31,7 +31,10 @@ internal class SurvivalViewModel(
     private val _state = MutableStateFlow(
         SurvivalState(
             globalPlayerPosition = restoredGlobalPosition(),
-            globalTravelTarget = restoredTravelTarget()
+            globalTravelTarget = restoredTravelTarget(),
+            exploredWorldChunks = GlobalExploration.decode(
+                savedStateHandle.get<String>(GLOBAL_EXPLORED_CHUNKS_KEY).orEmpty()
+            )
         )
     )
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
@@ -47,7 +50,9 @@ internal class SurvivalViewModel(
     fun setGlobalPlayerPosition(point: WorldGeoPoint) {
         savedStateHandle[GLOBAL_LATITUDE_KEY] = point.latitude
         savedStateHandle[GLOBAL_LONGITUDE_KEY] = point.longitude
-        _state.value = _state.value.copy(globalPlayerPosition = point)
+        val explored = GlobalExploration.reveal(_state.value.exploredWorldChunks, point)
+        savedStateHandle[GLOBAL_EXPLORED_CHUNKS_KEY] = GlobalExploration.encode(explored)
+        _state.value = _state.value.copy(globalPlayerPosition = point, exploredWorldChunks = explored)
     }
 
     fun setGlobalTravelTarget(point: WorldGeoPoint) {
@@ -68,8 +73,11 @@ internal class SurvivalViewModel(
             savedStateHandle.remove<Double>(GLOBAL_TARGET_LATITUDE_KEY)
             savedStateHandle.remove<Double>(GLOBAL_TARGET_LONGITUDE_KEY)
         }
+        val explored = GlobalExploration.reveal(current.exploredWorldChunks, next)
+        savedStateHandle[GLOBAL_EXPLORED_CHUNKS_KEY] = GlobalExploration.encode(explored)
         _state.value = current.copy(
             globalPlayerPosition = next,
+            exploredWorldChunks = explored,
             globalTravelTarget = if (arrived) null else target
         )
         return true
@@ -180,6 +188,7 @@ internal class SurvivalViewModel(
         savedStateHandle.remove<Double>(GLOBAL_LONGITUDE_KEY)
         savedStateHandle.remove<Double>(GLOBAL_TARGET_LATITUDE_KEY)
         savedStateHandle.remove<Double>(GLOBAL_TARGET_LONGITUDE_KEY)
+        savedStateHandle.remove<String>(GLOBAL_EXPLORED_CHUNKS_KEY)
         _state.value = SurvivalState(
             inventory = snapshotInventory(inventory),
             message = "新家园计划重新启动！欢迎所有世界的迷路居民！"
@@ -603,5 +612,6 @@ internal class SurvivalViewModel(
         const val GLOBAL_LONGITUDE_KEY = "global_player_longitude"
         const val GLOBAL_TARGET_LATITUDE_KEY = "global_travel_target_latitude"
         const val GLOBAL_TARGET_LONGITUDE_KEY = "global_travel_target_longitude"
+        const val GLOBAL_EXPLORED_CHUNKS_KEY = "global_explored_chunks_v1"
     }
 }

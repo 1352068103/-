@@ -58,6 +58,7 @@ internal data class SurvivalState(
     val playerY: Float = 0.55f,
     val globalPlayerPosition: WorldGeoPoint? = null,
     val globalTravelTarget: WorldGeoPoint? = null,
+    val exploredWorldChunks: Set<WorldChunkAddress> = emptySet(),
     val playerHp: Int = 100,
     val baseHp: Int = 100,
     val inventory: ColonyInventory = ColonyInventory(
