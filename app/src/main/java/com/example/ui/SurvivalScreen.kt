@@ -179,6 +179,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var showGlobalMap by remember { mutableStateOf(false) }
     var followPlayer by remember { mutableStateOf(true) }
     var localCamera by remember { mutableStateOf<LocalWorldCamera?>(null) }
+    var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val effectiveCamera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
     val turretPositions = survivalState.turretPositions
     val elapsed = survivalState.elapsedTicks
     var playerStep by remember { mutableIntStateOf(0) }
@@ -732,9 +734,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
             Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
-            var localCanvasSize by remember { mutableStateOf(IntSize.Zero) }
             val localChunkCache = remember { LocalChunkCache(96) }
-            val effectiveCamera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(localCanvasSize.width, localCanvasSize.height).coerceAtLeast(1) / 1024.0)
             LaunchedEffect(px, py, followPlayer, localCanvasSize) {
                 if (followPlayer && localCanvasSize.width > 0 && localCanvasSize.height > 0) {
                     val current = localCamera ?: effectiveCamera
