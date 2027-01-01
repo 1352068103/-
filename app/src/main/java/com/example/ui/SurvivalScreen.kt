@@ -1137,7 +1137,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         else -> null
                     }
                     val roleFile = when (resident.role) { 0 -> "doctor_01.png"; 1 -> "engineer_01.png"; else -> "guard_01.png" }
-                    val portrait = residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
+                    val portrait = if (resident.name == "橘枇缇") {
+                        // Select the dedicated pose asset from the resident's live simulation action.
+                        // These are authored pose variants; directional frame-sheet playback is a later step.
+                        val jupitiPose = when (resident.action) {
+                            ResidentAction.WALK, ResidentAction.HAUL -> "jupiti_walk.png"
+                            ResidentAction.REST, ResidentAction.INJURED -> "jupiti_idle.png"
+                            else -> "jupiti.png"
+                        }
+                        residentSprites[jupitiPose] ?: residentSprites["jupiti.png"]
+                    } else {
+                        residentFile?.let { residentSprites[it] } ?: roleSprites[roleFile]
+                    }
                     if (portrait != null) {
                         // The named resident portrait stays identity-stable while its size and
                         // foot-anchored bob react to the same simulation action state.
@@ -1148,11 +1159,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             ResidentAction.INJURED -> 57
                             else -> 62
                         }
-                        val portraitWidth = (portrait.width.toFloat() / portrait.height * portraitHeight).toInt().coerceAtLeast(24)
+                        val jupitiWalkPulse = resident.name == "橘枇缇" &&
+                            (resident.action == ResidentAction.WALK || resident.action == ResidentAction.HAUL)
+                        val animatedHeight = if (jupitiWalkPulse && (elapsed + index) % 2 == 0) portraitHeight + 3 else portraitHeight
+                        val portraitWidth = (portrait.width.toFloat() / portrait.height * animatedHeight).toInt().coerceAtLeast(24)
                         drawImage(
                             image = portrait,
-                            dstOffset = IntOffset((w * rx - portraitWidth / 2f).toInt(), (h * ry + bob - portraitHeight + 12f).toInt()),
-                            dstSize = IntSize(portraitWidth, portraitHeight)
+                            dstOffset = IntOffset((w * rx - portraitWidth / 2f).toInt(), (h * ry + bob - animatedHeight + 12f).toInt()),
+                            dstSize = IntSize(portraitWidth, animatedHeight)
                         )
                         if (farmPose) {
                             val toolX = w * rx + 18f

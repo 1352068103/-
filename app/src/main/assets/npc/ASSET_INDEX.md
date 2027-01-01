@@ -36,3 +36,10 @@
 - Gradle task `unpackJupitiAssets` extracts its `npc/residents/` entries into generated Android assets before `preBuild`; source ZIP remains the single source of truth.
 - Loaded by `SurvivalScreen`: `jupiti.png`, `jupiti_portrait.png`, `jupiti_idle.png`, `jupiti_walk.png`.
 - Map renderer currently renders `jupiti.png` as the resident's dedicated static sprite. Portrait/idle/walk variants are packaged and loaded, but expression UI and frame animation are not yet wired. Do not mark those as animated.
+
+
+## 橘枇缇动作素材接线（首轮）
+- `SurvivalScreen` now selects `jupiti_walk.png` while the resident is walking/hauling, `jupiti_idle.png` while resting/injured, and `jupiti.png` for other activities.
+- Walking/hauling adds a small two-phase height pulse to avoid a completely frozen map sprite while using the supplied walk pose.
+- These are currently single-image pose variants, not a true eight-direction sprite animation. The source sheet's eight-direction sequences still need precise frame slicing and transparent-edge validation before being advertised as complete.
+- Farm/craft/build activity badges and existing tool cues remain layered above the dedicated character sprite.
