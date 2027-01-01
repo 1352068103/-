@@ -25,6 +25,10 @@ class GlobalCountryGeometryTest {
         assertTrue(GlobalCountryGeometry.contains(WorldGeoPoint(-17.0, -179.5), fijiLikeRing))
     }
 
+    @Test fun pointOnCountryBoundaryIsIncluded() {
+        assertTrue(GlobalCountryGeometry.contains(WorldGeoPoint(1.3, 103.6), singapore))
+    }
+
     @Test fun invalidRingCannotContainPoint() {
         assertFalse(GlobalCountryGeometry.contains(WorldGeoPoint(0.0, 0.0), listOf(0.0 to 0.0, 1.0 to 1.0)))
     }

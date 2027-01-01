@@ -257,6 +257,13 @@ internal fun GlobalEarthMap(
             modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
         ) {
+            if (playerLocation != null) {
+                val currentCountry = map?.countryAt(playerLocation)
+                Text(
+                    text = "当前位置：" + (currentCountry?.name ?: "海域 / 未识别区域"),
+                    color = Color(0xFFE2F0F2)
+                )
+            }
             if (playerLocation != null && travelTarget != null) {
                 val remainingKm = GlobalWorldGeometry.distanceMeters(playerLocation, travelTarget) / 1_000.0
                 Text("剩余 %.1f km".format(remainingKm), color = Color.White)
