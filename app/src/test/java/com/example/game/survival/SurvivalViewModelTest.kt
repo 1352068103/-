@@ -208,9 +208,12 @@ internal class SurvivalViewModelTest {
         assertEquals(0.95f, viewModel.state.value.playerX, 0.0001f)
         assertEquals(0.08f, viewModel.state.value.playerY, 0.0001f)
 
+        // Move along the eastern boundary from a clear tile. The old test
+        // started beside a tree, so the collision system correctly blocked it.
+        viewModel.setPlayerPosition(0.95f, 0.50f)
         viewModel.movePlayer(0.06f, 0.06f)
         assertEquals(0.95f, viewModel.state.value.playerX, 0.0001f)
-        assertEquals(0.14f, viewModel.state.value.playerY, 0.0001f)
+        assertEquals(0.56f, viewModel.state.value.playerY, 0.0001f)
     }
 
     @Test
