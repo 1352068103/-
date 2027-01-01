@@ -54,6 +54,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val survivalViewModel: SurvivalViewModel = viewModel()
     val survivalState by survivalViewModel.state.collectAsStateWithLifecycle()
     val assetContext = LocalContext.current
+    val terrainAtlas = remember(assetContext) {
+        runCatching {
+            assetContext.assets.open("world/terrain/terrain_atlas.jpg")
+                .use { BitmapFactory.decodeStream(it).asImageBitmap() }
+        }.getOrNull()
+    }
     val buildingSprites = remember(assetContext) {
         listOf(
             "buildings_and_turrets_006.png",
@@ -788,38 +794,62 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     translate(left = cameraTranslateX, top = cameraTranslateY)
                     scale(cameraScaleX, cameraScaleY, pivot = Offset.Zero)
                 }) {
-                // Tile-backed terrain is the authoritative ground layer. Existing city details
-                // remain above it while the normalized overlay is migrated in later passes.
+                // The atlas is a render-only layer: tile addresses, collision and saved world
+                // coordinates remain the existing 4m metric grid.
                 drawRect(Color(0xFF65704F), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
                 localTerrainChunks.forEach { chunk ->
                     chunk.tiles.forEachIndexed { index, tile ->
-                        if (tile != LocalTileKind.GRASS) {
-                            val cellX = index % LocalWorldGrid.CHUNK_SIZE_TILES
-                            val cellY = index / LocalWorldGrid.CHUNK_SIZE_TILES
-                            val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + cellX
-                            val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + cellY
-                            val color = when (tile) {
-                                LocalTileKind.GRASS -> Color(0xFF65704F)
-                                LocalTileKind.DIRT -> Color(0xFF786B50)
-                                LocalTileKind.ASPHALT -> Color(0xFF454B4A)
-                                LocalTileKind.SIDEWALK -> Color(0xFF9B927B)
-                                LocalTileKind.WATER -> Color(0xFF426F83)
-                                LocalTileKind.FOREST_FLOOR -> Color(0xFF40563D)
-                                LocalTileKind.BUILDING -> Color(0xFF77766B)
-                                LocalTileKind.RUBBLE -> Color(0xFF5B5B55)
-                            }
-                            val tileWorldX = tileX * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
-                            val tileWorldY = tileY * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
-                            val tileLeft = w * tileWorldX / 1024f
-                            val tileWorldCenterX = (tileX + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
-                            val tileWorldCenterY = (tileY + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
-                            val elevation = LocalWorldElevation.heightMeters(tileWorldCenterX, tileWorldCenterY).toFloat()
-                            val slope = LocalWorldElevation.slopeMetersPerMeter(tileWorldCenterX, tileWorldCenterY).toFloat()
-                            val tileTop = h * tileWorldY / 1024f - elevation * 0.18f
-                            val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
-                            val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
-                            val terrainTint = (elevation / LocalWorldElevation.MAX_HEIGHT_METERS.toFloat() * 0.10f + slope.coerceAtMost(1f) * 0.06f).coerceIn(0f, 0.16f)
-                            drawRect(color.copy(red = (color.red + terrainTint).coerceAtMost(1f), green = (color.green + terrainTint * 0.7f).coerceAtMost(1f)), Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(tileWidth + 0.25f, tileHeight + 0.25f))
+                        val cellX = index % LocalWorldGrid.CHUNK_SIZE_TILES
+                        val cellY = index / LocalWorldGrid.CHUNK_SIZE_TILES
+                        val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + cellX
+                        val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + cellY
+                        val fallbackColor = when (tile) {
+                            LocalTileKind.GRASS -> Color(0xFF65704F)
+                            LocalTileKind.DIRT -> Color(0xFF786B50)
+                            LocalTileKind.ASPHALT -> Color(0xFF454B4A)
+                            LocalTileKind.SIDEWALK -> Color(0xFF9B927B)
+                            LocalTileKind.WATER -> Color(0xFF426F83)
+                            LocalTileKind.FOREST_FLOOR -> Color(0xFF40563D)
+                            LocalTileKind.BUILDING -> Color(0xFF77766B)
+                            LocalTileKind.RUBBLE -> Color(0xFF5B5B55)
+                        }
+                        val tileWorldX = tileX * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
+                        val tileWorldY = tileY * LocalWorldGrid.TILE_SIZE_METERS.toFloat()
+                        val tileLeft = w * tileWorldX / 1024f
+                        val tileWorldCenterX = (tileX + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+                        val tileWorldCenterY = (tileY + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+                        val elevation = LocalWorldElevation.heightMeters(tileWorldCenterX, tileWorldCenterY).toFloat()
+                        val slope = LocalWorldElevation.slopeMetersPerMeter(tileWorldCenterX, tileWorldCenterY).toFloat()
+                        val tileTop = h * tileWorldY / 1024f - elevation * 0.18f
+                        val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                        val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                        val atlasCell = LocalTerrainArt.atlasCell(tile, tileX, tileY)
+                        if (terrainAtlas != null && atlasCell != null) {
+                            drawImage(
+                                image = terrainAtlas,
+                                srcOffset = IntOffset((atlasCell % LocalTerrainArt.ATLAS_COLUMNS) * LocalTerrainArt.CELL_SIZE_PIXELS, (atlasCell / LocalTerrainArt.ATLAS_COLUMNS) * LocalTerrainArt.CELL_SIZE_PIXELS),
+                                srcSize = IntSize(LocalTerrainArt.CELL_SIZE_PIXELS, LocalTerrainArt.CELL_SIZE_PIXELS),
+                                dstOffset = IntOffset(tileLeft.toInt(), tileTop.toInt()),
+                                dstSize = IntSize(
+                                    kotlin.math.ceil(tileWidth + 0.5f).toInt().coerceAtLeast(1),
+                                    kotlin.math.ceil(tileHeight + 0.5f).toInt().coerceAtLeast(1)
+                                )
+                            )
+                        } else {
+                            drawRect(
+                                fallbackColor,
+                                Offset(tileLeft, tileTop),
+                                androidx.compose.ui.geometry.Size(tileWidth + 0.5f, tileHeight + 0.5f)
+                            )
+                        }
+                        // Keep a restrained elevation cue without washing out the hand-painted texture.
+                        val terrainShade = (slope.coerceAtMost(1f) * 0.045f).coerceIn(0f, 0.045f)
+                        if (terrainShade > 0f) {
+                            drawRect(
+                                Color.Black.copy(alpha = terrainShade),
+                                Offset(tileLeft, tileTop),
+                                androidx.compose.ui.geometry.Size(tileWidth + 0.5f, tileHeight + 0.5f)
+                            )
                         }
                     }
                 }
