@@ -99,8 +99,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
     var px by remember { mutableFloatStateOf(0.5f) }
     var py by remember { mutableFloatStateOf(0.55f) }
-    var hp by remember { mutableIntStateOf(100) }
-    var baseHp by remember { mutableIntStateOf(100) }
+    val hp = survivalState.playerHp
+    val baseHp = survivalState.baseHp
     val colonyInventory = survivalState.inventory
     // Read-only snapshots are refreshed on every Compose recomposition.
     val wood = colonyInventory[ColonyItem.WOOD]
@@ -234,7 +234,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 if (night) {
                     message = "🌙 第 $day 天夜袭！守住安全屋！"
-                    val playerAlive = hp > 0 && baseHp > 0
+                    val playerAlive = survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0
                     val initialRolls = if (playerAlive) {
                         List((3 + day).coerceAtMost(12)) { nextZombieSpawnRoll() }
                     } else emptyList()
@@ -378,20 +378,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             // Construction progression is owned by the simulation/ViewModel, not the Compose screen.
             survivalViewModel.advanceConstruction(night, movedResidents)?.let { message = it }
-            if (hp > 0 && baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) {
+            if (survivalViewModel.state.value.playerHp > 0 && survivalViewModel.state.value.baseHp > 0 && night && elapsed % 4 == 0 && zombies.size < 35) {
                 val spawned = survivalViewModel.spawnZombie(day, night, nextZombieSpawnRoll(), zombies.toList())
                 zombies.clear()
                 zombies.addAll(spawned.zombies)
             }
             val combatState = survivalViewModel.advanceZombieCombat(
                 elapsed = elapsed,
-                playerHp = hp,
+                playerHp = survivalViewModel.state.value.playerHp,
                 zombies = zombies.toList(),
                 walls = walls.toList(),
                 turretPositions = turretPositions.map { it.x / 10000f to it.y / 10000f },
-                baseHp = baseHp
+                baseHp = survivalViewModel.state.value.baseHp
             )
-            baseHp = combatState.baseHp
             zombies.clear()
             zombies.addAll(combatState.zombies)
             walls.clear()
@@ -406,12 +405,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             val supportResult = survivalViewModel.advanceResidentSupport(
                 elapsed = elapsed,
                 isNight = night,
-                playerHp = hp,
+                playerHp = survivalViewModel.state.value.playerHp,
                 nightInjury = nightInjury,
                 loyaltyRolls = loyaltyRolls
             )
-            hp = supportResult.playerHp
-            baseHp = supportResult.state.baseHp
             zombies.clear()
             zombies.addAll(supportResult.state.zombies)
             supportResult.message?.let { message = it }
@@ -426,7 +423,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 kills += deadCount
                 addResources(mapOf(ColonyItem.SCRAP to cleanup.scrapDropped))
             }
-            if (hp == 0 || baseHp == 0) message = if (baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $day 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $day 天，击杀 $kills 只丧尸。"
+            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $day 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $day 天，击杀 $kills 只丧尸。"
         }
     }
 
@@ -639,7 +636,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (wood < 2) { message = "木材不足，维修安全屋需要 2 木材！"; return }
         spendResource(ColonyItem.WOOD, 2)
         val restored = (100 - baseHp).coerceAtMost(20)
-        baseHp += restored
+        survivalViewModel.setBaseHp(baseHp + restored)
         message = "🔨 消耗 2 木材，安全屋修复 $restored 点耐久！"
     }
 
@@ -657,7 +654,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (hp >= 100) { message = "生命值已经满了，不需要治疗。"; return }
         spendResource(ColonyItem.MEDKIT, 1)
         val restored = (100 - hp).coerceAtMost(35)
-        hp += restored
+        survivalViewModel.setPlayerHp(hp + restored)
         message = "🩹 使用急救包，恢复 $restored 点生命！"
     }
 
@@ -1150,7 +1147,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; survivalViewModel.setInventory(ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80))); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; survivalViewModel.resetResidents(); selectedResidentId = 1; storyChoice = 0; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; survivalViewModel.resetClock(); searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { survivalViewModel.resetHealth(); survivalViewModel.setInventory(ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80))); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; survivalViewModel.resetResidents(); selectedResidentId = 1; storyChoice = 0; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; survivalViewModel.resetClock(); searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
