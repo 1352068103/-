@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -659,7 +660,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF182A27)) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Text("🏡 异世界废土生活指南", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Black)
@@ -692,7 +693,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
-            Canvas(Modifier.weight(1f).fillMaxWidth().border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
+            Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
                 for (i in 0..12) drawLine(Color(0x22502F25), Offset(w * i / 12f, 0f), Offset(w * i / 12f, h), 1f)
