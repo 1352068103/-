@@ -146,12 +146,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val residents = survivalState.residents
     val nextResidentId = survivalState.nextResidentId
     var selectedResidentId by remember { mutableIntStateOf(1) }
-    var storyStage by remember { mutableIntStateOf(0) }
-    var activeStory by remember { mutableStateOf<SurvivorStoryEvent?>(null) }
+    val storyStage = survivalState.storyStage
+    val activeStory = survivalState.activeStory
     var storyChoice by remember { mutableIntStateOf(0) }
-    var rescuedStranger by remember { mutableStateOf(false) }
-    var trustScore by remember { mutableIntStateOf(0) }
-    var campMorale by remember { mutableIntStateOf(65) }
+    val rescuedStranger = survivalState.rescuedStranger
+    val trustScore = survivalState.trustScore
+    val campMorale = survivalState.campMorale
     var dormLevel by remember { mutableIntStateOf(0) }
     var farmLevel by remember { mutableIntStateOf(0) }
     var selectedCropType by remember { mutableStateOf(CropType.POTATO) }
@@ -181,11 +181,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
             campMorale = campMorale
         )
         colonyInventory = result.state.inventory
-        rescuedStranger = result.state.rescuedStranger
-        trustScore = result.state.trustScore
-        campMorale = result.state.campMorale
-        storyStage = result.state.storyStage
-        activeStory = result.state.activeStory
         result.message?.let { message = it }
     }
     val farmWorkers = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
@@ -312,7 +307,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             // The per-plot day gate prevents the 500ms loop from consuming water repeatedly.
             movedResidents.forEachIndexed { index, resident ->
                 if (farmLevel > 0 && resident.assignment == 0 && resident.onDuty && resident.hp >= 40 && !night && activeFarmPlots.isNotEmpty()) {
-                    val workerIndex = residents.take(index).count { it.assignment == 0 }
+                    val workerIndex = movedResidents.take(index).count { it.assignment == 0 }
                     val plotIndex = workerIndex % activeFarmPlots.size
                     val column = plotIndex % 3
                     val row = plotIndex / 3
@@ -439,14 +434,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
             )
             hp = supportResult.playerHp
             baseHp = supportResult.state.baseHp
-            campMorale = supportResult.state.campMorale
             zombies.clear()
             zombies.addAll(supportResult.state.zombies)
             supportResult.message?.let { message = it }
             // Story eligibility and chapter content are owned by the simulation.
-            survivalViewModel.advanceStory(day, night, elapsed, storyStage, activeStory)?.let {
-                activeStory = it
-            }
+            survivalViewModel.advanceStory(day, night, elapsed, storyStage, activeStory)
             val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
             val cleanup = survivalViewModel.cleanupDefeatedZombies(freeSlots)
             walls.removeAll { it.hp <= 0 }
@@ -647,7 +639,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         if (resident.level >= 5) { message = "${resident.name} 已达到 Lv.5！"; return }
         if (scrap < 10) { message = "训练需要 10 废铁。"; return }
         spendResource(ColonyItem.SCRAP, 10)
-        residents[index] = resident.copy(level = resident.level + 1, hp = (resident.hp + 10).coerceAtMost(100))
+        survivalViewModel.updateResident(resident.id) { it.copy(level = it.level + 1, hp = (it.hp + 10).coerceAtMost(100)) }
         message = "⭐ ${resident.name} 升至 Lv.${resident.level + 1}！"
     }
 
@@ -1180,7 +1172,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; survivalViewModel.resetResidents(); selectedResidentId = 1; storyStage = 0; activeStory = null; storyChoice = 0; rescuedStranger = false; trustScore = 0; campMorale = 65; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; survivalViewModel.resetClock(); searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; survivalViewModel.resetResidents(); selectedResidentId = 1; storyChoice = 0; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; survivalViewModel.resetClock(); searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
