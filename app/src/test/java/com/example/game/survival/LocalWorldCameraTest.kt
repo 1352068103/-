@@ -53,4 +53,14 @@ class LocalWorldCameraTest {
         assertEquals(8.0, LocalWorldCamera().zoomAt(1000.0, 0.0, 0.0, 100.0, 100.0).pixelsPerMeter, 0.0)
         assertEquals(0.08, LocalWorldCamera().zoomAt(0.001, 0.0, 0.0, 100.0, 100.0).pixelsPerMeter, 0.0)
     }
+    @Test fun panUsesRotatedScreenAxes() {
+        val camera = LocalWorldCamera(100.0, 200.0, 2.0, 90.0).panByPixels(20.0, 0.0)
+        assertEquals(100.0, camera.centerX, 0.0001)
+        assertEquals(190.0, camera.centerY, 0.0001)
+    }
+
+    @Test fun rotateAtNormalizesAnglesAcrossFullTurns() {
+        val camera = LocalWorldCamera(rotationDegrees = 170.0).rotateAt(30.0, 50.0, 50.0, 100.0, 100.0)
+        assertEquals(-160.0, camera.rotationDegrees, 0.0001)
+    }
 }
