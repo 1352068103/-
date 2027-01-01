@@ -32,6 +32,32 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun inventoryMutationsArePublishedThroughTheSingleStateSnapshot() {
+        val viewModel = SurvivalViewModel()
+        val initialWood = viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD]
+
+        viewModel.addResources(mapOf(com.example.game.ColonyItem.WOOD to 5))
+        assertEquals(initialWood + 5, viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD])
+
+        assertTrue(viewModel.spendResource(com.example.game.ColonyItem.WOOD, 3))
+        assertEquals(initialWood + 2, viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD])
+        assertFalse(viewModel.spendResource(com.example.game.ColonyItem.WOOD, 999))
+        assertEquals(initialWood + 2, viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD])
+    }
+
+    @Test
+    fun replacingInventoryUpdatesTheAuthoritativeSnapshot() {
+        val viewModel = SurvivalViewModel()
+        val replacement = com.example.game.ColonyInventory(
+            mapOf(com.example.game.ColonyItem.WOOD to 40)
+        )
+
+        viewModel.setInventory(replacement)
+
+        assertEquals(replacement, viewModel.state.value.inventory)
+    }
+
+    @Test
     fun resetResidentsRestoresInitialRosterAndStoryProgress() {
         val viewModel = SurvivalViewModel()
         viewModel.addResident(SurvivorResident(4, "测试居民", 2))
