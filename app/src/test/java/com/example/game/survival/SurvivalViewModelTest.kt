@@ -187,6 +187,46 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun resetRunRestoresEverySimulationFieldInOneSnapshot() {
+        val viewModel = SurvivalViewModel()
+        val inventory = com.example.game.ColonyInventory(
+            mapOf(com.example.game.ColonyItem.WOOD to 12)
+        )
+
+        viewModel.setPlayerPosition(0.8f, 0.9f)
+        viewModel.setPlayerHp(21)
+        viewModel.setBaseHp(34)
+        viewModel.setFoggy(true)
+        viewModel.setZombies(listOf(SurvivorZombie(0.3f, 0.4f)))
+        viewModel.addWall(SurvivorWall(0.2f, 0.3f, 0))
+        viewModel.addTurret(0.7f, 0.8f)
+        viewModel.removeLoot(viewModel.state.value.lootCrates.first())
+        viewModel.addResident(SurvivorResident(4, "测试居民", 2))
+        viewModel.setSelectedResidentId(4)
+        viewModel.setStoryChoice(1)
+        viewModel.setSelectedCropType(com.example.game.CropType.SOYBEAN)
+        viewModel.setSelectedKitchenRecipe(3)
+        viewModel.setFacilityLevels(dormLevel = 2, farmLevel = 2, workshopLevel = 1, cafeteriaLevel = 3)
+        viewModel.setCampMorale(10)
+        viewModel.setMessage("旧档案")
+        viewModel.addKills(9)
+        viewModel.markPlaceSearched("market")
+        viewModel.advanceClock()
+        viewModel.startConstruction(SurvivorConstruction(0.4f, 0.5f, 1))
+        viewModel.ensureFarmPlots(2)
+
+        viewModel.resetRun(inventory)
+
+        assertEquals(
+            SurvivalState(
+                inventory = inventory,
+                message = "新家园计划重新启动！欢迎所有世界的迷路居民！"
+            ),
+            viewModel.state.value
+        )
+    }
+
+    @Test
     fun resetResidentsRestoresInitialRosterAndStoryProgress() {
         val viewModel = SurvivalViewModel()
         viewModel.addResident(SurvivorResident(4, "测试居民", 2))
