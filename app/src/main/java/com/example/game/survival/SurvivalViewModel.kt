@@ -20,6 +20,13 @@ internal class SurvivalViewModel : ViewModel() {
         _state.value = _state.value.copy(residents = transform(_state.value.residents))
     }
 
+    fun addResident(resident: SurvivorResident) {
+        _state.value = _state.value.copy(
+            residents = _state.value.residents + resident,
+            nextResidentId = maxOf(_state.value.nextResidentId, resident.id + 1)
+        )
+    }
+
     fun updateResident(id: Int, transform: (SurvivorResident) -> SurvivorResident) {
         updateResidents { residents ->
             residents.map { resident -> if (resident.id == id) transform(resident) else resident }
