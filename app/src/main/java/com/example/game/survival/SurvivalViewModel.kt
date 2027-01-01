@@ -22,7 +22,18 @@ internal class SurvivalViewModel(
         return runCatching { WorldGeoPoint(latitude, longitude) }.getOrNull()
     }
 
-    private val _state = MutableStateFlow(SurvivalState(globalPlayerPosition = restoredGlobalPosition()))
+    private fun restoredTravelTarget(): WorldGeoPoint? {
+        val latitude = savedStateHandle.get<Double>(GLOBAL_TARGET_LATITUDE_KEY) ?: return null
+        val longitude = savedStateHandle.get<Double>(GLOBAL_TARGET_LONGITUDE_KEY) ?: return null
+        return runCatching { WorldGeoPoint(latitude, longitude) }.getOrNull()
+    }
+
+    private val _state = MutableStateFlow(
+        SurvivalState(
+            globalPlayerPosition = restoredGlobalPosition(),
+            globalTravelTarget = restoredTravelTarget()
+        )
+    )
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
     private fun snapshotInventory(inventory: ColonyInventory): ColonyInventory =
@@ -37,6 +48,31 @@ internal class SurvivalViewModel(
         savedStateHandle[GLOBAL_LATITUDE_KEY] = point.latitude
         savedStateHandle[GLOBAL_LONGITUDE_KEY] = point.longitude
         _state.value = _state.value.copy(globalPlayerPosition = point)
+    }
+
+    fun setGlobalTravelTarget(point: WorldGeoPoint) {
+        savedStateHandle[GLOBAL_TARGET_LATITUDE_KEY] = point.latitude
+        savedStateHandle[GLOBAL_TARGET_LONGITUDE_KEY] = point.longitude
+        _state.value = _state.value.copy(globalTravelTarget = point)
+    }
+
+    /** Advances global travel by real-world metres; reaching the target clears navigation. */
+    fun advanceGlobalTravel(distanceMeters: Double): Boolean {
+        require(distanceMeters >= 0.0) { "Travel distance cannot be negative" }
+        val current = _state.value
+        val start = current.globalPlayerPosition ?: return false
+        val target = current.globalTravelTarget ?: return false
+        val next = GlobalWorldGeometry.moveToward(start, target, distanceMeters)
+        val arrived = next == target
+        if (arrived) {
+            savedStateHandle.remove<Double>(GLOBAL_TARGET_LATITUDE_KEY)
+            savedStateHandle.remove<Double>(GLOBAL_TARGET_LONGITUDE_KEY)
+        }
+        _state.value = current.copy(
+            globalPlayerPosition = next,
+            globalTravelTarget = if (arrived) null else target
+        )
+        return true
     }
 
     fun setPlayerPosition(x: Float, y: Float) {
@@ -142,6 +178,8 @@ internal class SurvivalViewModel(
     fun resetRun(inventory: ColonyInventory) {
         savedStateHandle.remove<Double>(GLOBAL_LATITUDE_KEY)
         savedStateHandle.remove<Double>(GLOBAL_LONGITUDE_KEY)
+        savedStateHandle.remove<Double>(GLOBAL_TARGET_LATITUDE_KEY)
+        savedStateHandle.remove<Double>(GLOBAL_TARGET_LONGITUDE_KEY)
         _state.value = SurvivalState(
             inventory = snapshotInventory(inventory),
             message = "新家园计划重新启动！欢迎所有世界的迷路居民！"
@@ -563,5 +601,7 @@ internal class SurvivalViewModel(
     private companion object {
         const val GLOBAL_LATITUDE_KEY = "global_player_latitude"
         const val GLOBAL_LONGITUDE_KEY = "global_player_longitude"
+        const val GLOBAL_TARGET_LATITUDE_KEY = "global_travel_target_latitude"
+        const val GLOBAL_TARGET_LONGITUDE_KEY = "global_travel_target_longitude"
     }
 }

@@ -76,6 +76,31 @@ internal object GlobalWorldGeometry {
         )
     }
 
+    /** Move toward a destination along the shortest great-circle path, capped by real metres. */
+    fun moveToward(
+        start: WorldGeoPoint,
+        destination: WorldGeoPoint,
+        maxDistanceMeters: Double
+    ): WorldGeoPoint {
+        require(maxDistanceMeters >= 0.0) { "Travel distance cannot be negative" }
+        val remaining = distanceMeters(start, destination)
+        if (remaining <= maxDistanceMeters || remaining < 0.001) return destination
+        if (maxDistanceMeters == 0.0) return start
+
+        val lat1 = Math.toRadians(start.latitude)
+        val lat2 = Math.toRadians(destination.latitude)
+        val deltaLongitude = Math.toRadians(shortestLongitudeDelta(start.longitude, destination.longitude))
+        val bearing = atan2(
+            sin(deltaLongitude) * cos(lat2),
+            cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(deltaLongitude)
+        )
+        return moveMeters(
+            start,
+            eastMeters = sin(bearing) * maxDistanceMeters,
+            northMeters = cos(bearing) * maxDistanceMeters
+        )
+    }
+
     fun normalizeLongitude(longitude: Double): Double {
         val wrapped = ((longitude + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
         return if (wrapped == -180.0 && longitude > 0.0) 180.0 else wrapped

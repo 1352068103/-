@@ -23,6 +23,30 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun globalTravelAdvancesByRealMetersAndClearsReachedTarget() {
+        val start = WorldGeoPoint(0.0, 179.9)
+        val destination = WorldGeoPoint(0.0, -179.9)
+        val viewModel = SurvivalViewModel()
+        viewModel.setGlobalPlayerPosition(start)
+        viewModel.setGlobalTravelTarget(destination)
+
+        assertTrue(viewModel.advanceGlobalTravel(5_000.0))
+        val halfway = viewModel.state.value.globalPlayerPosition!!
+        assertEquals(5_000.0, GlobalWorldGeometry.distanceMeters(start, halfway), 0.2)
+        assertEquals(destination, viewModel.state.value.globalTravelTarget)
+
+        assertTrue(viewModel.advanceGlobalTravel(30_000.0))
+        assertEquals(destination, viewModel.state.value.globalPlayerPosition)
+        assertEquals(null, viewModel.state.value.globalTravelTarget)
+    }
+
+    @Test
+    fun globalTravelRequiresAPlayerPositionAndTarget() {
+        val viewModel = SurvivalViewModel()
+        assertFalse(viewModel.advanceGlobalTravel(100.0))
+    }
+
+    @Test
     fun globalWorldUsesRealSurfaceDistancesAndWrapsTheDateLine() {
         val equatorWest = WorldGeoPoint(0.0, 0.0)
         val equatorEast = WorldGeoPoint(0.0, 1.0)
