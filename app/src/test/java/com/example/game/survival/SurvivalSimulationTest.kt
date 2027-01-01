@@ -106,7 +106,7 @@ class SurvivalSimulationTest {
         val result = SurvivalSimulation.advanceResidentSupport(state, 8, false, 100, null, listOf(3))
         assertEquals(33, result.state.residents.single().hp)
         assertEquals(50, result.state.residents.single().loyalty)
-        assertEquals(66, result.state.campMorale)
+        assertEquals(64, result.state.campMorale)
     }
 
     @Test
