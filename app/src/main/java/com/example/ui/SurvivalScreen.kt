@@ -1466,3 +1466,5 @@ fun SurvivalScreen(onExit: () -> Unit) {
         }
     }
 }
+
+private fun cameraRotationLabel(camera: LocalWorldCamera?): String = "${camera?.rotationDegrees?.toInt() ?: 0}°"
