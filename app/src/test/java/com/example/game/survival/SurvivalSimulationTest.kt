@@ -48,6 +48,30 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun timedZombieSpawnPreservesNightAndDayKindThresholdsAndPositionBounds() {
+        val night = SurvivalSimulation.spawnZombie(
+            SurvivalState(),
+            day = 3,
+            isNight = true,
+            roll = SurvivalSimulation.ZombieSpawnRoll(30, -1f, false)
+        )
+        assertEquals(1, night.zombies.single().kind)
+        assertEquals(2.4f, night.zombies.single().hp, 0.0001f)
+        assertEquals(0.04f, night.zombies.single().x, 0.0001f)
+        assertEquals(0.97f, night.zombies.single().y, 0.0001f)
+
+        val day = SurvivalSimulation.spawnZombie(
+            SurvivalState(),
+            day = 1,
+            isNight = false,
+            roll = SurvivalSimulation.ZombieSpawnRoll(30, 0.5f, true)
+        )
+        assertEquals(0, day.zombies.single().kind)
+        assertEquals(3f, day.zombies.single().hp, 0.0001f)
+        assertEquals(0.03f, day.zombies.single().y, 0.0001f)
+    }
+
+    @Test
     fun nightHordeSpawnsExpectedEnemiesAndPreservesOriginalKindsAndHealth() {
         val initial = listOf(
             SurvivalSimulation.ZombieSpawnRoll(2, 0.2f, true),
