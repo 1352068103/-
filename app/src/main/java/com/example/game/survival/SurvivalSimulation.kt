@@ -196,7 +196,9 @@ internal object SurvivalSimulation {
         storyStage: Int,
         activeStory: SurvivorStoryEvent?
     ): TickResult {
-        if (activeStory != null || isNight || elapsed % 24 != 2) return TickResult(state)
+        if (activeStory != null || isNight || elapsed % 24 != 2) {
+            return TickResult(state.copy(storyStage = storyStage, activeStory = activeStory))
+        }
         val event = when {
             day >= 2 && storyStage == 0 -> SurvivorStoryEvent(
                 1, "今天又有新人掉下来了",
