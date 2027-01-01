@@ -48,6 +48,42 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun automaticConstructionReservesEightWoodAndUsesNextStableHomeSpot() {
+        val state = SurvivalState(
+            inventory = ColonyInventory(mapOf(ColonyItem.WOOD to 10)),
+            residents = listOf(SurvivorResident(7, "建筑师", 0))
+        )
+        val result = SurvivalSimulation.tryStartAutomaticConstruction(
+            state, state.inventory, state.residents
+        )
+        assertEquals(2, result.state.inventory[ColonyItem.WOOD])
+        assertEquals(SurvivorConstruction(0.12f, 0.42f, 7), result.state.construction)
+        assertEquals("🏗️ 建筑师开始规划新小屋！已预留 8 木材，施工中……", result.message)
+    }
+
+    @Test
+    fun automaticConstructionRequiresMaterialsAndAnAvailableHomeSlot() {
+        val noWood = SurvivalState(
+            inventory = ColonyInventory(),
+            residents = listOf(SurvivorResident(1, "居民", 0))
+        )
+        assertNull(SurvivalSimulation.tryStartAutomaticConstruction(
+            noWood, noWood.inventory, noWood.residents
+        ).state.construction)
+
+        val full = SurvivalState(
+            homes = List(6) { SurvivorHome(0.1f * it, 0.2f) },
+            inventory = ColonyInventory(mapOf(ColonyItem.WOOD to 20)),
+            residents = listOf(SurvivorResident(1, "居民", 0))
+        )
+        val result = SurvivalSimulation.tryStartAutomaticConstruction(
+            full, full.inventory, full.residents
+        )
+        assertNull(result.state.construction)
+        assertEquals(20, result.state.inventory[ColonyItem.WOOD])
+    }
+
+    @Test
     fun acceptingFirstStoryVisitorAddsResidentAndRaisesTrustAndMorale() {
         val event = SurvivorStoryEvent(1, "title", "text", "A", "B")
         val result = SurvivalSimulation.resolveStoryChoice(
