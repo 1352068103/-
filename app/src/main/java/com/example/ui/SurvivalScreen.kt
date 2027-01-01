@@ -401,6 +401,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             } else emptyList()
             val supportResult = survivalViewModel.advanceResidentSupport(
                 elapsed = elapsed,
+                isNight = night,
                 playerHp = hp,
                 nightInjury = nightInjury,
                 loyaltyRolls = loyaltyRolls

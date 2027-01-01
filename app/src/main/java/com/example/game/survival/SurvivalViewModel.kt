@@ -70,12 +70,13 @@ internal class SurvivalViewModel : ViewModel() {
 
     fun advanceResidentSupport(
         elapsed: Int,
+        isNight: Boolean,
         playerHp: Int,
         nightInjury: Pair<Int, Int>?,
         loyaltyRolls: List<Int>
     ): SurvivalSimulation.ResidentSupportResult {
         val next = SurvivalSimulation.advanceResidentSupport(
-            _state.value, elapsed, playerHp, nightInjury, loyaltyRolls
+            _state.value, elapsed, isNight, playerHp, nightInjury, loyaltyRolls
         )
         _state.value = next.state
         return next

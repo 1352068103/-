@@ -103,7 +103,7 @@ class SurvivalSimulationTest {
             campMorale = 65,
             residents = listOf(SurvivorResident(1, "林芽", 0, hp = 30, loyalty = 50, onDuty = true))
         )
-        val result = SurvivalSimulation.advanceResidentSupport(state, 8, 100, null, listOf(3))
+        val result = SurvivalSimulation.advanceResidentSupport(state, 8, false, 100, null, listOf(3))
         assertEquals(33, result.state.residents.single().hp)
         assertEquals(50, result.state.residents.single().loyalty)
         assertEquals(66, result.state.campMorale)
@@ -115,7 +115,7 @@ class SurvivalSimulationTest {
             isNight = true,
             residents = listOf(SurvivorResident(1, "林芽", 0, hp = 50))
         )
-        val result = SurvivalSimulation.advanceResidentSupport(state, 12, 100, 0 to 12, emptyList())
+        val result = SurvivalSimulation.advanceResidentSupport(state, 12, true, 100, 0 to 12, emptyList())
         assertEquals(38, result.state.residents.single().hp)
         assertEquals("🩸 夜袭波及了 林芽！需要安排休养。", result.message)
     }
@@ -132,7 +132,7 @@ class SurvivalSimulationTest {
             residents = residents,
             zombies = listOf(SurvivorZombie(0.55f, 0.5f, hp = 10f))
         )
-        val result = SurvivalSimulation.advanceResidentSupport(state, 6, 90, null, emptyList())
+        val result = SurvivalSimulation.advanceResidentSupport(state, 6, false, 90, null, emptyList())
         assertEquals(92, result.playerHp)
         assertEquals(90, result.state.baseHp)
         assertEquals(9.56f, result.state.zombies.single().hp, 0.0001f)
@@ -144,7 +144,7 @@ class SurvivalSimulationTest {
             baseHp = 90,
             residents = listOf(SurvivorResident(2, "工程师", 1, level = 2))
         )
-        val result = SurvivalSimulation.advanceResidentSupport(state, 8, 100, null, emptyList())
+        val result = SurvivalSimulation.advanceResidentSupport(state, 8, false, 100, null, emptyList())
         assertEquals(92, result.state.baseHp)
     }
 

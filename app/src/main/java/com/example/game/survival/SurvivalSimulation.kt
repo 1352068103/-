@@ -101,6 +101,7 @@ internal object SurvivalSimulation {
     internal fun advanceResidentSupport(
         state: SurvivalState,
         elapsed: Int,
+        isNight: Boolean,
         playerHp: Int,
         nightInjury: Pair<Int, Int>?,
         loyaltyRolls: List<Int>
@@ -120,7 +121,7 @@ internal object SurvivalSimulation {
             message = "🩸 夜袭波及了 ${victim.name}！需要安排休养。"
         }
 
-        if (!state.isNight && elapsed % 8 == 0) {
+        if (!isNight && elapsed % 8 == 0) {
             var loyaltyRollIndex = 0
             residents.indices.forEach { index ->
                 var resident = residents[index]
