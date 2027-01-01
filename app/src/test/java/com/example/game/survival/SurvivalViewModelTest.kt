@@ -58,6 +58,23 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun playerPositionIsPublishedAndMovementRespectsWorldBounds() {
+        val viewModel = SurvivalViewModel()
+
+        viewModel.movePlayer(0.06f, -0.06f)
+        assertEquals(0.56f, viewModel.state.value.playerX, 0.0001f)
+        assertEquals(0.49f, viewModel.state.value.playerY, 0.0001f)
+
+        viewModel.setPlayerPosition(2f, -1f)
+        assertEquals(0.95f, viewModel.state.value.playerX, 0.0001f)
+        assertEquals(0.08f, viewModel.state.value.playerY, 0.0001f)
+
+        viewModel.movePlayer(0.06f, 0.06f)
+        assertEquals(0.95f, viewModel.state.value.playerX, 0.0001f)
+        assertEquals(0.14f, viewModel.state.value.playerY, 0.0001f)
+    }
+
+    @Test
     fun playerAndBaseHealthArePublishedThroughTheSingleStateSnapshot() {
         val viewModel = SurvivalViewModel()
 
