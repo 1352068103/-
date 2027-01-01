@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,7 +37,6 @@ import com.example.game.survival.GlobalCountryGeometry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
-import kotlin.math.abs
 
 private data class EarthRing(val points: List<Pair<Double, Double>>)
 private data class EarthPolygon(val outer: EarthRing, val holes: List<EarthRing>)
@@ -166,29 +166,35 @@ internal fun GlobalEarthMap(
                     val y = (90.0 - latitude).toFloat() / 180f * worldHeight
                     drawLine(Color(0x334D91A5), Offset(0f, y), Offset(worldWidth, y), 1f)
                 }
-                data.rings.forEach { ring ->
-                    // Split rings at the antimeridian to avoid false chords across the map.
-                    var segment = ArrayList<Pair<Double, Double>>()
-                    val segments = ArrayList<List<Pair<Double, Double>>>()
-                    ring.points.forEach { point ->
-                        val previous = segment.lastOrNull()
-                        if (previous != null && abs(point.first - previous.first) > 180.0) {
-                            if (segment.size >= 3) segments += segment
-                            segment = ArrayList()
+                // Keep each polygon intact across the antimeridian. Rings are unwrapped
+                // before projection, holes use even-odd filling, and shifted copies let
+                // seam-crossing islands appear at both edges of the world map.
+                clipRect(0f, 0f, worldWidth, worldHeight) {
+                    data.countries.forEach { country ->
+                        country.polygons.forEach { polygon ->
+                            val outer = GlobalCountryGeometry.unwrapRing(polygon.outer.points)
+                            val alignedHoles = polygon.holes.map { hole ->
+                                GlobalCountryGeometry.alignRingTo(
+                                    outer,
+                                    GlobalCountryGeometry.unwrapRing(hole.points)
+                                )
+                            }
+                            val path = Path().apply { fillType = PathFillType.EvenOdd }
+                            (listOf(outer) + alignedHoles).forEach { points ->
+                                points.forEachIndexed { index, point ->
+                                    val x = ((point.first + 180.0) / 360.0 * worldWidth).toFloat()
+                                    val y = ((90.0 - point.second) / 180.0 * worldHeight).toFloat()
+                                    if (index == 0) moveTo(x, y) else lineTo(x, y)
+                                }
+                                close()
+                            }
+                            listOf(-worldWidth, 0f, worldWidth).forEach { offset ->
+                                withTransform({ translate(left = offset, top = 0f) }) {
+                                    drawPath(path, Color(0xFF78966A))
+                                    drawPath(path, Color(0xFFB6C69A), style = Stroke(width = 0.65f))
+                                }
+                            }
                         }
-                        segment += point
-                    }
-                    if (segment.size >= 3) segments += segment
-                    segments.forEach { points ->
-                        val path = Path()
-                        points.forEachIndexed { index, point ->
-                            val x = ((point.first + 180.0) / 360.0 * worldWidth).toFloat()
-                            val y = ((90.0 - point.second) / 180.0 * worldHeight).toFloat()
-                            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-                        path.close()
-                        drawPath(path, Color(0xFF78966A))
-                        drawPath(path, Color(0xFFB6C69A), style = Stroke(width = 0.65f))
                     }
                 }
                 // The global fog is a true geographic overlay. Clear only explored

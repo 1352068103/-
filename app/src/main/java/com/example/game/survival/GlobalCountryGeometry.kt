@@ -1,6 +1,7 @@
 package com.example.game.survival
 
 import kotlin.math.abs
+import kotlin.math.round
 
 /**
  * Point-in-country test for Natural Earth outer rings.
@@ -50,5 +51,33 @@ internal object GlobalCountryGeometry {
         while (delta > 180.0) delta -= 360.0
         while (delta < -180.0) delta += 360.0
         return delta
+    }
+    
+    /** Unwrap a ring so adjacent vertices follow the shortest longitude interval. */
+    fun unwrapRing(ring: List<Pair<Double, Double>>): List<Pair<Double, Double>> {
+        if (ring.isEmpty()) return emptyList()
+        val unwrapped = ArrayList<Pair<Double, Double>>(ring.size)
+        var previousLongitude = ring.first().first
+        unwrapped += ring.first()
+        ring.drop(1).forEach { point ->
+            var longitude = point.first
+            while (longitude - previousLongitude > 180.0) longitude -= 360.0
+            while (longitude - previousLongitude < -180.0) longitude += 360.0
+            unwrapped += longitude to point.second
+            previousLongitude = longitude
+        }
+        return unwrapped
+    }
+
+    /** Shift an unwrapped inner ring onto the same 360-degree world copy as its outer ring. */
+    fun alignRingTo(
+        referenceRing: List<Pair<Double, Double>>,
+        ring: List<Pair<Double, Double>>
+    ): List<Pair<Double, Double>> {
+        if (referenceRing.isEmpty() || ring.isEmpty()) return ring
+        val referenceCenter = (referenceRing.minOf { it.first } + referenceRing.maxOf { it.first }) / 2.0
+        val ringCenter = (ring.minOf { it.first } + ring.maxOf { it.first }) / 2.0
+        val shift = 360.0 * round((referenceCenter - ringCenter) / 360.0)
+        return ring.map { (longitude, latitude) -> longitude + shift to latitude }
     }
 }

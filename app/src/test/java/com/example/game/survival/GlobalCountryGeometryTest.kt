@@ -44,4 +44,26 @@ class GlobalCountryGeometryTest {
         assertFalse(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(5.0, 105.0), outer, listOf(hole)))
         assertFalse(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(12.0, 105.0), outer, listOf(hole)))
     }
+    
+    @Test fun antimeridianRingUnwrapsIntoShortContinuousShape() {
+        val ring = listOf(
+            179.0 to -16.0, -179.0 to -16.0, -179.0 to -18.0, 179.0 to -18.0, 179.0 to -16.0
+        )
+        val unwrapped = GlobalCountryGeometry.unwrapRing(ring)
+        assertTrue(unwrapped.zipWithNext().all { (a, b) -> kotlin.math.abs(b.first - a.first) <= 180.0 })
+        assertTrue(unwrapped.maxOf { it.first } - unwrapped.minOf { it.first } < 5.0)
+    }
+
+    @Test fun holeRingAlignsWithOuterRingAcrossAntimeridian() {
+        val outer = GlobalCountryGeometry.unwrapRing(
+            listOf(178.0 to -20.0, -178.0 to -20.0, -178.0 to -10.0, 178.0 to -10.0)
+        )
+        val hole = GlobalCountryGeometry.unwrapRing(
+            listOf(-179.0 to -18.0, -178.5 to -18.0, -178.5 to -17.0, -179.0 to -17.0)
+        )
+        val aligned = GlobalCountryGeometry.alignRingTo(outer, hole)
+        val outerCenter = (outer.minOf { it.first } + outer.maxOf { it.first }) / 2.0
+        val holeCenter = (aligned.minOf { it.first } + aligned.maxOf { it.first }) / 2.0
+        assertTrue(kotlin.math.abs(outerCenter - holeCenter) < 10.0)
+    }
 }
