@@ -332,10 +332,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     residentId = resident.id,
                     inventory = survivalViewModel.state.value.inventory,
                     workshopLevel = tickWorkshopLevel,
-                    enabled = resident.assignment == 1 && tickWorkshopLevel > 0 && resident.onDuty && resident.hp >= 40,
+                    enabled = resident.assignment == 1 && tickWorkshopLevel > 0,
                     night = tickNight,
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
-                    atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
+                    atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f,
+                    canWork = resident.onDuty && resident.hp >= 40
                 )
                 when (result.event) {
                     ResidentWorkshopEvent.MATERIALS_COLLECTED ->
