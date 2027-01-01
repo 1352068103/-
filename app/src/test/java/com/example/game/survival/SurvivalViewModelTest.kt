@@ -169,6 +169,24 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun facilityAndSelectionUpdatesArePublishedAndClamped() {
+        val viewModel = SurvivalViewModel()
+        viewModel.setFacilityLevels(dormLevel = 2, farmLevel = 1, workshopLevel = 3, cafeteriaLevel = 9)
+        viewModel.setSelectedResidentId(2)
+        viewModel.setStoryChoice(1)
+        viewModel.setSelectedCropType(com.example.game.CropType.SOYBEAN)
+        viewModel.setSelectedKitchenRecipe(4)
+        assertEquals(2, viewModel.state.value.dormLevel)
+        assertEquals(1, viewModel.state.value.farmLevel)
+        assertEquals(3, viewModel.state.value.workshopLevel)
+        assertEquals(3, viewModel.state.value.cafeteriaLevel)
+        assertEquals(2, viewModel.state.value.selectedResidentId)
+        assertEquals(1, viewModel.state.value.storyChoice)
+        assertEquals(com.example.game.CropType.SOYBEAN, viewModel.state.value.selectedCropType)
+        assertEquals(4, viewModel.state.value.selectedKitchenRecipe)
+    }
+
+    @Test
     fun resetResidentsRestoresInitialRosterAndStoryProgress() {
         val viewModel = SurvivalViewModel()
         viewModel.addResident(SurvivorResident(4, "测试居民", 2))
