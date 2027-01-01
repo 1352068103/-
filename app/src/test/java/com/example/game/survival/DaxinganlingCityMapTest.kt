@@ -24,4 +24,25 @@ class DaxinganlingCityMapTest {
         assertTrue(DaxinganlingCityMap.wrecks.isNotEmpty())
         assertTrue(DaxinganlingCityMap.forestBelts.isNotEmpty())
     }
+
+    @Test
+    fun preOutbreakCivilianDoorsPrioritizeWeatherOverForcedEntryResistance() {
+        val civilianBuildings = DaxinganlingCityMap.buildings.filter {
+            it.kind != DaxinganlingCityMap.BuildingKind.SHELTER &&
+                it.kind != DaxinganlingCityMap.BuildingKind.RUIN
+        }
+        assertTrue(civilianBuildings.isNotEmpty())
+        assertTrue(civilianBuildings.all { it.doorProfile.forcedEntryResistance <= 0.18f })
+        assertTrue(civilianBuildings.all { it.doorProfile.weatherProtection >= 0.60f })
+    }
+
+    @Test
+    fun industrialAndGlassEntrancesHaveDifferentProfiles() {
+        val hospital = DaxinganlingCityMap.buildings.first { it.id == "hospital-01" }
+        val warehouse = DaxinganlingCityMap.buildings.first { it.id == "warehouse-01" }
+        val shelter = DaxinganlingCityMap.buildings.first { it.id == "shelter-01" }
+        assertEquals(DaxinganlingCityMap.DoorProfile.GLASS_AUTOMATIC, hospital.doorProfile)
+        assertEquals(DaxinganlingCityMap.DoorProfile.INDUSTRIAL_WEATHER_GATE, warehouse.doorProfile)
+        assertTrue(shelter.doorProfile.forcedEntryResistance > warehouse.doorProfile.forcedEntryResistance)
+    }
 }
