@@ -57,7 +57,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
             "buildings_and_turrets_009.png",
             "buildings_and_turrets_010.png",
             "buildings_and_turrets_011.png",
-            "buildings_and_turrets_012.png"
+            "buildings_and_turrets_012.png",
+            "buildings_and_turrets_013.png",
+            "buildings_and_turrets_020.png"
         ).mapNotNull { file ->
             runCatching {
                 assetContext.assets.open("world/survival_art_pack_v2/sprites/buildings_and_turrets/$file")
@@ -751,33 +753,44 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val h = size.height
                 for (i in 0..12) drawLine(Color(0x22502F25), Offset(w * i / 12f, 0f), Offset(w * i / 12f, h), 1f)
                 for (i in 0..10) drawLine(Color(0x22502F25), Offset(0f, h * i / 10f), Offset(w, h * i / 10f), 1f)
+                // Draw transparent sprites inside their target box without distorting their native aspect ratio.
                 fun sprite(file: String, cx: Float, cy: Float, width: Float, height: Float) {
                     val bitmap = buildingSprites[file] ?: return
+                    val scale = minOf(width / bitmap.width, height / bitmap.height)
+                    val drawW = bitmap.width * scale
+                    val drawH = bitmap.height * scale
                     drawImage(
                         image = bitmap,
-                        dstOffset = IntOffset((w * cx - width / 2f).toInt(), (h * cy - height / 2f).toInt()),
-                        dstSize = IntSize(width.toInt(), height.toInt())
+                        dstOffset = IntOffset((w * cx - drawW / 2f).toInt(), (h * cy - drawH / 2f).toInt()),
+                        dstSize = IntSize(drawW.toInt().coerceAtLeast(1), drawH.toInt().coerceAtLeast(1))
                     )
                 }
                 // Main safehouse uses the full illustrated command-post sprite.
                 sprite("buildings_and_turrets_006.png", 0.5f, 0.49f, w * 0.34f, h * 0.31f)
                 drawRoundRect(Color(0xFF392B25), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
                 drawRoundRect(if (baseHp > 50) Color(0xFF8ED081) else Color(0xFFE56B5B), Offset(w * 0.40f, h * 0.265f), androidx.compose.ui.geometry.Size(w * 0.20f * baseHp / 100f, 7f), androidx.compose.ui.geometry.CornerRadius(4f))
-                // Built facilities use individual transparent sprites, not stretched sprite sheets.
-                fun hut(cx: Float, cy: Float, level: Int, file: String, width: Float = w * 0.19f, height: Float = h * 0.17f) {
+                fun levelMarker(cx: Float, cy: Float, level: Int, halfWidth: Float) {
                     if (level <= 0) return
-                    sprite(file, cx, cy, width, height)
-                    drawCircle(Color(0xFFFFE8A0), 2.5f + level, Offset(w * cx + width * 0.30f, h * cy - height * 0.34f))
-                    if (level > 1) drawCircle(Color(0xFF8ED081), 3f, Offset(w * cx - width * 0.30f, h * cy - height * 0.34f))
+                    drawCircle(Color(0xFFFFE8A0), 2.5f + level, Offset(w * cx + halfWidth, h * cy - 20f))
+                    if (level > 1) drawCircle(Color(0xFF8ED081), 3f, Offset(w * cx - halfWidth, h * cy - 20f))
                 }
-                hut(0.22f, 0.22f, dormLevel, "buildings_and_turrets_010.png")
-                // Farm keeps its crop rows, paired with the lookout sprite as a visible field outpost.
+                // No dedicated dormitory sprite exists in this pack: use a compact cabin illustration instead of a warehouse texture.
+                if (dormLevel > 0) {
+                    val x = w * 0.22f; val y = h * 0.22f
+                    drawRoundRect(Color(0xFFB88958), Offset(x - 27f, y - 13f), androidx.compose.ui.geometry.Size(54f, 36f), androidx.compose.ui.geometry.CornerRadius(5f))
+                    val roof = Path().apply { moveTo(x - 33f, y - 13f); lineTo(x, y - 37f); lineTo(x + 33f, y - 13f); close() }
+                    drawPath(roof, Color(0xFF704B39))
+                    drawRoundRect(Color(0xFF503B32), Offset(x - 6f, y + 2f), androidx.compose.ui.geometry.Size(12f, 21f), androidx.compose.ui.geometry.CornerRadius(3f))
+                    drawRoundRect(Color(0xFFFFD98A), Offset(x - 22f, y - 4f), androidx.compose.ui.geometry.Size(10f, 10f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    levelMarker(0.22f, 0.22f, dormLevel, 29f)
+                }
+                // The barn sprite belongs to the farm; crop rows remain visible in front of it.
                 if (farmLevel > 0) {
-                    sprite("buildings_and_turrets_007.png", 0.78f, 0.22f, w * 0.16f, h * 0.22f)
+                    sprite("buildings_and_turrets_010.png", 0.78f, 0.22f, w * 0.20f, h * 0.20f)
                     repeat(3) { n -> drawLine(Color(0xFF9ACB78), Offset(w * 0.78f - 18f + n * 18f, h * 0.22f + 23f), Offset(w * 0.78f - 18f + n * 18f, h * 0.22f + 34f), 3f) }
-                    drawCircle(Color(0xFFFFE8A0), 2.5f + farmLevel, Offset(w * 0.78f + 22f, h * 0.22f - 28f))
+                    levelMarker(0.78f, 0.22f, farmLevel, 30f)
                 }
-                // Crop atlas: rows are normal/giant/mutant, columns are seedling/growing/mature.
+                // Crop atlas: each row is a crop species; columns 1/2/3 are seedling, growing, and mature.
                 if (farmLevel > 0) {
                     val tileW = w * 0.105f
                     val tileH = h * 0.105f
@@ -835,8 +848,21 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         }
                     }
                 }
-                hut(0.22f, 0.84f, workshopLevel, "buildings_and_turrets_011.png")
-                hut(0.78f, 0.84f, cafeteriaLevel, "buildings_and_turrets_010.png", w * 0.17f, h * 0.15f)
+                if (workshopLevel > 0) {
+                    sprite("buildings_and_turrets_011.png", 0.22f, 0.84f, w * 0.19f, h * 0.17f)
+                    levelMarker(0.22f, 0.84f, workshopLevel, 28f)
+                }
+                // The asset pack has no kitchen/canteen sprite, so keep this facility distinct with a small cookhouse drawing.
+                if (cafeteriaLevel > 0) {
+                    val x = w * 0.78f; val y = h * 0.84f
+                    drawRoundRect(Color(0xFFD6B47C), Offset(x - 27f, y - 12f), androidx.compose.ui.geometry.Size(54f, 31f), androidx.compose.ui.geometry.CornerRadius(4f))
+                    val roof = Path().apply { moveTo(x - 32f, y - 12f); lineTo(x, y - 34f); lineTo(x + 32f, y - 12f); close() }
+                    drawPath(roof, Color(0xFF985C43))
+                    drawRoundRect(Color(0xFF704B39), Offset(x - 8f, y + 1f), androidx.compose.ui.geometry.Size(16f, 18f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    drawRoundRect(Color(0xFF9A9A8A), Offset(x + 16f, y - 35f), androidx.compose.ui.geometry.Size(8f, 22f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    drawCircle(Color(0xFFFFC857), 4f, Offset(x + 20f, y - 39f))
+                    levelMarker(0.78f, 0.84f, cafeteriaLevel, 29f)
+                }
                 // Shared stockpile pickup point for kitchen ingredient runs.
                 drawRoundRect(Color(0xFF795B3D), Offset(w * 0.50f - 10f, h * 0.70f - 7f), androidx.compose.ui.geometry.Size(20f, 14f), androidx.compose.ui.geometry.CornerRadius(2f))
                 drawLine(Color(0xFFE8C58A), Offset(w * 0.50f - 7f, h * 0.70f - 4f), Offset(w * 0.50f + 7f, h * 0.70f + 4f), 1.5f)
@@ -991,14 +1017,23 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
                 places.forEach { place ->
-                    drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
-                    drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
+                    if (place.id == "hospital") {
+                        // The hospital landmark uses the medical-tent asset, not a generic colored block.
+                        sprite("buildings_and_turrets_009.png", place.x, place.y, 54f, 42f)
+                    } else {
+                        drawRoundRect(place.tint, Offset(w * place.x - 17f, h * place.y - 13f), androidx.compose.ui.geometry.Size(34f, 26f), androidx.compose.ui.geometry.CornerRadius(5f))
+                        drawCircle(Color(0xFF26352C), 4f, Offset(w * place.x, h * place.y))
+                    }
                 }
                 lootCrates.forEach { crate ->
                     drawRoundRect(Color(0xFFFFD36E), Offset(w * crate.x - 8f, h * crate.y - 8f), androidx.compose.ui.geometry.Size(16f, 16f), androidx.compose.ui.geometry.CornerRadius(3f))
                 }
-                walls.forEach { drawRoundRect(Color(0xFFB88B54), Offset(w * it.x, h * it.y), androidx.compose.ui.geometry.Size(20f, 15f), androidx.compose.ui.geometry.CornerRadius(4f)) }
-                turretPositions.forEach { p -> drawCircle(Color(0xFFB9D7E8), 12f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))); drawCircle(Color(0xFF38566A), 5f, Offset(w * (p.x / 10000f), h * (p.y / 10000f))) }
+                walls.forEach { wall ->
+                    sprite("buildings_and_turrets_013.png", wall.x, wall.y, 34f, 27f)
+                }
+                turretPositions.forEach { position ->
+                    sprite("buildings_and_turrets_020.png", position.x / 10000f, position.y / 10000f, 42f, 42f)
+                }
                 zombies.forEach {
                     val bodyColor = when (it.kind) { 1 -> Color(0xFFFFB45C); 2 -> Color(0xFF777C83); else -> Color(0xFF9DBB78) }
                     val frame = (elapsed / 2) % 3
