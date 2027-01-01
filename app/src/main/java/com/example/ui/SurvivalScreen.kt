@@ -463,7 +463,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
         survivalViewModel.setMessage("点击地图选择炮塔位置（5 废铁）")
     }
     fun placeBuilding(x: Float, y: Float) {
-        if (buildMode == 0) { survivalViewModel.setMessage("先选择木墙或炮塔，再点击地图放置"); return }
+        if (buildMode == 0) {
+            if (!survivalViewModel.harvestResourceAt(x, y)) survivalViewModel.setMessage("点击树木砍伐，点击岩石采集；选择建造工具后可放置设施。")
+            return
+        }
         if (hypot(x - px, y - py) < 0.09f || walls.any { hypot(it.x - x, it.y - y) < 0.07f } || turretPositions.any { hypot(it.first - x, it.second - y) < 0.07f }) {
             survivalViewModel.setMessage("这里太挤了，换个位置！"); return
         }
@@ -748,13 +751,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
                 // Forest edge clusters and scattered harvestable-looking stones frame the settlement.
-                val trees = listOf(
-                    0.06f to 0.12f, 0.12f to 0.10f, 0.20f to 0.08f, 0.30f to 0.10f,
-                    0.73f to 0.09f, 0.82f to 0.11f, 0.94f to 0.10f, 0.97f to 0.25f,
-                    0.05f to 0.55f, 0.10f to 0.67f, 0.91f to 0.53f, 0.96f to 0.62f,
-                    0.08f to 0.88f, 0.17f to 0.91f, 0.83f to 0.90f, 0.93f to 0.86f
-                )
-                trees.forEachIndexed { index, (tx, ty) ->
+                val trees = survivalState.resourceNodes.filter { it.kind == SurvivalResourceKind.TREE }
+                trees.forEachIndexed { index, node ->
+                    val tx = node.x; val ty = node.y
                     if (!inPond(tx, ty) && !onTrail(tx, ty)) {
                         val x = w * tx; val y = h * ty
                         val crown = if (index % 3 == 0) Color(0xFF31583D) else Color(0xFF3C6541)
@@ -764,7 +763,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         drawCircle(Color(0xFF9BAE62), 2.5f, Offset(x + 5f, y - 8f))
                     }
                 }
-                listOf(0.28f to 0.73f, 0.70f to 0.69f, 0.34f to 0.30f, 0.89f to 0.39f).forEach { (rx, ry) ->
+                survivalState.resourceNodes.filter { it.kind == SurvivalResourceKind.ROCK }.forEach { node ->
+                    val rx = node.x; val ry = node.y
                     if (!inPond(rx, ry)) {
                         val x = w * rx; val y = h * ry
                         drawOval(Color(0x5530221B), Offset(x - 10f, y - 4f), androidx.compose.ui.geometry.Size(22f, 13f))

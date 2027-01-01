@@ -26,8 +26,11 @@ internal object SurvivalWorldTerrain {
         dx * dx + dy * dy < 1f
     }
 
-    fun isTree(x: Float, y: Float): Boolean =
-        trees.any { (tx, ty) -> kotlin.math.hypot((x - tx).toDouble(), (y - ty).toDouble()) < 0.035 }
+    fun isTree(x: Float, y: Float, clearedTrees: Set<Pair<Float, Float>> = emptySet()): Boolean =
+        trees.any { (tx, ty) ->
+            (tx to ty) !in clearedTrees &&
+                kotlin.math.hypot((x - tx).toDouble(), (y - ty).toDouble()) < 0.035
+        }
 
     fun isTrail(x: Float, y: Float): Boolean {
         val mainTrail = abs(y - (0.78f - 0.48f * x + 0.13f * kotlin.math.sin(x * 8f))) < 0.025f
@@ -35,6 +38,6 @@ internal object SurvivalWorldTerrain {
         return mainTrail || campTrail
     }
 
-    fun isWalkable(x: Float, y: Float): Boolean =
-        x in 0.05f..0.95f && y in 0.08f..0.92f && !isWater(x, y) && !isTree(x, y)
+    fun isWalkable(x: Float, y: Float, clearedTrees: Set<Pair<Float, Float>> = emptySet()): Boolean =
+        x in 0.05f..0.95f && y in 0.08f..0.92f && !isWater(x, y) && !isTree(x, y, clearedTrees)
 }

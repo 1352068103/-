@@ -37,10 +37,39 @@ internal class SurvivalViewModel : ViewModel() {
         val nextY = (current.playerY + dy).coerceIn(0.08f, 0.92f)
         // Block water and dense trees; allow axis sliding so diagonal movement does not snag.
         when {
-            SurvivalWorldTerrain.isWalkable(nextX, nextY) -> setPlayerPosition(nextX, nextY)
-            SurvivalWorldTerrain.isWalkable(nextX, current.playerY) -> setPlayerPosition(nextX, current.playerY)
-            SurvivalWorldTerrain.isWalkable(current.playerX, nextY) -> setPlayerPosition(current.playerX, nextY)
+            SurvivalWorldTerrain.isWalkable(nextX, nextY, current.clearedTrees) -> setPlayerPosition(nextX, nextY)
+            SurvivalWorldTerrain.isWalkable(nextX, current.playerY, current.clearedTrees) -> setPlayerPosition(nextX, current.playerY)
+            SurvivalWorldTerrain.isWalkable(current.playerX, nextY, current.clearedTrees) -> setPlayerPosition(current.playerX, nextY)
         }
+    }
+
+    /** Damage the nearest harvestable node at the tapped map coordinate. */
+    fun harvestResourceAt(x: Float, y: Float): Boolean {
+        val current = _state.value
+        val node = current.resourceNodes.minByOrNull { kotlin.math.hypot((it.x - x).toDouble(), (it.y - y).toDouble()) }
+            ?: return false
+        if (kotlin.math.hypot((node.x - x).toDouble(), (node.y - y).toDouble()) > 0.075) return false
+        val remainingHp = node.hp - 1
+        if (remainingHp > 0) {
+            _state.value = current.copy(
+                resourceNodes = current.resourceNodes.map { if (it.id == node.id) it.copy(hp = remainingHp) else it },
+                message = if (node.kind == SurvivalResourceKind.TREE) "砍伐中……还需要 ${remainingHp} 次！" else "敲击岩石……还需要 ${remainingHp} 次！"
+            )
+            return true
+        }
+        val drops = if (node.kind == SurvivalResourceKind.TREE) {
+            mapOf(com.example.game.ColonyItem.WOOD to 4)
+        } else {
+            mapOf(com.example.game.ColonyItem.STONE to 3)
+        }
+        val cleared = if (node.kind == SurvivalResourceKind.TREE) current.clearedTrees + (node.x to node.y) else current.clearedTrees
+        _state.value = current.copy(
+            inventory = snapshotInventory(current.inventory.add(drops)),
+            resourceNodes = current.resourceNodes.filterNot { it.id == node.id },
+            clearedTrees = cleared,
+            message = if (node.kind == SurvivalResourceKind.TREE) "🌲 树木砍倒了！获得木材 ×4" else "⛏️ 岩石采集完成！获得石头 ×3"
+        )
+        return true
     }
 
     fun setFoggy(value: Boolean) {

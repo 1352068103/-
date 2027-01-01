@@ -33,6 +33,36 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun tappingTreeAndRockHarvestsResourcesAfterRequiredHits() {
+        val viewModel = SurvivalViewModel()
+        val initialWood = viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD]
+        val initialStone = viewModel.state.value.inventory[com.example.game.ColonyItem.STONE]
+
+        assertTrue(viewModel.harvestResourceAt(0.06f, 0.12f))
+        assertTrue(viewModel.harvestResourceAt(0.06f, 0.12f))
+        assertTrue(viewModel.harvestResourceAt(0.06f, 0.12f))
+
+        assertEquals(initialWood + 4, viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD])
+        assertFalse(viewModel.state.value.resourceNodes.any { it.id == "tree_0" })
+        assertTrue(SurvivalWorldTerrain.isWalkable(0.06f, 0.12f, viewModel.state.value.clearedTrees))
+
+        assertTrue(viewModel.harvestResourceAt(0.28f, 0.73f))
+        assertTrue(viewModel.harvestResourceAt(0.28f, 0.73f))
+        assertEquals(initialStone + 3, viewModel.state.value.inventory[com.example.game.ColonyItem.STONE])
+        assertFalse(viewModel.state.value.resourceNodes.any { it.id == "rock_0" })
+    }
+
+    @Test
+    fun tappingFarFromResourceDoesNotChangeInventory() {
+        val viewModel = SurvivalViewModel()
+        val before = viewModel.state.value.inventory
+
+        assertFalse(viewModel.harvestResourceAt(0.50f, 0.50f))
+
+        assertEquals(before, viewModel.state.value.inventory)
+    }
+
+    @Test
     fun residentUpdatesArePublishedThroughTheSingleStateSnapshot() {
         val viewModel = SurvivalViewModel()
         val original = viewModel.state.value.residents.single { it.id == 1 }

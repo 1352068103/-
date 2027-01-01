@@ -24,6 +24,17 @@ internal data class SurvivorZombie(val x: Float, val y: Float, val hp: Float = 3
 internal data class SurvivorWall(val x: Float, val y: Float, val kind: Int, val hp: Int = 8)
 internal data class SurvivorLoot(val x: Float, val y: Float, val wood: Int, val scrap: Int, val ammo: Int, val medkits: Int = 0)
 internal data class SurvivorHome(val x: Float, val y: Float, val level: Int = 1)
+internal enum class SurvivalResourceKind { TREE, ROCK }
+internal data class SurvivalResourceNode(val id: String, val kind: SurvivalResourceKind, val x: Float, val y: Float, val hp: Int)
+
+private val startingResourceNodes = listOf(
+    0.06f to 0.12f, 0.12f to 0.10f, 0.20f to 0.08f, 0.30f to 0.10f,
+    0.73f to 0.09f, 0.82f to 0.11f, 0.94f to 0.10f, 0.97f to 0.25f,
+    0.05f to 0.55f, 0.10f to 0.67f, 0.91f to 0.53f, 0.96f to 0.62f,
+    0.08f to 0.88f, 0.17f to 0.91f, 0.83f to 0.90f, 0.93f to 0.86f
+).mapIndexed { index, (x, y) -> SurvivalResourceNode("tree_$index", SurvivalResourceKind.TREE, x, y, 3) } +
+    listOf(0.28f to 0.73f, 0.70f to 0.69f, 0.34f to 0.30f, 0.89f to 0.39f)
+        .mapIndexed { index, (x, y) -> SurvivalResourceNode("rock_$index", SurvivalResourceKind.ROCK, x, y, 2) }
 internal enum class ResidentWorkshopEvent { NONE, MATERIALS_COLLECTED, CRAFTED, MATERIALS_RETURNED }
 
 internal data class ResidentWorkshopOrder(
@@ -73,6 +84,8 @@ internal data class SurvivalState(
     val walls: List<SurvivorWall> = emptyList(),
     val turretPositions: List<Pair<Float, Float>> = emptyList(),
     val turretCount: Int = 0,
+    val resourceNodes: List<SurvivalResourceNode> = startingResourceNodes,
+    val clearedTrees: Set<Pair<Float, Float>> = emptySet(),
     val lootCrates: List<SurvivorLoot> = listOf(
         SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1),
         SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2),
