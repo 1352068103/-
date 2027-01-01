@@ -16,6 +16,32 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun resolveStoryChoice(
+        event: SurvivorStoryEvent,
+        choice: Int,
+        inventory: ColonyInventory,
+        residents: List<SurvivorResident>,
+        residentCapacity: Int,
+        nextResidentId: Int,
+        rescuedStranger: Boolean,
+        trustScore: Int,
+        campMorale: Int
+    ): SurvivalSimulation.TickResult {
+        val current = _state.value.copy(
+            inventory = inventory,
+            residents = residents,
+            nextResidentId = nextResidentId,
+            rescuedStranger = rescuedStranger,
+            trustScore = trustScore,
+            campMorale = campMorale
+        )
+        val result = SurvivalSimulation.resolveStoryChoice(
+            current, event, choice, residentCapacity
+        )
+        _state.value = result.state
+        return result
+    }
+
     fun advanceStory(
         day: Int,
         isNight: Boolean,
