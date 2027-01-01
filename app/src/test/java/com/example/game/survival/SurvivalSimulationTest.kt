@@ -48,6 +48,72 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun nightHordeSpawnsExpectedEnemiesAndPreservesOriginalKindsAndHealth() {
+        val initial = listOf(
+            SurvivalSimulation.ZombieSpawnRoll(2, 0.2f, true),
+            SurvivalSimulation.ZombieSpawnRoll(8, 0.4f, false)
+        )
+        val horde = listOf(
+            SurvivalSimulation.ZombieSpawnRoll(3, 0.6f, true),
+            SurvivalSimulation.ZombieSpawnRoll(50, 0.8f, false)
+        )
+        val result = SurvivalSimulation.resolveNightEvent(
+            state = SurvivalState(zombies = listOf(SurvivorZombie(0.1f, 0.1f))),
+            day = 6,
+            playerAlive = true,
+            eventRoll = 0,
+            initialZombieRolls = initial,
+            hordeZombieRolls = horde,
+            supplyDropRoll = null
+        )
+        assertEquals(5, result.state.zombies.size)
+        assertEquals(3, result.state.zombies[1].kind)
+        assertEquals(14f, result.state.zombies[1].hp, 0.0001f)
+        assertEquals(2, result.state.zombies[2].kind)
+        assertEquals(8f, result.state.zombies[2].hp, 0.0001f)
+        assertEquals("🚨 尸潮来袭！大量丧尸正在逼近！", result.message)
+        assertEquals(false, result.state.foggy)
+    }
+
+    @Test
+    fun nightFogClearsPreviousFogAndDoesNotSpawnExtraEnemies() {
+        val result = SurvivalSimulation.resolveNightEvent(
+            state = SurvivalState(foggy = true),
+            day = 3,
+            playerAlive = true,
+            eventRoll = 1,
+            initialZombieRolls = listOf(SurvivalSimulation.ZombieSpawnRoll(19, 0.5f, true)),
+            hordeZombieRolls = emptyList(),
+            supplyDropRoll = null
+        )
+        assertEquals(1, result.state.zombies.size)
+        assertEquals(2, result.state.zombies.single().kind)
+        assertEquals(true, result.state.foggy)
+        assertEquals("🌫️ 浓雾笼罩营地！视线变得模糊，注意四周！", result.message)
+    }
+
+    @Test
+    fun nightSupplyDropUsesClampedCoordinatesAndOptionalMedkit() {
+        val result = SurvivalSimulation.resolveNightEvent(
+            state = SurvivalState(),
+            day = 1,
+            playerAlive = false,
+            eventRoll = 2,
+            initialZombieRolls = emptyList(),
+            hordeZombieRolls = emptyList(),
+            supplyDropRoll = SurvivalSimulation.SupplyDropRoll(-1f, 2f, true)
+        )
+        val crate = result.state.lootCrates.last()
+        assertEquals(0.08f, crate.x, 0.0001f)
+        assertEquals(0.88f, crate.y, 0.0001f)
+        assertEquals(2, crate.wood)
+        assertEquals(3, crate.scrap)
+        assertEquals(5, crate.ammo)
+        assertEquals(1, crate.medkits)
+        assertEquals(0, result.state.zombies.size)
+    }
+
+    @Test
     fun workshopOrderIsStoredInSimulationStateAfterMaterialPickup() {
         val inventory = ColonyInventory(mapOf(ColonyItem.SCRAP to 4, ColonyItem.CLOTH to 1))
         val result = SurvivalSimulation.workWorkshop(
