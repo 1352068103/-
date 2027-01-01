@@ -8,6 +8,34 @@ import org.junit.Test
 internal class SurvivalViewModelTest {
 
     @Test
+    fun globalWorldUsesRealSurfaceDistancesAndWrapsTheDateLine() {
+        val equatorWest = WorldGeoPoint(0.0, 0.0)
+        val equatorEast = WorldGeoPoint(0.0, 1.0)
+        assertEquals(111_195.0, GlobalWorldGeometry.distanceMeters(equatorWest, equatorEast), 150.0)
+
+        val acrossDateLineA = WorldGeoPoint(0.0, 179.0)
+        val acrossDateLineB = WorldGeoPoint(0.0, -179.0)
+        assertEquals(222_390.0, GlobalWorldGeometry.distanceMeters(acrossDateLineA, acrossDateLineB), 300.0)
+
+        val moved = GlobalWorldGeometry.moveMeters(equatorWest, eastMeters = 1_000.0, northMeters = 0.0)
+        assertEquals(1_000.0, GlobalWorldGeometry.distanceMeters(equatorWest, moved), 0.1)
+    }
+
+    @Test
+    fun globalWorldChunkAddressCoversPolesAndWrapsLongitude() {
+        assertEquals(
+            WorldChunkAddress.from(WorldGeoPoint(12.345, 179.999)).latitudeBand,
+            WorldChunkAddress.from(WorldGeoPoint(12.345, -179.999)).latitudeBand
+        )
+        assertEquals(WorldChunkAddress.LATITUDE_BANDS - 1, WorldChunkAddress.from(WorldGeoPoint(90.0, 0.0)).latitudeBand)
+        assertEquals(0, WorldChunkAddress.from(WorldGeoPoint(-90.0, 0.0)).latitudeBand)
+        assertEquals(
+            WorldChunkAddress.wrapped(10, 0),
+            WorldChunkAddress.wrapped(10, WorldChunkAddress.LONGITUDE_BANDS)
+        )
+    }
+
+    @Test
     fun worldTerrainBlocksWaterAndTreeTrunksButAllowsGrassAndTrails() {
         assertFalse(SurvivalWorldTerrain.isWalkable(0.13f, 0.25f))
         assertFalse(SurvivalWorldTerrain.isWalkable(0.06f, 0.12f))
