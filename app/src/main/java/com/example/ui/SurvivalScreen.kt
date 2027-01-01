@@ -173,6 +173,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val walls = survivalState.walls
     val turretCount = survivalState.turretCount
     var buildMode by remember { mutableIntStateOf(0) }
+    var showGlobalMap by remember { mutableStateOf(false) }
     val turretPositions = survivalState.turretPositions
     val elapsed = survivalState.elapsedTicks
     var playerStep by remember { mutableIntStateOf(0) }
@@ -697,6 +698,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     }
                 }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { showGlobalMap = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (!showGlobalMap) Color(0xFF9B7545) else Color(0xFF53645B))) { Text("🏡 聚落地图") }
+                Button(onClick = { showGlobalMap = true; buildMode = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (showGlobalMap) Color(0xFF9B7545) else Color(0xFF53645B))) { Text("🌍 全球地球") }
+            }
+            if (showGlobalMap) {
+                GlobalEarthMap(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)))
+                Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
+            } else {
             Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
@@ -1109,6 +1118,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     coat = Color(0xFF343B4A), hair = Color(0xFF24232D),
                     walkPhase = if (playerStep % 2 == 0) -0.8f else 0.8f
                 )
+            }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Button(onClick = { move(0f, -0.06f) }) { Text("↑") }
