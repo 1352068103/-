@@ -1183,3 +1183,11 @@
 - GitHub Actions #497 编译失败，根因是 clipRect 扩展函数未导入，编译器报告 Unresolved reference 'clipRect'。
 - 在 GlobalEarthMap.kt 补充 androidx.compose.ui.graphics.drawscope.clipRect 导入；保留本轮跨日期变更线连续环绘制和 EvenOdd 内环填充实现。
 - 本次修复需由后续 Actions 完整验证；如仍有编译或测试失败，继续按实际日志修复。
+
+
+### 2027-01-02：全球地图 Path 作用域编译修复与几何缓存
+
+- Actions #498（run `53171219984`，提交 `33ca8c0`）失败，日志根因是全球地图构建国家轮廓时，`moveTo` 未解析；路径点遍历 lambda 不继承 `Path.apply` 接收者作用域。
+- 已将路径操作显式改为 `path.moveTo`、`path.lineTo` 和 `path.close`，确保在循环内部调用正确的 Path 实例。
+- 同时为每个不可变 EarthPolygon 增加延迟缓存：跨日期变更线展开后的外环和对齐后的内环只计算一次，后续 Canvas 重绘、缩放和拖动直接复用，避免每帧重复处理全球国家顶点。
+- 此次是编译修复与渲染性能优化；缓存不改变国家几何坐标和 EvenOdd 填充语义。新提交仍需 Actions 完整验证，尚未进行 Android 实机视觉验收。

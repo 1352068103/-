@@ -40,7 +40,20 @@ import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
 
 private data class EarthRing(val points: List<Pair<Double, Double>>)
-private data class EarthPolygon(val outer: EarthRing, val holes: List<EarthRing>)
+private data class EarthPolygon(val outer: EarthRing, val holes: List<EarthRing>) {
+    // GeoJSON geometry is immutable after loading, so unwrap once and reuse on every frame.
+    val unwrappedOuter: List<Pair<Double, Double>> by lazy {
+        GlobalCountryGeometry.unwrapRing(outer.points)
+    }
+    val alignedHoles: List<List<Pair<Double, Double>>> by lazy {
+        holes.map { hole ->
+            GlobalCountryGeometry.alignRingTo(
+                unwrappedOuter,
+                GlobalCountryGeometry.unwrapRing(hole.points)
+            )
+        }
+    }
+}
 private data class EarthCountry(val name: String, val iso3: String, val polygons: List<EarthPolygon>) {
     val rings: List<EarthRing> get() = polygons.flatMap { listOf(it.outer) + it.holes }
 }
@@ -173,21 +186,14 @@ internal fun GlobalEarthMap(
                 clipRect(0f, 0f, worldWidth, worldHeight) {
                     data.countries.forEach { country ->
                         country.polygons.forEach { polygon ->
-                            val outer = GlobalCountryGeometry.unwrapRing(polygon.outer.points)
-                            val alignedHoles = polygon.holes.map { hole ->
-                                GlobalCountryGeometry.alignRingTo(
-                                    outer,
-                                    GlobalCountryGeometry.unwrapRing(hole.points)
-                                )
-                            }
                             val path = Path().apply { fillType = PathFillType.EvenOdd }
-                            (listOf(outer) + alignedHoles).forEach { points ->
+                            (listOf(polygon.unwrappedOuter) + polygon.alignedHoles).forEach { points ->
                                 points.forEachIndexed { index, point ->
                                     val x = ((point.first + 180.0) / 360.0 * worldWidth).toFloat()
                                     val y = ((90.0 - point.second) / 180.0 * worldHeight).toFloat()
-                                    if (index == 0) moveTo(x, y) else lineTo(x, y)
+                                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
                                 }
-                                close()
+                                path.close()
                             }
                             listOf(-worldWidth, 0f, worldWidth).forEach { offset ->
                                 withTransform({ translate(left = offset, top = 0f) }) {
