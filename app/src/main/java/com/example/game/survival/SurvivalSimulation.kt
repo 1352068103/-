@@ -56,6 +56,31 @@ internal object SurvivalSimulation {
         val hasMedkit: Boolean
     )
 
+    /** Starts the next automatic resident home when the original dawn conditions are met. */
+    internal fun tryStartAutomaticConstruction(
+        state: SurvivalState,
+        inventory: ColonyInventory,
+        residents: List<SurvivorResident>
+    ): TickResult {
+        if (state.construction != null || state.homes.size >= 6) return TickResult(state.copy(inventory = inventory))
+        val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }
+            ?: return TickResult(state.copy(inventory = inventory))
+        val updatedInventory = inventory.consume(mapOf(ColonyItem.WOOD to 8))
+            ?: return TickResult(state.copy(inventory = inventory))
+        val spots = listOf(
+            0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f,
+            0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f
+        )
+        val (x, y) = spots[state.homes.size]
+        return TickResult(
+            state.copy(
+                inventory = updatedInventory,
+                construction = SurvivorConstruction(x, y, builder.id)
+            ),
+            "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……"
+        )
+    }
+
     /** Applies a selected story outcome without UI or Compose dependencies. */
     internal fun resolveStoryChoice(
         state: SurvivalState,
