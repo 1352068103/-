@@ -320,6 +320,32 @@ class SurvivalSimulationTest {
     }
 
     @Test
+    fun workshopOrderPausesForInjuredOrOffDutyResidentWithoutRefundingCargo() {
+        val order = ResidentWorkshopOrder(
+            ColonyEquipmentRecipes.BASIC_GEAR,
+            ColonyEquipmentRecipes.BASIC_GEAR.ingredients,
+            0.4f
+        )
+        val state = SurvivalState(workshopOrders = mapOf(9 to order))
+        val inventory = ColonyInventory(mapOf(ColonyItem.WOOD to 2))
+
+        val injured = SurvivalSimulation.workWorkshop(
+            state, 9, inventory, 1, true, false, false, true, canWork = false
+        )
+        val offDuty = SurvivalSimulation.workWorkshop(
+            state, 9, inventory, 1, true, false, false, true, canWork = false
+        )
+
+        assertEquals(order, injured.order)
+        assertEquals(order, injured.state.workshopOrders[9])
+        assertEquals(inventory, injured.inventory)
+        assertEquals(ResidentWorkshopEvent.NONE, injured.event)
+        assertEquals(order, offDuty.order)
+        assertEquals(inventory, offDuty.inventory)
+        assertEquals(0.4f, offDuty.order?.progress ?: -1f, 0.0001f)
+    }
+
+    @Test
     fun workshopCompletionStoresEquipmentAndRemovesOrder() {
         val order = ResidentWorkshopOrder(
             ColonyEquipmentRecipes.BASIC_GEAR,
