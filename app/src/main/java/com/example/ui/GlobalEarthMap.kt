@@ -38,15 +38,27 @@ import org.json.JSONObject
 import kotlin.math.abs
 
 private data class EarthRing(val points: List<Pair<Double, Double>>)
-private data class EarthMapData(val rings: List<EarthRing>) {
+private data class EarthCountry(val name: String, val iso3: String, val rings: List<EarthRing>)
+private data class EarthMapData(val countries: List<EarthCountry>) {
+    val rings: List<EarthRing> get() = countries.flatMap { it.rings }
+
+    fun countryAt(point: WorldGeoPoint): EarthCountry? =
+        countries.firstOrNull { country ->
+            country.rings.any { ring -> GlobalCountryGeometry.contains(point, ring.points) }
+        }
+
     companion object {
         fun load(context: Context): EarthMapData {
             val json = context.assets.open("world/earth/countries-110m.geojson")
                 .bufferedReader().use { it.readText() }
             val features = JSONObject(json).getJSONArray("features")
-            val rings = ArrayList<EarthRing>()
+            val countries = ArrayList<EarthCountry>()
             for (featureIndex in 0 until features.length()) {
-                val geometry = features.getJSONObject(featureIndex).optJSONObject("geometry") ?: continue
+                val feature = features.getJSONObject(featureIndex)
+                val properties = feature.optJSONObject("properties") ?: continue
+                val name = properties.optString("name").takeIf { it.isNotBlank() } ?: continue
+                val iso3 = properties.optString("ISO3166-1-Alpha-3")
+                val geometry = feature.optJSONObject("geometry") ?: continue
                 val type = geometry.optString("type")
                 val polygons = when (type) {
                     "Polygon" -> listOf(geometry.getJSONArray("coordinates"))
@@ -56,6 +68,7 @@ private data class EarthMapData(val rings: List<EarthRing>) {
                     }
                     else -> emptyList()
                 }
+                val rings = ArrayList<EarthRing>()
                 for (polygon in polygons) {
                     if (polygon.length() == 0) continue
                     val outer = polygon.getJSONArray(0)
@@ -66,8 +79,9 @@ private data class EarthMapData(val rings: List<EarthRing>) {
                     }
                     if (points.size >= 3) rings += EarthRing(points)
                 }
+                if (rings.isNotEmpty()) countries += EarthCountry(name, iso3, rings)
             }
-            return EarthMapData(rings)
+            return EarthMapData(countries)
         }
     }
 }
@@ -266,9 +280,14 @@ internal fun GlobalEarthMap(
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
             ) {
+                val country = map?.countryAt(point)
                 Text(
                     text = "经度 " + "%.4f".format(point.longitude) + "°  纬度 " + "%.4f".format(point.latitude) + "°",
                     color = Color.White
+                )
+                Text(
+                    text = country?.let { "所在国家/地区：${it.name} (${it.iso3})" } ?: "所在区域：海洋 / 未识别区域",
+                    color = Color(0xFFD8E8E8)
                 )
                 Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                     Button(onClick = { onPlayerLocationSelected(point); selectedPoint = null }) {
