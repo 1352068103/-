@@ -7,6 +7,24 @@ import kotlin.math.abs
  * Coordinates are normalized to the map canvas (0f..1f).
  */
 internal object SurvivalWorldTerrain {
+    enum class Biome(val displayName: String) {
+        FOREST("🌲 森林"), PLAINS("🌿 草原"), DESERT("🏜️ 荒漠"),
+        SNOW("❄️ 雪原"), SWAMP("🐸 沼泽")
+    }
+
+    /** Deterministic biome bands with a safe grassland hub around the settlement. */
+    fun biomeAt(x: Float, y: Float): Biome {
+        val dx = x - 0.5f
+        val dy = y - 0.55f
+        if (dx * dx + dy * dy < 0.13f * 0.13f) return Biome.PLAINS
+        return when {
+            x < 0.46f && y < 0.52f -> Biome.FOREST
+            x >= 0.54f && y < 0.52f -> Biome.SNOW
+            x < 0.46f && y >= 0.52f -> Biome.SWAMP
+            else -> Biome.DESERT
+        }
+    }
+
     const val FOG_COLUMNS = 24
     const val FOG_ROWS = 16
     const val VISION_RADIUS = 3.25f
