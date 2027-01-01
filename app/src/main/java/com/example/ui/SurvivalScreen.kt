@@ -714,59 +714,102 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 )
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
+            Text("📍 ${DaxinganlingCityMap.NAME} · ${DaxinganlingCityMap.SETTING} · 城区街道 / 住宅 / 商业 / 医疗 / 林业工业", color = Color(0xFFE2D9BE), fontWeight = FontWeight.Bold)
             Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
-                // Procedural wilderness tilemap: a readable top-down survival world, not an empty green panel.
-                val cell = 34f
-                val cols = (w / cell).toInt() + 1
-                val rows = (h / cell).toInt() + 1
-                fun noise(x: Int, y: Int, salt: Int = 0): Float {
-                    val n = kotlin.math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453
-                    return (n - kotlin.math.floor(n)).toFloat()
+                // Greater Khingan city ground: worn asphalt, surviving blocks and forest fringe.
+                drawRect(Color(0xFF65704F), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
+                DaxinganlingCityMap.districts.forEachIndexed { index, district ->
+                    val tint = if (index % 2 == 0) Color(0xFF74785A) else Color(0xFF6D7657)
+                    drawRoundRect(
+                        tint.copy(alpha = 0.42f),
+                        Offset(w * district.x, h * district.y),
+                        androidx.compose.ui.geometry.Size(w * district.width, h * district.height),
+                        androidx.compose.ui.geometry.CornerRadius(9f)
+                    )
                 }
-                fun inPond(x: Float, y: Float): Boolean {
-                    val ponds = listOf(0.13f to 0.25f, 0.86f to 0.72f, 0.91f to 0.18f)
-                    return ponds.any { (px, py) ->
-                        val dx = (x - px) / 0.105f
-                        val dy = (y - py) / 0.13f
-                        dx * dx + dy * dy < 1f
+                // Small grass scars and concrete yards keep the blocks from reading as flat color panels.
+                for (i in 0 until 46) {
+                    val x = w * (((i * 37) % 97) / 100f)
+                    val y = h * (((i * 53 + 11) % 97) / 100f)
+                    drawCircle(Color(0xFF879064).copy(alpha = 0.28f), 1.5f + (i % 3), Offset(x, y))
+                }
+                DaxinganlingCityMap.roads.forEach { road ->
+                    val points = road.points.map { Offset(w * it.first, h * it.second) }
+                    val roadPath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                    }
+                    val roadWidth = when (road.kind) {
+                        DaxinganlingCityMap.RoadKind.ARTERIAL -> h * 0.052f
+                        DaxinganlingCityMap.RoadKind.STREET -> h * 0.034f
+                        DaxinganlingCityMap.RoadKind.SERVICE -> h * 0.022f
+                    }
+                    drawPath(roadPath, Color(0xFF9B927B), style = androidx.compose.ui.graphics.drawscope.Stroke(roadWidth + 4f))
+                    drawPath(roadPath, Color(0xFF454B4A), style = androidx.compose.ui.graphics.drawscope.Stroke(roadWidth))
+                    if (road.kind == DaxinganlingCityMap.RoadKind.ARTERIAL) {
+                        points.zipWithNext().forEach { (a, b) ->
+                            val dx = b.x - a.x
+                            val dy = b.y - a.y
+                            repeat(4) { dash ->
+                                val t = (dash + 0.25f) / 4.5f
+                                val t2 = t + 0.075f
+                                drawLine(
+                                    Color(0xFFB9B39B).copy(alpha = 0.72f),
+                                    Offset(a.x + dx * t, a.y + dy * t),
+                                    Offset(a.x + dx * t2, a.y + dy * t2),
+                                    1.4f
+                                )
+                            }
+                        }
                     }
                 }
-                fun onTrail(x: Float, y: Float): Boolean {
-                    val mainTrail = kotlin.math.abs(y - (0.78f - 0.48f * x + 0.13f * kotlin.math.sin(x * 8f))) < 0.025f
-                    val campTrail = kotlin.math.abs(x - 0.5f) < 0.025f && y in 0.55f..0.91f
-                    return mainTrail || campTrail
+                // Building footprints: damage remains visible after ten years, but the city is not swallowed by forest.
+                DaxinganlingCityMap.buildings.filter { it.kind != DaxinganlingCityMap.BuildingKind.SHELTER }.forEach { building ->
+                    val bw = w * building.width
+                    val bh = h * building.height
+                    val left = w * building.x - bw / 2f
+                    val top = h * building.y - bh / 2f
+                    val shell = when (building.kind) {
+                        DaxinganlingCityMap.BuildingKind.RESIDENTIAL -> Color(0xFF9A8D78)
+                        DaxinganlingCityMap.BuildingKind.SHOP -> Color(0xFFB18B67)
+                        DaxinganlingCityMap.BuildingKind.PUBLIC -> Color(0xFF9A9D8C)
+                        DaxinganlingCityMap.BuildingKind.INDUSTRIAL -> Color(0xFF777C76)
+                        DaxinganlingCityMap.BuildingKind.RUIN -> Color(0xFF5B5B55)
+                        DaxinganlingCityMap.BuildingKind.SHELTER -> Color(0xFF8D7658)
+                    }
+                    drawRoundRect(Color(0x55302720), Offset(left + 2f, top + 3f), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(3f))
+                    drawRoundRect(shell, Offset(left, top), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(3f))
+                    val roof = if (building.damage > 0.72f) Color(0xFF4E514D) else Color(0xFF555D5A)
+                    drawRoundRect(roof, Offset(left + 2f, top + 2f), androidx.compose.ui.geometry.Size(bw - 4f, bh - 4f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    if (building.damage < 0.78f) {
+                        drawLine(Color(0xFFB6A78B), Offset(left + 5f, top + bh * 0.35f), Offset(left + bw - 5f, top + bh * 0.35f), 1.2f)
+                        drawLine(Color(0xFFB6A78B), Offset(left + 5f, top + bh * 0.68f), Offset(left + bw - 5f, top + bh * 0.68f), 1.2f)
+                    } else {
+                        drawLine(Color(0xFF2E3431), Offset(left + bw * 0.18f, top + bh * 0.18f), Offset(left + bw * 0.78f, top + bh * 0.78f), 2f)
+                        drawLine(Color(0xFF2E3431), Offset(left + bw * 0.78f, top + bh * 0.18f), Offset(left + bw * 0.42f, top + bh * 0.63f), 1.5f)
+                    }
+                    drawRect(Color(0xFF2B302E), Offset(left + bw * 0.42f, top + bh - 5f), androidx.compose.ui.geometry.Size(bw * 0.16f, 5f))
+                    if (building.damage > 0.82f) {
+                        drawCircle(Color(0xFF77766B), 2.5f, Offset(left - 2f, top + bh + 2f))
+                        drawCircle(Color(0xFF77766B), 3f, Offset(left + bw + 3f, top + bh - 1f))
+                    }
                 }
-                for (gy in 0..rows) for (gx in 0..cols) {
-                    val left = gx * cell
-                    val top = gy * cell
-                    val cx = (left + cell * 0.5f) / w
-                    val cy = (top + cell * 0.5f) / h
-                    val n = noise(gx, gy)
-                    val pond = inPond(cx, cy)
-                    val trail = !pond && onTrail(cx, cy)
-                    val grass = when ((n * 5f).toInt()) {
-                        0 -> Color(0xFF526F48)
-                        1 -> Color(0xFF58764B)
-                        2 -> Color(0xFF5D794E)
-                        3 -> Color(0xFF627D50)
-                        else -> Color(0xFF55734A)
-                    }
-                    val tile = when {
-                        pond -> if (n > 0.55f) Color(0xFF477E83) else Color(0xFF3E7279)
-                        trail -> if (n > 0.5f) Color(0xFF9B805B) else Color(0xFF8B7252)
-                        else -> grass
-                    }
-                    drawRect(tile, Offset(left, top), androidx.compose.ui.geometry.Size(cell + 1f, cell + 1f))
-                    if (pond) {
-                        drawLine(Color(0x557FC4C5), Offset(left + cell * 0.18f, top + cell * 0.35f), Offset(left + cell * 0.72f, top + cell * 0.35f), 2f)
-                        if (n > 0.62f) drawCircle(Color(0xFF9BCB83), 3f, Offset(left + cell * 0.72f, top + cell * 0.7f))
-                    } else if (trail) {
-                        drawCircle(Color(0x5570543B), 2f, Offset(left + cell * n, top + cell * noise(gx, gy, 2)))
-                    } else if (n > 0.79f) {
-                        drawCircle(Color(0xFF78965A), 2.2f, Offset(left + cell * noise(gx, gy, 3), top + cell * noise(gx, gy, 4)))
-                    }
+                // Abandoned vehicles and edge-of-town conifers give the map its northern forest-city character.
+                DaxinganlingCityMap.wrecks.forEachIndexed { index, point ->
+                    val x = w * point.first
+                    val y = h * point.second
+                    drawRoundRect(Color(0xFF252B2C), Offset(x - 8f, y - 4f), androidx.compose.ui.geometry.Size(17f, 9f), androidx.compose.ui.geometry.CornerRadius(3f))
+                    drawRoundRect(if (index % 2 == 0) Color(0xFF7C6552) else Color(0xFF65716B), Offset(x - 6f, y - 3f), androidx.compose.ui.geometry.Size(13f, 6f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    drawLine(Color(0xFF353B3A), Offset(x - 3f, y - 3f), Offset(x + 3f, y + 3f), 1.2f)
+                }
+                DaxinganlingCityMap.forestBelts.forEachIndexed { index, point ->
+                    val x = w * point.first
+                    val y = h * point.second
+                    drawCircle(Color(0x5530221B), 10f, Offset(x + 2f, y + 5f))
+                    drawCircle(if (index % 2 == 0) Color(0xFF294B38) else Color(0xFF35583D), 10f, Offset(x, y))
+                    drawCircle(Color(0xFF65814B), 5f, Offset(x - 3f, y - 4f))
                 }
                 // Forest edge clusters and scattered harvestable-looking stones frame the settlement.
                 val trees = survivalState.resourceNodes.filter { it.kind == SurvivalResourceKind.TREE }
