@@ -126,8 +126,10 @@ internal object GlobalMapProjection {
         val worldHeight = worldWidth / 2.0
         val left = (viewportWidth - worldWidth) / 2.0
         val top = (viewportHeight - worldHeight) / 2.0
-        val minX = viewportWidth - left - worldWidth * zoom
-        val minY = viewportHeight - top - worldHeight * zoom
-        return panX.coerceIn(minX, -left) to panY.coerceIn(minY, -top)
+        val minX = min(0.0, viewportWidth - left - worldWidth * zoom)
+        val maxX = max(0.0, -left)
+        val minY = min(0.0, viewportHeight - top - worldHeight * zoom)
+        val maxY = max(0.0, -top)
+        return panX.coerceIn(minX, maxX) to panY.coerceIn(minY, maxY)
     }
 }

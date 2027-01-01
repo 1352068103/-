@@ -24,6 +24,10 @@ internal class SurvivalViewModel : ViewModel() {
         products = recipe.products.toMap()
     )
 
+    fun setGlobalPlayerPosition(point: WorldGeoPoint) {
+        _state.value = _state.value.copy(globalPlayerPosition = point)
+    }
+
     fun setPlayerPosition(x: Float, y: Float) {
         val current = _state.value
         val nextX = x.coerceIn(0.05f, 0.95f)

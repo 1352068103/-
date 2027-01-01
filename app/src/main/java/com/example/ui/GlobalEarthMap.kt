@@ -72,7 +72,11 @@ private data class EarthMapData(val rings: List<EarthRing>) {
  * equirectangular overview is for navigation only, not a distance ruler.
  */
 @Composable
-fun GlobalEarthMap(modifier: Modifier = Modifier) {
+fun GlobalEarthMap(
+    modifier: Modifier = Modifier,
+    playerLocation: WorldGeoPoint? = null,
+    onPlayerLocationSelected: (WorldGeoPoint) -> Unit = {}
+) {
     val context = LocalContext.current
     val map = remember(context) { runCatching { EarthMapData.load(context) }.getOrNull() }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -150,6 +154,24 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
                     }
                 }
             }
+            playerLocation?.let { point ->
+                GlobalMapProjection.geoToScreen(
+                    point, size.width.toDouble(), size.height.toDouble(),
+                    zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble()
+                )?.let { position ->
+                    drawCircle(Color(0xFFFFD54F), radius = 7f, center = Offset(position.first.toFloat(), position.second.toFloat()))
+                    drawCircle(Color(0xFF352719), radius = 7f, center = Offset(position.first.toFloat(), position.second.toFloat()), style = Stroke(width = 2f))
+                }
+            }
+            selectedPoint?.let { point ->
+                GlobalMapProjection.geoToScreen(
+                    point, size.width.toDouble(), size.height.toDouble(),
+                    zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble()
+                )?.let { position ->
+                    drawCircle(Color(0xFF80DEEA), radius = 6f, center = Offset(position.first.toFloat(), position.second.toFloat()))
+                    drawCircle(Color.White, radius = 6f, center = Offset(position.first.toFloat(), position.second.toFloat()), style = Stroke(width = 2f))
+                }
+            }
         }
         Row(
             modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
@@ -163,11 +185,18 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
             ) { Text("重置视角") }
         }
         selectedPoint?.let { point ->
-            Text(
-                text = "经度 " + "%.4f".format(point.longitude) + "°  纬度 " + "%.4f".format(point.latitude) + "°",
+            Row(
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(8.dp),
-                color = Color.White
-            )
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "经度 " + "%.4f".format(point.longitude) + "°  纬度 " + "%.4f".format(point.latitude) + "°",
+                    color = Color.White
+                )
+                Button(onClick = { onPlayerLocationSelected(point); selectedPoint = null }) {
+                    Text("设为玩家位置")
+                }
+            }
         }
     }
 }

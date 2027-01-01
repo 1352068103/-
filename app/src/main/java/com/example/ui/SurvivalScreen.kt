@@ -703,7 +703,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 Button(onClick = { showGlobalMap = true; buildMode = 0 }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (showGlobalMap) Color(0xFF9B7545) else Color(0xFF53645B))) { Text("🌍 全球地球") }
             }
             if (showGlobalMap) {
-                GlobalEarthMap(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)))
+                GlobalEarthMap(
+                    modifier = Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)),
+                    playerLocation = survivalState.globalPlayerPosition,
+                    onPlayerLocationSelected = survivalViewModel::setGlobalPlayerPosition
+                )
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {
             Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {

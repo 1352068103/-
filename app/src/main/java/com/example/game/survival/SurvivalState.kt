@@ -56,6 +56,7 @@ internal data class ResidentKitchenOrder(
 internal data class SurvivalState(
     val playerX: Float = 0.5f,
     val playerY: Float = 0.55f,
+    val globalPlayerPosition: WorldGeoPoint? = null,
     val playerHp: Int = 100,
     val baseHp: Int = 100,
     val inventory: ColonyInventory = ColonyInventory(

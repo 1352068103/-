@@ -43,6 +43,15 @@ class GlobalMapProjectionTest {
         assertEquals(-500.0, clamped.second, 1e-9)
     }
 
+    @Test fun portraitViewportPanClampDoesNotInvertBounds() {
+        val clamped = GlobalMapProjection.clampPan(727.0, 300.0, 1.0, 500.0, -500.0)
+        assertEquals(0.0, clamped.first, 1e-9)
+        assertEquals(0.0, clamped.second, 1e-9)
+        val zoomed = GlobalMapProjection.clampPan(727.0, 300.0, 2.0, 500.0, -500.0)
+        assertEquals(0.0, zoomed.first, 1e-9)
+        assertEquals(-300.0, zoomed.second, 1e-9)
+    }
+
     @Test fun invalidViewportOrZoomIsRejected() {
         assertNull(GlobalMapProjection.geoToScreen(WorldGeoPoint(0.0, 0.0), 0.0, 500.0))
         assertNull(GlobalMapProjection.geoToScreen(WorldGeoPoint(0.0, 0.0), 1000.0, 500.0, 0.0))
