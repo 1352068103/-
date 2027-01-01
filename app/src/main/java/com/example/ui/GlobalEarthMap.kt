@@ -21,12 +21,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import com.example.game.survival.WorldGeoPoint
 import com.example.game.survival.GlobalMapProjection
+import com.example.game.survival.WorldChunkAddress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
@@ -75,6 +79,7 @@ private data class EarthMapData(val rings: List<EarthRing>) {
 internal fun GlobalEarthMap(
     modifier: Modifier = Modifier,
     playerLocation: WorldGeoPoint? = null,
+    exploredChunks: Set<WorldChunkAddress> = emptySet(),
     onPlayerLocationSelected: (WorldGeoPoint) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -85,7 +90,7 @@ internal fun GlobalEarthMap(
 
     Box(modifier) {
         Canvas(
-            Modifier.fillMaxSize().pointerInput(Unit) {
+            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.pointerInput(Unit) {
                 detectTransformGestures { centroid, panChange, zoomChange, _ ->
                     val nextZoom = (zoom * zoomChange).coerceIn(1f, 12f)
                     val ratio = nextZoom / zoom
@@ -151,6 +156,42 @@ internal fun GlobalEarthMap(
                         path.close()
                         drawPath(path, Color(0xFF78966A))
                         drawPath(path, Color(0xFFB6C69A), style = Stroke(width = 0.65f))
+                    }
+                }
+                // The global fog is a true geographic overlay. Clear only explored
+                // chunk runs from an offscreen layer, keeping the mask aligned at every zoom.
+                if (playerLocation != null) {
+                    drawRect(Color(0xE6000812))
+                    val rows = exploredChunks.groupBy { it.latitudeBand }
+                    rows.forEach { (latitudeBand, chunks) ->
+                        val longitudes = chunks.map { it.longitudeBand }.distinct().sorted()
+                        if (longitudes.isEmpty()) return@forEach
+                        var runStart = longitudes.first()
+                        var runEnd = runStart
+                        fun clearRun(start: Int, end: Int) {
+                            val left = worldWidth * start / WorldChunkAddress.LONGITUDE_BANDS
+                            val right = worldWidth * (end + 1) / WorldChunkAddress.LONGITUDE_BANDS
+                            val top = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - latitudeBand - 1) /
+                                WorldChunkAddress.LATITUDE_BANDS
+                            val bottom = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - latitudeBand) /
+                                WorldChunkAddress.LATITUDE_BANDS
+                            drawRect(
+                                color = Color.Transparent,
+                                topLeft = Offset(left, top),
+                                size = androidx.compose.ui.geometry.Size(right - left, bottom - top),
+                                blendMode = BlendMode.Clear
+                            )
+                        }
+                        longitudes.drop(1).forEach { longitude ->
+                            if (longitude == runEnd + 1) {
+                                runEnd = longitude
+                            } else {
+                                clearRun(runStart, runEnd)
+                                runStart = longitude
+                                runEnd = longitude
+                            }
+                        }
+                        clearRun(runStart, runEnd)
                     }
                 }
             }

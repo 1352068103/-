@@ -43,7 +43,7 @@ class GlobalExplorationTest {
 
     @Test
     fun decoderIgnoresMalformedAndOutOfRangeEntries() {
-        val decoded = GlobalExploration.decode("9000:18000,bad,18000:0,1:36000,2:3")
+        val decoded = GlobalExploration.decode("18000:0,bad,18000:36000,1:36000,2:3")
         assertEquals(setOf(WorldChunkAddress(2, 3)), decoded)
         assertFalse(GlobalExploration.isExplored(decoded, WorldGeoPoint(0.0, 0.0)))
     }
