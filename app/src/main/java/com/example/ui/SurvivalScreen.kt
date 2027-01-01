@@ -128,25 +128,25 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val zombies = survivalState.zombies
     val residents = survivalState.residents
     val nextResidentId = survivalState.nextResidentId
-    var selectedResidentId by remember { mutableIntStateOf(1) }
+    val selectedResidentId = survivalState.selectedResidentId
     val storyStage = survivalState.storyStage
     val activeStory = survivalState.activeStory
-    var storyChoice by remember { mutableIntStateOf(0) }
+    val storyChoice = survivalState.storyChoice
     val rescuedStranger = survivalState.rescuedStranger
     val trustScore = survivalState.trustScore
     val campMorale = survivalState.campMorale
-    var dormLevel by remember { mutableIntStateOf(0) }
-    var farmLevel by remember { mutableIntStateOf(0) }
-    var selectedCropType by remember { mutableStateOf(CropType.POTATO) }
-    var selectedKitchenRecipe by remember { mutableIntStateOf(0) }
+    val dormLevel = survivalState.dormLevel
+    val farmLevel = survivalState.farmLevel
+    val selectedCropType = survivalState.selectedCropType
+    val selectedKitchenRecipe = survivalState.selectedKitchenRecipe
     val farmPlots = survivalState.farmPlots
     val farmLastWorkedDay = survivalState.farmLastWorkedDay
     val kitchenOrders = survivalState.kitchenOrders
     val kitchenProgress = kitchenOrders.mapValues { it.value.progress }
     val kitchenCargo = kitchenOrders.mapValues { it.value.cargo }
     val workshopOrders = survivalState.workshopOrders
-    var workshopLevel by remember { mutableIntStateOf(0) }
-    var cafeteriaLevel by remember { mutableIntStateOf(0) }
+    val workshopLevel = survivalState.workshopLevel
+    val cafeteriaLevel = survivalState.cafeteriaLevel
     val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
     val activeKitchenRecipe = unlockedKitchenRecipes[selectedKitchenRecipe.coerceIn(0, unlockedKitchenRecipes.lastIndex)]
     val residentCapacity = 10 + dormLevel * 2
@@ -624,10 +624,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
 
     fun buildSettlement(building: Int) {
         when (building) {
-            0 -> { if (dormLevel >= 3) { survivalViewModel.setMessage("宿舍已经升到最高等级！"); return }; val cost = 6 + dormLevel * 5; if (wood < cost) { survivalViewModel.setMessage("木材不足，宿舍升级需要 $cost 木材。"); return }; spendResource(ColonyItem.WOOD, cost); dormLevel++; survivalViewModel.setCampMorale((survivalViewModel.state.value.campMorale + 3).coerceAtMost(100)); survivalViewModel.setMessage("🛏️ 宿舍扩建完成！居民容量提升至 $residentCapacity 人。") }
-            1 -> { if (farmLevel >= 3) { survivalViewModel.setMessage("农场已经升到最高等级！"); return }; val cost = 5 + farmLevel * 4; if (wood < cost) { survivalViewModel.setMessage("木材不足，农场升级需要 $cost 木材。"); return }; spendResource(ColonyItem.WOOD, cost); farmLevel++; survivalViewModel.setMessage("🌱 农场升级到 Lv.$farmLevel！每天清晨额外产出 ${farmLevel * 2} 木材。") }
-            2 -> { if (workshopLevel >= 3) { survivalViewModel.setMessage("工坊已经升到最高等级！"); return }; val cost = 6 + workshopLevel * 5; if (scrap < cost) { survivalViewModel.setMessage("废铁不足，工坊升级需要 $cost 废铁。"); return }; spendResource(ColonyItem.SCRAP, cost); workshopLevel++; survivalViewModel.setMessage("⚒️ 跨界工坊升级到 Lv.$workshopLevel！工程师们有了更好的工作台。") }
-            3 -> { if (cafeteriaLevel >= 3) { survivalViewModel.setMessage("食堂已经升到最高等级！"); return }; val cost = 5 + cafeteriaLevel * 4; if (wood < cost) { survivalViewModel.setMessage("木材不足，食堂升级需要 $cost 木材。"); return }; spendResource(ColonyItem.WOOD, cost); cafeteriaLevel++; survivalViewModel.setCampMorale((survivalViewModel.state.value.campMorale + 8).coerceAtMost(100)); survivalViewModel.setMessage("🍲 食堂升级到 Lv.$cafeteriaLevel！每天清晨聚落人气额外提升 ${cafeteriaLevel * 2}。") }
+            0 -> { if (dormLevel >= 3) { survivalViewModel.setMessage("宿舍已经升到最高等级！"); return }; val cost = 6 + dormLevel * 5; if (wood < cost) { survivalViewModel.setMessage("木材不足，宿舍升级需要 $cost 木材。"); return }; spendResource(ColonyItem.WOOD, cost); survivalViewModel.setFacilityLevels(dormLevel = dormLevel + 1); survivalViewModel.setCampMorale((survivalViewModel.state.value.campMorale + 3).coerceAtMost(100)); survivalViewModel.setMessage("🛏️ 宿舍扩建完成！居民容量提升至 $residentCapacity 人。") }
+            1 -> { if (farmLevel >= 3) { survivalViewModel.setMessage("农场已经升到最高等级！"); return }; val cost = 5 + farmLevel * 4; if (wood < cost) { survivalViewModel.setMessage("木材不足，农场升级需要 $cost 木材。"); return }; spendResource(ColonyItem.WOOD, cost); survivalViewModel.setFacilityLevels(farmLevel = farmLevel + 1); survivalViewModel.setMessage("🌱 农场升级到 Lv.$farmLevel！每天清晨额外产出 ${farmLevel * 2} 木材。") }
+            2 -> { if (workshopLevel >= 3) { survivalViewModel.setMessage("工坊已经升到最高等级！"); return }; val cost = 6 + workshopLevel * 5; if (scrap < cost) { survivalViewModel.setMessage("废铁不足，工坊升级需要 $cost 废铁。"); return }; spendResource(ColonyItem.SCRAP, cost); survivalViewModel.setFacilityLevels(workshopLevel = workshopLevel + 1); survivalViewModel.setMessage("⚒️ 跨界工坊升级到 Lv.$workshopLevel！工程师们有了更好的工作台。") }
+            3 -> { if (cafeteriaLevel >= 3) { survivalViewModel.setMessage("食堂已经升到最高等级！"); return }; val cost = 5 + cafeteriaLevel * 4; if (wood < cost) { survivalViewModel.setMessage("木材不足，食堂升级需要 $cost 木材。"); return }; spendResource(ColonyItem.WOOD, cost); survivalViewModel.setFacilityLevels(cafeteriaLevel = cafeteriaLevel + 1); survivalViewModel.setCampMorale((survivalViewModel.state.value.campMorale + 8).coerceAtMost(100)); survivalViewModel.setMessage("🍲 食堂升级到 Lv.$cafeteriaLevel！每天清晨聚落人气额外提升 ${cafeteriaLevel * 2}。") }
         }
     }
     fun heal() {
@@ -1032,7 +1032,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     Button(onClick = {
                         val options = availableCrops.ifEmpty { CropType.values().toList() }
                         val current = options.indexOf(selectedCropType)
-                        selectedCropType = options[(current + 1).mod(options.size)]
+                        survivalViewModel.setSelectedCropType(options[(current + 1).mod(options.size)])
                     }, modifier = Modifier.weight(1f), enabled = availableCrops.isNotEmpty()) { Text("🌱 切换作物") }
                     Text("可种 ${availableCrops.size}/${CropType.values().size} 种", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
                 }
@@ -1061,7 +1061,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             if (cafeteriaLevel > 0) {
                 Text("🍳 当前菜谱：${activeKitchenRecipe.id} · 厨房等级 ${activeKitchenRecipe.requiredKitchenLevel} · 产出熟食 ${activeKitchenRecipe.products[ColonyItem.FOOD] ?: 0}", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { selectedKitchenRecipe = (selectedKitchenRecipe + 1) % unlockedKitchenRecipes.size }, modifier = Modifier.weight(1f)) { Text("📖 切换菜谱") }
+                    Button(onClick = { survivalViewModel.setSelectedKitchenRecipe((selectedKitchenRecipe + 1) % unlockedKitchenRecipes.size) }, modifier = Modifier.weight(1f)) { Text("📖 切换菜谱") }
                     Text("已解锁菜谱 ${selectedKitchenRecipe + 1}/${unlockedKitchenRecipes.size}", color = Color(0xFFB9D7E8), modifier = Modifier.weight(1f))
                 }
             }
@@ -1081,7 +1081,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             Text("专属装备强化职业支援：医疗箱提升治疗、维修工具强化基地、武器提升守卫火力。", color = Color(0xFFD4E0C9))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 residents.forEach { resident ->
-                    Button(onClick = { selectedResidentId = resident.id }, colors = ButtonDefaults.buttonColors(containerColor = if (resident.id == selectedResidentId) Color(0xFF9B7545) else Color(0xFF53645B))) {
+                    Button(onClick = { survivalViewModel.setSelectedResidentId(resident.id) }, colors = ButtonDefaults.buttonColors(containerColor = if (resident.id == selectedResidentId) Color(0xFF9B7545) else Color(0xFF53645B))) {
                         Text("${if (resident.onDuty) "🟢" else "🛏️"} ${resident.name} · Lv.${resident.level}")
                     }
                 }
@@ -1129,7 +1129,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { survivalViewModel.resetHealth(); survivalViewModel.setInventory(ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80))); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); survivalViewModel.resetWorldEntities(); survivalViewModel.resetResidents(); selectedResidentId = 1; storyChoice = 0; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; survivalViewModel.resetClock(); survivalViewModel.resetRunProgress(); survivalViewModel.resetSearchedPlaces(); survivalViewModel.setPlayerPosition(0.5f, 0.55f); buildMode = 0; survivalViewModel.setMessage("新家园计划重新启动！欢迎所有世界的迷路居民！") }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { survivalViewModel.resetHealth(); survivalViewModel.setInventory(ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80))); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); survivalViewModel.resetWorldEntities(); survivalViewModel.resetResidents(); survivalViewModel.setSelectedResidentId(1); survivalViewModel.setStoryChoice(0); survivalViewModel.setSelectedCropType(CropType.POTATO); survivalViewModel.setSelectedKitchenRecipe(0); survivalViewModel.setFacilityLevels(dormLevel = 0, farmLevel = 0, workshopLevel = 0, cafeteriaLevel = 0); survivalViewModel.resetClock(); survivalViewModel.resetRunProgress(); survivalViewModel.resetSearchedPlaces(); survivalViewModel.setPlayerPosition(0.5f, 0.55f); buildMode = 0; survivalViewModel.setMessage("新家园计划重新启动！欢迎所有世界的迷路居民！") }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
