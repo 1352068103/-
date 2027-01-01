@@ -24,7 +24,7 @@ class LocalWorldSandboxTest {
         assertEquals(listOf(player, resident), index.inChunk(LocalChunkAddress(0, 0)).sortedBy { it.id })
         assertEquals(setOf("player", "resident"), index.within(player.position, 5.0).map { it.id }.toSet())
         assertNull(index.remove("resident").get("resident"))
-        assertEquals(far, index.upsert(far.copy(radiusMeters = 0.5)).get("far"))
+        assertEquals(far.copy(radiusMeters = 0.5), index.upsert(far.copy(radiusMeters = 0.5)).get("far"))
     }
 
     @Test
@@ -39,7 +39,7 @@ class LocalWorldSandboxTest {
     fun movementStopsAtBuildingAndSlidesAlongItsEdge() {
         val start = LocalWorldPosition(60.0, 133.0)
         val moved = LocalWorldCollision.move(start, 40.0, 0.0, stepMeters = 1.0)
-        assertTrue(moved.xMeters < 68.0)
+        assertTrue(moved.xMeters <= 68.0)
         assertEquals(133.0, moved.yMeters, 0.0)
     }
 

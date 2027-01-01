@@ -171,12 +171,12 @@ internal class SurvivalViewModelTest {
     @Test
     fun addingResidentAdvancesTheAuthoritativeNextId() {
         val viewModel = SurvivalViewModel()
-        val newcomer = SurvivorResident(4, "测试居民", 2)
+        val newcomer = SurvivorResident(5, "测试居民", 2)
 
         viewModel.addResident(newcomer)
 
         assertEquals(newcomer, viewModel.state.value.residents.last())
-        assertEquals(5, viewModel.state.value.nextResidentId)
+        assertEquals(6, viewModel.state.value.nextResidentId)
     }
 
     @Test
@@ -385,8 +385,8 @@ internal class SurvivalViewModelTest {
 
         viewModel.resetResidents()
 
-        assertEquals(listOf(1, 2, 3), viewModel.state.value.residents.map { it.id })
-        assertEquals(4, viewModel.state.value.nextResidentId)
+        assertEquals(listOf(1, 2, 3, 4), viewModel.state.value.residents.map { it.id })
+        assertEquals(5, viewModel.state.value.nextResidentId)
         assertEquals(1, viewModel.state.value.selectedResidentId)
         assertEquals(65, viewModel.state.value.campMorale)
         assertEquals(0, viewModel.state.value.storyStage)
@@ -560,7 +560,7 @@ internal class SurvivalViewModelTest {
         viewModel.updateResidents { residents -> residents.filterNot { it.id == 1 } }
 
         val state = viewModel.state.value
-        assertEquals(listOf(2, 3), state.residents.map { it.id })
+        assertEquals(listOf(2, 3, 4), state.residents.map { it.id })
         assertEquals(initialInventory, state.inventory)
         assertFalse(state.kitchenOrders.containsKey(1))
         assertFalse(state.workshopOrders.containsKey(1))
@@ -575,18 +575,19 @@ internal class SurvivalViewModelTest {
         assertFalse(viewModel.removeResident(999))
         assertTrue(viewModel.removeResident(2))
 
-        assertEquals(listOf(1, 3), viewModel.state.value.residents.map { it.id })
+        assertEquals(listOf(1, 3, 4), viewModel.state.value.residents.map { it.id })
         assertEquals(1, viewModel.state.value.selectedResidentId)
         assertFalse(viewModel.removeResident(2))
     }
 
     @Test
-    fun removingLastResidentClearsSelection() {
+    fun removingAllOrdinaryResidentsKeepsGptCompanionSelected() {
         val viewModel = SurvivalViewModel()
         viewModel.updateResidents { emptyList() }
 
-        assertTrue(viewModel.state.value.residents.isEmpty())
-        assertEquals(-1, viewModel.state.value.selectedResidentId)
+        assertEquals(listOf(4), viewModel.state.value.residents.map { it.id })
+        assertEquals(4, viewModel.state.value.selectedResidentId)
+        assertTrue(viewModel.state.value.residents.single().isGptCompanion)
     }
 
     @Test
@@ -681,10 +682,9 @@ internal class SurvivalViewModelTest {
         viewModel.updateResidents { externalResidents }
         externalResidents.clear()
 
-        assertEquals(listOf(9), viewModel.state.value.residents.map { it.id })
+        assertEquals(listOf(9, 4), viewModel.state.value.residents.map { it.id })
     }
 
-}
 
     @Test fun gptCompanionIsProtectedAndNotInRecruitmentPool() {
         val vm = SurvivalViewModel()
@@ -705,3 +705,4 @@ internal class SurvivalViewModelTest {
         assertEquals(state.residents[index].y, moved.y)
         assertEquals(ResidentAction.IDLE, moved.action)
     }
+}

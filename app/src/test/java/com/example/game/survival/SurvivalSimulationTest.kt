@@ -89,9 +89,9 @@ class SurvivalSimulationTest {
         val result = SurvivalSimulation.resolveStoryChoice(
             SurvivalState(), event, choice = 0, residentCapacity = 8
         ).state
-        assertEquals(4, result.residents.size)
+        assertEquals(5, result.residents.size)
         assertEquals("季遥", result.residents.last().name)
-        assertEquals(5, result.nextResidentId)
+        assertEquals(6, result.nextResidentId)
         assertEquals(true, result.rescuedStranger)
         assertEquals(1, result.trustScore)
         assertEquals(70, result.campMorale)
