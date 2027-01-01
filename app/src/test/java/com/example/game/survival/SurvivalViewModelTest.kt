@@ -8,6 +8,31 @@ import org.junit.Test
 internal class SurvivalViewModelTest {
 
     @Test
+    fun worldTerrainBlocksWaterAndTreeTrunksButAllowsGrassAndTrails() {
+        assertFalse(SurvivalWorldTerrain.isWalkable(0.13f, 0.25f))
+        assertFalse(SurvivalWorldTerrain.isWalkable(0.06f, 0.12f))
+        assertTrue(SurvivalWorldTerrain.isWalkable(0.50f, 0.55f))
+        assertTrue(SurvivalWorldTerrain.isWalkable(0.50f, 0.46f))
+    }
+
+    @Test
+    fun playerMovementCannotEnterWaterAndSlidesAlongBlockedTerrain() {
+        val viewModel = SurvivalViewModel()
+        viewModel.setPlayerPosition(0.10f, 0.25f)
+
+        viewModel.movePlayer(0.04f, 0f)
+
+        assertEquals(0.10f, viewModel.state.value.playerX, 0.0001f)
+        assertEquals(0.25f, viewModel.state.value.playerY, 0.0001f)
+
+        viewModel.setPlayerPosition(0.50f, 0.55f)
+        viewModel.movePlayer(0.02f, 0f)
+
+        assertEquals(0.52f, viewModel.state.value.playerX, 0.0001f)
+        assertEquals(0.55f, viewModel.state.value.playerY, 0.0001f)
+    }
+
+    @Test
     fun residentUpdatesArePublishedThroughTheSingleStateSnapshot() {
         val viewModel = SurvivalViewModel()
         val original = viewModel.state.value.residents.single { it.id == 1 }

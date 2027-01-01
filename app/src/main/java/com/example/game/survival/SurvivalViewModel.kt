@@ -33,7 +33,14 @@ internal class SurvivalViewModel : ViewModel() {
 
     fun movePlayer(dx: Float, dy: Float) {
         val current = _state.value
-        setPlayerPosition(current.playerX + dx, current.playerY + dy)
+        val nextX = (current.playerX + dx).coerceIn(0.05f, 0.95f)
+        val nextY = (current.playerY + dy).coerceIn(0.08f, 0.92f)
+        // Block water and dense trees; allow axis sliding so diagonal movement does not snag.
+        when {
+            SurvivalWorldTerrain.isWalkable(nextX, nextY) -> setPlayerPosition(nextX, nextY)
+            SurvivalWorldTerrain.isWalkable(nextX, current.playerY) -> setPlayerPosition(nextX, current.playerY)
+            SurvivalWorldTerrain.isWalkable(current.playerX, nextY) -> setPlayerPosition(current.playerX, nextY)
+        }
     }
 
     fun setFoggy(value: Boolean) {
