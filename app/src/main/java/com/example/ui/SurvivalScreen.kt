@@ -249,20 +249,12 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     colonyInventory = dawnSettlement.inventory
                     campMorale = dawnSettlement.campMorale
 
-                    if (npcConstruction == null && residents.any { it.onDuty && it.hp > 0 } &&
-                        npcHomes.size < 6 && colonyInventory[ColonyItem.WOOD] >= 8
-                    ) {
-                        val builder = residents.firstOrNull { it.onDuty && it.hp > 0 }
-                        if (builder != null && spendResource(ColonyItem.WOOD, 8)) {
-                            val spots = listOf(
-                                0.12f to 0.42f, 0.88f to 0.42f, 0.12f to 0.60f,
-                                0.88f to 0.60f, 0.30f to 0.12f, 0.70f to 0.12f
-                            )
-                            val (hx, hy) = spots[npcHomes.size]
-                            survivalViewModel.startConstruction(SurvivorConstruction(hx, hy, builder.id))
-                            message = "🏗️ ${builder.name}开始规划新小屋！已预留 8 木材，施工中……"
-                        }
-                    }
+                    val constructionStart = survivalViewModel.tryStartAutomaticConstruction(
+                        inventory = colonyInventory,
+                        residents = residents.toList()
+                    )
+                    colonyInventory = constructionStart.state.inventory
+                    constructionStart.message?.let { message = it }
                     if (message.isBlank() || message.startsWith("欢迎")) {
                         message = "☀️ 天亮了！居民们开始忙碌起来。"
                     }
