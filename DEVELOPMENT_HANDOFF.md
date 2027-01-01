@@ -1086,3 +1086,12 @@
 - Actions run `53157758861` 在 Kotlin 编译阶段失败，错误为公开函数 `GlobalEarthMap` 的参数暴露了内部类型 `WorldGeoPoint`。
 - 将仅供应用内部 UI 调用的 `GlobalEarthMap` composable 标记为 `internal`，使 API 可见性与全球坐标模型保持一致；不改变地图渲染、选点或玩家标记行为。
 - 该次 workflow 的 APK job 因单元测试/编译 job 失败而跳过。修复提交后等待完整 Actions 重新验证；尚未进行 Android 实机测试。
+
+
+### 2027-01-01：全球玩家坐标接入 Android 保存状态
+
+- `SurvivalViewModel` 通过 Android `SavedStateHandle` 保存全球玩家纬度/经度；ViewModel 因配置变更或系统进程重建后，可从保存状态恢复玩家标记。
+- 设置玩家位置时同步写入两个 Double；读取时重新执行 `WorldGeoPoint` 范围校验，缺失或非法数据不会恢复成错误坐标。
+- “重置本轮”会清除全球玩家坐标，避免新局继承旧局的地理位置。
+- 新增 ViewModel 回归测试，覆盖坐标恢复和重置清理。该机制依赖 Android 保存状态，不等同于永久世界存档；后续全球探索/区块数据仍需独立版本化持久化方案。
+- 等待 Actions 验证；尚未进行 Android 实机测试。

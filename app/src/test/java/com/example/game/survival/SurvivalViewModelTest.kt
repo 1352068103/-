@@ -8,6 +8,21 @@ import org.junit.Test
 internal class SurvivalViewModelTest {
 
     @Test
+    fun globalPlayerPositionRestoresFromSavedStateAndResetClearsIt() {
+        val savedState = androidx.lifecycle.SavedStateHandle()
+        val firstViewModel = SurvivalViewModel(savedState)
+        val location = WorldGeoPoint(1.3521, 103.8198)
+
+        firstViewModel.setGlobalPlayerPosition(location)
+        val recreatedViewModel = SurvivalViewModel(savedState)
+
+        assertEquals(location, recreatedViewModel.state.value.globalPlayerPosition)
+        recreatedViewModel.resetRun(recreatedViewModel.state.value.inventory)
+        val nextViewModel = SurvivalViewModel(savedState)
+        assertEquals(null, nextViewModel.state.value.globalPlayerPosition)
+    }
+
+    @Test
     fun globalWorldUsesRealSurfaceDistancesAndWrapsTheDateLine() {
         val equatorWest = WorldGeoPoint(0.0, 0.0)
         val equatorEast = WorldGeoPoint(0.0, 1.0)

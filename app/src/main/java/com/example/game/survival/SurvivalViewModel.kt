@@ -1,5 +1,6 @@
 package com.example.game.survival
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.example.game.ColonyInventory
 import com.example.game.CropType
@@ -12,8 +13,16 @@ import kotlinx.coroutines.flow.asStateFlow
  * Owns the survival simulation snapshot exposed to Compose.
  * The screen is currently migrating one simulation slice at a time.
  */
-internal class SurvivalViewModel : ViewModel() {
-    private val _state = MutableStateFlow(SurvivalState())
+internal class SurvivalViewModel(
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+) : ViewModel() {
+    private fun restoredGlobalPosition(): WorldGeoPoint? {
+        val latitude = savedStateHandle.get<Double>(GLOBAL_LATITUDE_KEY) ?: return null
+        val longitude = savedStateHandle.get<Double>(GLOBAL_LONGITUDE_KEY) ?: return null
+        return runCatching { WorldGeoPoint(latitude, longitude) }.getOrNull()
+    }
+
+    private val _state = MutableStateFlow(SurvivalState(globalPlayerPosition = restoredGlobalPosition()))
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
     private fun snapshotInventory(inventory: ColonyInventory): ColonyInventory =
@@ -25,6 +34,8 @@ internal class SurvivalViewModel : ViewModel() {
     )
 
     fun setGlobalPlayerPosition(point: WorldGeoPoint) {
+        savedStateHandle[GLOBAL_LATITUDE_KEY] = point.latitude
+        savedStateHandle[GLOBAL_LONGITUDE_KEY] = point.longitude
         _state.value = _state.value.copy(globalPlayerPosition = point)
     }
 
@@ -129,6 +140,8 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
     fun resetRun(inventory: ColonyInventory) {
+        savedStateHandle.remove<Double>(GLOBAL_LATITUDE_KEY)
+        savedStateHandle.remove<Double>(GLOBAL_LONGITUDE_KEY)
         _state.value = SurvivalState(
             inventory = snapshotInventory(inventory),
             message = "新家园计划重新启动！欢迎所有世界的迷路居民！"
@@ -546,5 +559,9 @@ internal class SurvivalViewModel : ViewModel() {
 
     fun resetConstruction() {
         _state.value = _state.value.copy(homes = emptyList(), construction = null)
+    }
+    private companion object {
+        const val GLOBAL_LATITUDE_KEY = "global_player_latitude"
+        const val GLOBAL_LONGITUDE_KEY = "global_player_longitude"
     }
 }
