@@ -32,6 +32,7 @@ import com.example.game.survival.WorldGeoPoint
 import com.example.game.survival.GlobalMapProjection
 import com.example.game.survival.WorldChunkAddress
 import com.example.game.survival.GlobalWorldGeometry
+import com.example.game.survival.GlobalCountryGeometry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
