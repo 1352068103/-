@@ -236,10 +236,72 @@ internal class SurvivalViewModelTest {
 
         assertEquals(listOf(1, 2, 3), viewModel.state.value.residents.map { it.id })
         assertEquals(4, viewModel.state.value.nextResidentId)
+        assertEquals(1, viewModel.state.value.selectedResidentId)
         assertEquals(65, viewModel.state.value.campMorale)
         assertEquals(0, viewModel.state.value.storyStage)
         assertEquals(null, viewModel.state.value.activeStory)
         assertTrue(viewModel.state.value.residents.all { it.hp == 100 })
+    }
+
+    @Test
+    fun addingResidentWithDuplicateIdDoesNotCreateDuplicateResident() {
+        val viewModel = SurvivalViewModel()
+        val before = viewModel.state.value
+
+        viewModel.addResident(SurvivorResident(1, "重复 ID", 2))
+
+        assertEquals(before.residents, viewModel.state.value.residents)
+        assertEquals(before.nextResidentId, viewModel.state.value.nextResidentId)
+    }
+
+    @Test
+    fun resetResidentsRefundsReservedCargoAndClearsOrdersAndConstruction() {
+        val viewModel = SurvivalViewModel()
+        val kitchenRecipe = com.example.game.ColonyRecipes.ALL.first()
+        val workshopRecipe = com.example.game.ColonyEquipmentRecipes.ALL.first()
+        val initialItems = (kitchenRecipe.ingredients.entries + workshopRecipe.ingredients.entries)
+            .groupBy { it.key }
+            .mapValues { (_, entries) -> entries.sumOf { it.value } }
+        val initialInventory = com.example.game.ColonyInventory(initialItems)
+        viewModel.setInventory(initialInventory)
+
+        viewModel.workWorkshop(
+            residentId = 1,
+            inventory = viewModel.state.value.inventory,
+            workshopLevel = workshopRecipe.requiredWorkshopLevel,
+            enabled = true,
+            night = false,
+            atStockpile = true,
+            atBench = false
+        )
+        viewModel.workKitchen(
+            residentId = 1,
+            inventory = viewModel.state.value.inventory,
+            recipe = kitchenRecipe,
+            kitchenLevel = kitchenRecipe.requiredKitchenLevel,
+            enabled = true,
+            canWork = true,
+            isNight = false,
+            atStockpile = true,
+            atKitchen = false
+        )
+        viewModel.startConstruction(SurvivorConstruction(0.5f, 0.5f, 1))
+
+        val reservedState = viewModel.state.value
+        assertTrue(reservedState.kitchenOrders.containsKey(1))
+        assertTrue(reservedState.workshopOrders.containsKey(1))
+        assertTrue(reservedState.inventory != initialInventory)
+
+        viewModel.resetResidents()
+
+        val reset = viewModel.state.value
+        assertEquals(initialInventory, reset.inventory)
+        assertTrue(reset.kitchenOrders.isEmpty())
+        assertTrue(reset.workshopOrders.isEmpty())
+        assertEquals(null, reset.construction)
+        assertEquals(listOf(1, 2, 3), reset.residents.map { it.id })
+        assertEquals(4, reset.nextResidentId)
+        assertEquals(1, reset.selectedResidentId)
     }
 
     @Test
