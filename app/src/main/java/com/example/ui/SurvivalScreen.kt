@@ -101,22 +101,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     var py by remember { mutableFloatStateOf(0.55f) }
     var hp by remember { mutableIntStateOf(100) }
     var baseHp by remember { mutableIntStateOf(100) }
-    var colonyInventory by remember {
-        mutableStateOf(
-            ColonyInventory(
-                mapOf(
-                    ColonyItem.WOOD to 12,
-                    ColonyItem.SCRAP to 6,
-                    ColonyItem.AMMO to 30,
-                    ColonyItem.MEDKIT to 1,
-                    ColonyItem.FOOD to 8,
-                    ColonyItem.SEED to 3,
-                    ColonyItem.SOYBEAN_SEED to 2,
-                    ColonyItem.WATER to 12
-                )
-            )
-        )
-    }
+    val colonyInventory = survivalState.inventory
     // Read-only snapshots are refreshed on every Compose recomposition.
     val wood = colonyInventory[ColonyItem.WOOD]
     val scrap = colonyInventory[ColonyItem.SCRAP]
@@ -125,13 +110,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val food = colonyInventory[ColonyItem.FOOD]
 
     fun addResources(items: Map<ColonyItem, Int>) {
-        if (items.isNotEmpty()) colonyInventory = colonyInventory.add(items)
+        survivalViewModel.addResources(items)
     }
 
     fun spendResource(item: ColonyItem, amount: Int): Boolean {
-        val updated = colonyInventory.consume(mapOf(item to amount)) ?: return false
-        colonyInventory = updated
-        return true
+        return survivalViewModel.spendResource(item, amount)
     }
 
     val npcHomes = survivalState.homes
@@ -172,7 +155,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
         val result = survivalViewModel.resolveStoryChoice(
             event = event,
             choice = choice,
-            inventory = colonyInventory,
+            inventory = survivalViewModel.state.value.inventory,
             residents = residents.toList(),
             residentCapacity = residentCapacity,
             nextResidentId = nextResidentId,
@@ -180,7 +163,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
             trustScore = trustScore,
             campMorale = campMorale
         )
-        colonyInventory = result.state.inventory
         result.message?.let { message = it }
     }
     val farmWorkers = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
@@ -240,13 +222,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         cafeteriaLevel = cafeteriaLevel,
                         campMorale = currentSimulationState.campMorale
                     )
-                    colonyInventory = dawnSettlement.inventory
 
                     val constructionStart = survivalViewModel.tryStartAutomaticConstruction(
                         inventory = colonyInventory,
                         residents = currentResidents
                     )
-                    colonyInventory = constructionStart.state.inventory
                     constructionStart.message?.let { message = it }
                     if (message.isBlank() || message.startsWith("欢迎")) {
                         message = "☀️ 天亮了！居民们开始忙碌起来。"
@@ -324,7 +304,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             mutationRoll = Random.nextFloat()
                         )
                         if (work != null) {
-                            colonyInventory = work.inventory
                             message = when (work.action) {
                                 ResidentFarmAction.PLANT -> "🌱 ${resident.name}在${plot.id}播下了${work.plot.cropType.displayName}种子。"
                                 ResidentFarmAction.WATER -> "💧 ${resident.name}给${work.plot.cropType.displayName}浇水，作物继续生长。"
@@ -359,7 +338,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
                     atBench = hypot(resident.x - benchX, resident.y - benchY) < 0.018f
                 )
-                colonyInventory = result.inventory
                 when (result.event) {
                     ResidentWorkshopEvent.MATERIALS_COLLECTED ->
                         message = "📦 ${resident.name}领取了工坊材料，准备制作${result.order?.recipe?.id}。"
@@ -1173,7 +1151,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             Text(residents.joinToString("  ·  ") { "${it.name} Lv.${it.level} ${if (it.onDuty) "在岗" else "休养"} ${if (it.hp < 40) "重伤" else if (it.hp < 75) "受伤" else "健康"}" }, color = Color(0xFFE7D9C2))
             Text("已建造：木墙 ${walls.size} · 炮塔 ${turretCount}。地点：超市 / 医院 / 警局 / 加油站。", color = Color(0xFFD4E0C9))
-            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; colonyInventory = ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80)); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; survivalViewModel.resetResidents(); selectedResidentId = 1; storyChoice = 0; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; survivalViewModel.resetClock(); searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
+            if (hp <= 0 || baseHp <= 0) Button(onClick = { hp = 100; baseHp = 100; survivalViewModel.setInventory(ColonyInventory(mapOf(ColonyItem.WOOD to 12, ColonyItem.SCRAP to 6, ColonyItem.AMMO to 30, ColonyItem.MEDKIT to 1, ColonyItem.FOOD to 8, ColonyItem.SEED to 2, ColonyItem.CARROT_SEED to 2, ColonyItem.SWEET_POTATO_SEED to 2, ColonyItem.WHEAT_SEED to 2, ColonyItem.TOMATO_SEED to 2, ColonyItem.CORN_SEED to 2, ColonyItem.CABBAGE_SEED to 2, ColonyItem.LETTUCE_SEED to 2, ColonyItem.CUCUMBER_SEED to 2, ColonyItem.PUMPKIN_SEED to 2, ColonyItem.ONION_SEED to 2, ColonyItem.GARLIC_SEED to 2, ColonyItem.CHILI_SEED to 2, ColonyItem.EGGPLANT_SEED to 2, ColonyItem.RADISH_SEED to 2, ColonyItem.SPINACH_SEED to 2, ColonyItem.GREEN_BEAN_SEED to 2, ColonyItem.STRAWBERRY_SEED to 2, ColonyItem.SOYBEAN_SEED to 2, ColonyItem.WATER to 80))); survivalViewModel.resetFarm(); survivalViewModel.resetKitchen(); survivalViewModel.resetWorkshop(); survivalViewModel.resetConstruction(); day = 1; kills = 0; night = false; foggy = false; zombies.clear(); walls.clear(); turretPositions.clear(); turretCount = 0; survivalViewModel.resetResidents(); selectedResidentId = 1; storyChoice = 0; dormLevel = 0; farmLevel = 0; selectedCropType = CropType.POTATO; selectedKitchenRecipe = 0; workshopLevel = 0; cafeteriaLevel = 0; elapsed = 0; survivalViewModel.resetClock(); searchedPlaces.clear(); lootCrates.clear(); lootCrates.addAll(listOf(SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1), SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2), SurvivorLoot(0.17f, 0.78f, 2, 2, 10, 1), SurvivorLoot(0.84f, 0.78f, 4, 3, 2, 0))); px = 0.5f; py = 0.55f; buildMode = 0; message = "新家园计划重新启动！欢迎所有世界的迷路居民！" }, modifier = Modifier.fillMaxWidth()) { Text("重新开始") }
         }
     }
 }
