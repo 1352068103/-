@@ -707,7 +707,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)),
                     playerLocation = survivalState.globalPlayerPosition,
                     exploredChunks = survivalState.exploredWorldChunks,
-                    onPlayerLocationSelected = survivalViewModel::setGlobalPlayerPosition
+                    travelTarget = survivalState.globalTravelTarget,
+                    onPlayerLocationSelected = survivalViewModel::setGlobalPlayerPosition,
+                    onTravelTargetSelected = survivalViewModel::setGlobalTravelTarget,
+                    onAdvanceTravel = survivalViewModel::advanceGlobalTravel
                 )
                 Text("真实地球总览 · 双指缩放 / 拖动浏览 · 当前为全球低分辨率海岸与国家轮廓层", color = Color(0xFFB9D7E8))
             } else {

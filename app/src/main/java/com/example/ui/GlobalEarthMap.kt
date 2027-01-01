@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.example.game.survival.WorldGeoPoint
 import com.example.game.survival.GlobalMapProjection
 import com.example.game.survival.WorldChunkAddress
+import com.example.game.survival.GlobalWorldGeometry
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
@@ -80,7 +81,10 @@ internal fun GlobalEarthMap(
     modifier: Modifier = Modifier,
     playerLocation: WorldGeoPoint? = null,
     exploredChunks: Set<WorldChunkAddress> = emptySet(),
-    onPlayerLocationSelected: (WorldGeoPoint) -> Unit = {}
+    travelTarget: WorldGeoPoint? = null,
+    onPlayerLocationSelected: (WorldGeoPoint) -> Unit = {},
+    onTravelTargetSelected: (WorldGeoPoint) -> Unit = {},
+    onAdvanceTravel: (Double) -> Unit = {}
 ) {
     val context = LocalContext.current
     val map = remember(context) { runCatching { EarthMapData.load(context) }.getOrNull() }
@@ -195,6 +199,27 @@ internal fun GlobalEarthMap(
                     }
                 }
             }
+            if (playerLocation != null && travelTarget != null) {
+                val distance = GlobalWorldGeometry.distanceMeters(playerLocation, travelTarget)
+                val routePath = Path()
+                for (step in 0..48) {
+                    val point = GlobalWorldGeometry.moveToward(playerLocation, travelTarget, distance * step / 48.0)
+                    val screen = GlobalMapProjection.geoToScreen(
+                        point, size.width.toDouble(), size.height.toDouble(),
+                        zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble()
+                    ) ?: continue
+                    if (step == 0) routePath.moveTo(screen.first.toFloat(), screen.second.toFloat())
+                    else routePath.lineTo(screen.first.toFloat(), screen.second.toFloat())
+                }
+                drawPath(routePath, Color(0xFFFFC857), style = Stroke(width = 2.5f))
+                GlobalMapProjection.geoToScreen(
+                    travelTarget, size.width.toDouble(), size.height.toDouble(),
+                    zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble()
+                )?.let { position ->
+                    drawCircle(Color(0xFFFF7043), radius = 8f, center = Offset(position.first.toFloat(), position.second.toFloat()))
+                    drawCircle(Color.White, radius = 8f, center = Offset(position.first.toFloat(), position.second.toFloat()), style = Stroke(width = 2f))
+                }
+            }
             playerLocation?.let { point ->
                 GlobalMapProjection.geoToScreen(
                     point, size.width.toDouble(), size.height.toDouble(),
@@ -218,6 +243,16 @@ internal fun GlobalEarthMap(
             modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(8.dp),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
         ) {
+            if (playerLocation != null && travelTarget != null) {
+                val remainingKm = GlobalWorldGeometry.distanceMeters(playerLocation, travelTarget) / 1_000.0
+                Text("剩余 %.1f km".format(remainingKm), color = Color.White)
+                Button(
+                    onClick = { onAdvanceTravel(1_000.0) },
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xCC526B45))
+                ) { Text("徒步 1 km") }
+            }
             Button(
                 onClick = { zoom = 1f; pan = Offset.Zero },
                 shape = RoundedCornerShape(10.dp),
@@ -226,16 +261,23 @@ internal fun GlobalEarthMap(
             ) { Text("重置视角") }
         }
         selectedPoint?.let { point ->
-            Row(
+            androidx.compose.foundation.layout.Column(
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(8.dp),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = "经度 " + "%.4f".format(point.longitude) + "°  纬度 " + "%.4f".format(point.latitude) + "°",
                     color = Color.White
                 )
-                Button(onClick = { onPlayerLocationSelected(point); selectedPoint = null }) {
-                    Text("设为玩家位置")
+                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { onPlayerLocationSelected(point); selectedPoint = null }) {
+                        Text("设为玩家位置")
+                    }
+                    Button(
+                        onClick = { onTravelTargetSelected(point); selectedPoint = null },
+                        enabled = playerLocation != null
+                    ) { Text("设为旅行目的地") }
                 }
             }
         }
