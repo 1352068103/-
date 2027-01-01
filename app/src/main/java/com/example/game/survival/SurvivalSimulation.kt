@@ -56,6 +56,112 @@ internal object SurvivalSimulation {
         val hasMedkit: Boolean
     )
 
+    /** Applies a selected story outcome without UI or Compose dependencies. */
+    internal fun resolveStoryChoice(
+        state: SurvivalState,
+        event: SurvivorStoryEvent,
+        choice: Int,
+        residentCapacity: Int
+    ): TickResult {
+        val residents = state.residents.toMutableList()
+        var inventory = state.inventory
+        var morale = state.campMorale
+        var trust = state.trustScore
+        var rescued = state.rescuedStranger
+        var nextId = state.nextResidentId
+        val message = if (choice == 0) {
+            when (event.id) {
+                1 -> {
+                    trust += 1
+                    morale = (morale + 5).coerceAtMost(100)
+                    if (!rescued && residents.size < residentCapacity) {
+                        residents.add(
+                            SurvivorResident(
+                                nextId, "季遥", 0, hp = 82, loyalty = 75,
+                                origin = "地球·现代"
+                            )
+                        )
+                        nextId += 1
+                        rescued = true
+                    }
+                    "🩺 检查确认季遥没有受伤。季遥加入聚落，来客档案新增一页！"
+                }
+                2 -> {
+                    for (i in residents.indices) {
+                        residents[i] = residents[i].copy(
+                            loyalty = (residents[i].loyalty + 8).coerceAtMost(100)
+                        )
+                    }
+                    morale = (morale + 8).coerceAtMost(100)
+                    "🥫 大家勇敢试吃跨世界营养餐！味道难以描述，但聚落气氛热闹了不少。"
+                }
+                3 -> {
+                    val engineerIndex = residents.indexOfFirst { it.role == 1 }
+                    if (engineerIndex >= 0) {
+                        inventory = inventory.add(mapOf(ColonyItem.SCRAP to 4))
+                        trust += 2
+                        residents[engineerIndex] = residents[engineerIndex].copy(
+                            bond = (residents[engineerIndex].bond + 2).coerceAtMost(100)
+                        )
+                        "🛠️ 工程师成功接回飞船驾驶员，还带回4废铁！"
+                    } else {
+                        inventory = inventory.add(mapOf(ColonyItem.SCRAP to 1))
+                        "🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。"
+                    }
+                }
+                4 -> {
+                    inventory = inventory.add(mapOf(ColonyItem.WOOD to 3))
+                    trust += 2
+                    morale = (morale + 5).coerceAtMost(100)
+                    "📌 来客档案墙建成！大家贴上故乡的照片和留言，聚落气氛更热闹了。"
+                }
+                else -> state.message
+            }
+        } else {
+            when (event.id) {
+                1 -> {
+                    inventory = inventory.add(mapOf(ColonyItem.WOOD to 2))
+                    morale = (morale + 2).coerceAtMost(100)
+                    "🥫 你先提供食物。陌生人留下了名字，却暂时没有加入。"
+                }
+                2 -> {
+                    trust += 1
+                    for (i in residents.indices) {
+                        residents[i] = residents[i].copy(
+                            loyalty = (residents[i].loyalty - 2).coerceAtLeast(0)
+                        )
+                    }
+                    "🔍 私下调查找到脚印，但居民察觉到彼此不被信任。"
+                }
+                3 -> {
+                    inventory = inventory.add(mapOf(ColonyItem.SCRAP to 2))
+                    morale = (morale - 3).coerceAtLeast(0)
+                    "🛡️ 你选择守住营地，暂时没有人员损失。"
+                }
+                4 -> {
+                    // The original choice applies -1 and then +1 trust, for a net zero change.
+                    inventory = inventory.add(mapOf(ColonyItem.SCRAP to 2, ColonyItem.WOOD to 2))
+                    "🛏️ 先扩建临时宿舍，腾出位置迎接下一位迷路的朋友！"
+                }
+                else -> state.message
+            }
+        }
+        return TickResult(
+            state.copy(
+                inventory = inventory,
+                residents = residents,
+                nextResidentId = nextId,
+                rescuedStranger = rescued,
+                trustScore = trust,
+                campMorale = morale,
+                storyStage = event.id,
+                activeStory = null,
+                message = message
+            ),
+            message
+        )
+    }
+
     /** Unlocks at most one story chapter at the original dawn tick. */
     internal fun advanceStory(
         state: SurvivalState,
