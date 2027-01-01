@@ -102,15 +102,29 @@ fun GlobalEarthMap(modifier: Modifier = Modifier) {
                     drawLine(Color(0x334D91A5), Offset(0f, y), Offset(worldWidth, y), 1f)
                 }
                 data.rings.forEach { ring ->
-                    val path = Path()
-                    ring.points.forEachIndexed { index, point ->
-                        val x = ((point.first + 180.0) / 360.0 * mapWidth).toFloat()
-                        val y = ((90.0 - point.second) / 180.0 * mapHeight).toFloat()
-                        if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    // Split rings at the antimeridian to avoid false chords across the map.
+                    var segment = ArrayList<Pair<Double, Double>>()
+                    val segments = ArrayList<List<Pair<Double, Double>>>()
+                    ring.points.forEach { point ->
+                        val previous = segment.lastOrNull()
+                        if (previous != null && abs(point.first - previous.first) > 180.0) {
+                            if (segment.size >= 3) segments += segment
+                            segment = ArrayList()
+                        }
+                        segment += point
                     }
-                    path.close()
-                    drawPath(path, Color(0xFF78966A))
-                    drawPath(path, Color(0xFFB6C69A), style = Stroke(width = 0.65f))
+                    if (segment.size >= 3) segments += segment
+                    segments.forEach { points ->
+                        val path = Path()
+                        points.forEachIndexed { index, point ->
+                            val x = ((point.first + 180.0) / 360.0 * worldWidth).toFloat()
+                            val y = ((90.0 - point.second) / 180.0 * worldHeight).toFloat()
+                            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                        }
+                        path.close()
+                        drawPath(path, Color(0xFF78966A))
+                        drawPath(path, Color(0xFFB6C69A), style = Stroke(width = 0.65f))
+                    }
                 }
             }
         }
