@@ -41,6 +41,7 @@ class GlobalCountryGeometryTest {
         val hole = listOf(
             103.0 to 3.0, 107.0 to 3.0, 107.0 to 7.0, 103.0 to 7.0
         )
-        assertTrue(GlobalCountryGeometry.contains(WorldGeoPoint(1.0, 101.0), outer))
-        assertTrue(GlobalCountryGeometry.contains(WorldGeoPoint(5.0, 105.0), hole))
+        assertTrue(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(1.0, 101.0), outer, listOf(hole)))
+        assertFalse(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(5.0, 105.0), outer, listOf(hole)))
+        assertFalse(GlobalCountryGeometry.containsPolygon(WorldGeoPoint(12.0, 105.0), outer, listOf(hole)))
     }

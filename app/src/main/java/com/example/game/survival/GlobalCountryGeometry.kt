@@ -8,6 +8,13 @@ import kotlin.math.abs
  * antimeridian (for example Fiji) remain selectable from either map edge.
  */
 internal object GlobalCountryGeometry {
+    /** A polygon contains a point only when it is inside the outer ring and outside every hole. */
+    fun containsPolygon(
+        point: WorldGeoPoint,
+        outerRing: List<Pair<Double, Double>>,
+        holeRings: List<List<Pair<Double, Double>>> = emptyList()
+    ): Boolean = contains(point, outerRing) && holeRings.none { hole -> contains(point, hole) }
+
     fun contains(point: WorldGeoPoint, ring: List<Pair<Double, Double>>): Boolean {
         if (ring.size < 3) return false
         val latitude = point.latitude

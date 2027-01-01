@@ -49,8 +49,11 @@ private data class EarthMapData(val countries: List<EarthCountry>) {
     fun countryAt(point: WorldGeoPoint): EarthCountry? =
         countries.firstOrNull { country ->
             country.polygons.any { polygon ->
-                GlobalCountryGeometry.contains(point, polygon.outer.points) &&
-                    polygon.holes.none { hole -> GlobalCountryGeometry.contains(point, hole.points) }
+                GlobalCountryGeometry.containsPolygon(
+                    point,
+                    polygon.outer.points,
+                    polygon.holes.map { it.points }
+                )
             }
         }
 
