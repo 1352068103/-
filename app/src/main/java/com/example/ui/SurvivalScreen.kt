@@ -223,6 +223,8 @@ fun SurvivalScreen(onExit: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(500)
+            val currentResidents = survivalViewModel.state.value.residents
+            val currentSimulationState = survivalViewModel.state.value
             val clockTick = survivalViewModel.advanceClock()
             elapsed = clockTick.state.elapsedTicks
             attackCooldown = clockTick.state.attackCooldown
@@ -234,16 +236,16 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     foggy = false
                     val dawnSettlement = survivalViewModel.settleDawn(
                         inventory = colonyInventory,
-                        residents = residents.toList(),
+                        residents = currentResidents,
                         cafeteriaLevel = cafeteriaLevel,
-                        campMorale = campMorale
+                        campMorale = currentSimulationState.campMorale
                     )
                     colonyInventory = dawnSettlement.inventory
                     campMorale = dawnSettlement.campMorale
 
                     val constructionStart = survivalViewModel.tryStartAutomaticConstruction(
                         inventory = colonyInventory,
-                        residents = residents.toList()
+                        residents = currentResidents
                     )
                     colonyInventory = constructionStart.state.inventory
                     constructionStart.message?.let { message = it }
@@ -289,10 +291,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             }
             val activeFarmPlots = survivalViewModel.ensureFarmPlots(if (farmLevel > 0) farmLevel * 2 else farmPlots.size)
             // ResidentSystem owns deterministic work/home targeting and movement.
-            val movedResidents = residents.mapIndexed { index, resident ->
+            val movedResidents = currentResidents.mapIndexed { index, resident ->
                 ResidentSystem.moveOne(
                     index = index,
-                    residents = residents,
+                    residents = currentResidents,
                     night = night,
                     construction = npcConstruction,
                     farmPlots = activeFarmPlots,
@@ -419,11 +421,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
             walls.clear()
             walls.addAll(combatState.walls)
             // Night raids can injure residents; daylight allows slow recovery.
-            val nightInjury = if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && residents.isNotEmpty()) {
-                Random.nextInt(residents.size) to Random.nextInt(8, 19)
+            val nightInjury = if (night && elapsed % 12 == 0 && Random.nextInt(100) < 18 && currentResidents.isNotEmpty()) {
+                Random.nextInt(currentResidents.size) to Random.nextInt(8, 19)
             } else null
             val loyaltyRolls = if (!night && elapsed % 8 == 0) {
-                residents.count { it.loyalty < 100 }.let { count -> List(count) { Random.nextInt(4) } }
+                currentResidents.count { it.loyalty < 100 }.let { count -> List(count) { Random.nextInt(4) } }
             } else emptyList()
             val supportResult = survivalViewModel.advanceResidentSupport(
                 elapsed = elapsed,
@@ -438,7 +440,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
             zombies.addAll(supportResult.state.zombies)
             supportResult.message?.let { message = it }
             // Story eligibility and chapter content are owned by the simulation.
-            survivalViewModel.advanceStory(day, night, elapsed, storyStage, activeStory)
+            survivalViewModel.advanceStory(day, night, elapsed, currentSimulationState.storyStage, currentSimulationState.activeStory)
             val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
             val cleanup = survivalViewModel.cleanupDefeatedZombies(freeSlots)
             walls.removeAll { it.hp <= 0 }
