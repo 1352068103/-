@@ -402,7 +402,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 survivalViewModel.addKills(deadCount)
                 addResources(mapOf(ColonyItem.SCRAP to cleanup.scrapDropped))
             }
-            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $tickDay 天，击杀 ${survivalViewModel.state.value.kills} 只丧尸。" else "💀 你已倒下！坚持了 $tickDay 天，击杀 $kills 只丧尸。"
+            if (survivalViewModel.state.value.playerHp == 0 || survivalViewModel.state.value.baseHp == 0) message = if (survivalViewModel.state.value.baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $tickDay 天，击杀 ${survivalViewModel.state.value.kills} 只丧尸。" else "💀 你已倒下！坚持了 $tickDay 天，击杀 ${survivalViewModel.state.value.kills} 只丧尸。"
         }
     }
 
