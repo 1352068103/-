@@ -96,6 +96,36 @@ class SurvivalSimulationTest {
         assertEquals(93, result.baseHp)
     }
 
+
+    @Test
+    fun zombieCleanupRemovesDefeatedEnemiesAndBrokenWallsAndCapsScrapDrop() {
+        val state = SurvivalState(
+            zombies = listOf(
+                SurvivorZombie(0.2f, 0.2f, hp = 0f),
+                SurvivorZombie(0.3f, 0.3f, hp = -1f),
+                SurvivorZombie(0.4f, 0.4f, hp = 2f)
+            ),
+            walls = listOf(
+                SurvivorWall(0.2f, 0.2f, kind = 0, hp = 0),
+                SurvivorWall(0.3f, 0.3f, kind = 0, hp = 2)
+            )
+        )
+        val result = SurvivalSimulation.cleanupDefeatedZombies(state, freeInventorySlots = 1)
+        assertEquals(2, result.killed)
+        assertEquals(1, result.scrapDropped)
+        assertEquals(1, result.state.zombies.size)
+        assertEquals(1, result.state.walls.size)
+    }
+
+    @Test
+    fun zombieCleanupDoesNotDropScrapWhenInventoryIsFull() {
+        val state = SurvivalState(zombies = listOf(SurvivorZombie(0.2f, 0.2f, hp = 0f)))
+        val result = SurvivalSimulation.cleanupDefeatedZombies(state, freeInventorySlots = 0)
+        assertEquals(1, result.killed)
+        assertEquals(0, result.scrapDropped)
+        assertTrue(result.state.zombies.isEmpty())
+    }
+
     @Test
     fun residentSupportRecoversInjuredResidentsAndRaisesMoraleDuringDay() {
         val state = SurvivalState(

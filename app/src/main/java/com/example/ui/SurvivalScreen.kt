@@ -423,13 +423,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 }
                 if (event != null) activeStory = event
             }
+            val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
+            val cleanup = survivalViewModel.cleanupDefeatedZombies(freeSlots)
             walls.removeAll { it.hp <= 0 }
-            val dead = zombies.filter { it.hp <= 0f }
-            if (dead.isNotEmpty()) {
-                zombies.removeAll(dead.toSet())
-                kills += dead.size
-                val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
-                addResources(mapOf(ColonyItem.SCRAP to dead.size.coerceAtMost(freeSlots)))
+            val deadCount = cleanup.killed
+            if (deadCount > 0) {
+                zombies.removeAll { it.hp <= 0f }
+                kills += deadCount
+                addResources(mapOf(ColonyItem.SCRAP to cleanup.scrapDropped))
             }
             if (hp == 0 || baseHp == 0) message = if (baseHp == 0) "🏚️ 安全屋被摧毁！你坚持了 $day 天，击杀 $kills 只丧尸。" else "💀 你已倒下！坚持了 $day 天，击杀 $kills 只丧尸。"
         }

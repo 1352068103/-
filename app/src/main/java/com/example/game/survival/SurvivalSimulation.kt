@@ -91,6 +91,29 @@ internal object SurvivalSimulation {
         return state.copy(baseHp = baseHp, zombies = zombies, walls = walls)
     }
 
+
+    internal data class ZombieCleanupResult(
+        val state: SurvivalState,
+        val killed: Int,
+        val scrapDropped: Int
+    )
+
+    /** Removes defeated zombies and broken walls, preserving the original capped scrap drop. */
+    internal fun cleanupDefeatedZombies(
+        state: SurvivalState,
+        freeInventorySlots: Int
+    ): ZombieCleanupResult {
+        val killed = state.zombies.count { it.hp <= 0f }
+        return ZombieCleanupResult(
+            state = state.copy(
+                zombies = state.zombies.filter { it.hp > 0f },
+                walls = state.walls.filter { it.hp > 0 }
+            ),
+            killed = killed,
+            scrapDropped = killed.coerceAtMost(freeInventorySlots.coerceAtLeast(0))
+        )
+    }
+
     internal data class DawnSettlementResult(
         val inventory: ColonyInventory,
         val campMorale: Int

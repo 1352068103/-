@@ -68,6 +68,13 @@ internal class SurvivalViewModel : ViewModel() {
         return next
     }
 
+
+    fun cleanupDefeatedZombies(freeInventorySlots: Int): SurvivalSimulation.ZombieCleanupResult {
+        val result = SurvivalSimulation.cleanupDefeatedZombies(_state.value, freeInventorySlots)
+        _state.value = result.state
+        return result
+    }
+
     fun settleDawn(
         inventory: ColonyInventory,
         residents: List<SurvivorResident>,
