@@ -217,14 +217,14 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     searchedPlaces.clear()
                     foggy = false
                     val dawnSettlement = survivalViewModel.settleDawn(
-                        inventory = colonyInventory,
+                        inventory = survivalViewModel.state.value.inventory,
                         residents = currentResidents,
                         cafeteriaLevel = cafeteriaLevel,
                         campMorale = currentSimulationState.campMorale
                     )
 
                     val constructionStart = survivalViewModel.tryStartAutomaticConstruction(
-                        inventory = colonyInventory,
+                        inventory = survivalViewModel.state.value.inventory,
                         residents = currentResidents
                     )
                     constructionStart.message?.let { message = it }
@@ -298,7 +298,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (hypot(resident.x - plotX, resident.y - plotY) < 0.035f) {
                         val work = survivalViewModel.workFarmPlot(
                             plotId = plot.id,
-                            inventory = colonyInventory,
+                            inventory = survivalViewModel.state.value.inventory,
                             selectedCropType = selectedCropType,
                             day = day,
                             mutationRoll = Random.nextFloat()
@@ -331,7 +331,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val stockpileY = 0.68f + workRow * 0.025f
                 val result = survivalViewModel.workWorkshop(
                     residentId = resident.id,
-                    inventory = colonyInventory,
+                    inventory = survivalViewModel.state.value.inventory,
                     workshopLevel = workshopLevel,
                     enabled = resident.assignment == 1 && workshopLevel > 0 && resident.onDuty && resident.hp >= 40,
                     night = night,
@@ -358,7 +358,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                 val stockpileY = 0.68f + workRow * 0.025f
                 val result = survivalViewModel.workKitchen(
                     residentId = resident.id,
-                    inventory = colonyInventory,
+                    inventory = survivalViewModel.state.value.inventory,
                     recipe = activeKitchenRecipe,
                     kitchenLevel = cafeteriaLevel,
                     enabled = resident.assignment == 2 && cafeteriaLevel > 0,
@@ -367,7 +367,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     atStockpile = hypot(resident.x - stockpileX, resident.y - stockpileY) < 0.018f,
                     atKitchen = hypot(resident.x - kitchenX, resident.y - kitchenY) < 0.018f
                 )
-                colonyInventory = result.inventory
                 when (result.event) {
                     SurvivalSimulation.KitchenEvent.MATERIALS_COLLECTED ->
                         message = "📦 ${resident.name}领取了${result.order?.recipe?.id}的食材，订单菜谱已锁定。"
