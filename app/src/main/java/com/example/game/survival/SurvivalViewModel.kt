@@ -40,6 +40,10 @@ internal class SurvivalViewModel : ViewModel() {
         _state.value = _state.value.copy(zombies = transform(_state.value.zombies).toList())
     }
 
+    fun updateWalls(transform: (List<SurvivorWall>) -> List<SurvivorWall>) {
+        _state.value = _state.value.copy(walls = transform(_state.value.walls).toList())
+    }
+
     fun addWall(wall: SurvivorWall) {
         _state.value = _state.value.copy(walls = _state.value.walls + wall)
     }
