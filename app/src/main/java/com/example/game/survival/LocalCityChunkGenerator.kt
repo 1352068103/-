@@ -68,7 +68,7 @@ internal object LocalCityChunkGenerator {
             } else LocalTileKind.BUILDING
         }
 
-        val road = DaxinganlingCityMap.roads.firstOrNull { roadTouches(x, y, road) }
+        val road = DaxinganlingCityMap.roads.firstOrNull { candidate -> roadTouches(x, y, candidate) }
         if (road != null) return LocalTileKind.ASPHALT
 
         val sidewalk = DaxinganlingCityMap.roads.any { roadNear(x, y, it, 0.014f) }
