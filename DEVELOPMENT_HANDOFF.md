@@ -761,3 +761,14 @@
 - 修正剧情推进在夜间、非触发 tick 或已有待处理剧情时的 no-op 返回值：现在会将调用方传入的 storyStage 与 activeStory 保留在返回的 SurvivalState 中，避免已有剧情事件被丢失。
 - CI #374 曾报告 141 项测试中 2 项失败，根因分别是上述测试期望错误和 no-op 分支未同步 activeStory。修复已推送，等待最新 Actions 重新验证。
 - 本轮没有进行 Android 实机测试。
+
+
+### 2027-01-01：居民状态单一数据源迁移（第一阶段）
+
+- `SurvivalScreen` 不再通过 `mutableStateListOf` 持有居民副本，居民列表和 nextResidentId 改为直接读取 `SurvivalState`。
+- `SurvivalViewModel` 新增 `updateResidents`、`updateResident`、`addResident`、`resetResidents`，统一居民移动、招募、治疗、休养/返岗、训练、装备、技能与工作分配的写入口。
+- 居民移动由 UI 计算新快照，再一次性提交给 ViewModel；同一 500ms 游戏循环内的农场、工坊、食堂和建造逻辑继续使用该 tick 的移动后快照，避免等待 Compose 重组造成一帧延迟。
+- 修复 `LaunchedEffect(Unit)` 捕获旧居民快照的问题：每个 tick 从 `survivalViewModel.state.value` 读取最新居民和剧情状态，避免闭包一直使用初始名单。
+- 剧情阶段、待处理剧情、救援标记、信任与士气改为从 `SurvivalState` 读取；清晨结算和宿舍/食堂升级的士气变化通过 ViewModel 写入状态。
+- 新增 `SurvivalViewModelTest`，覆盖居民更新、招募 ID 递增和重置初始居民/剧情状态。
+- 本阶段尚未迁移库存、玩家生命、基地生命、丧尸/墙体等其他 UI 状态；仍需实机验证居民移动、招募、工作、受伤恢复和重新开始流程。
