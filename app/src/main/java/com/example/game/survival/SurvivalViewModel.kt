@@ -230,6 +230,18 @@ internal class SurvivalViewModel : ViewModel() {
         if (amount > 0) _state.value = _state.value.copy(kills = _state.value.kills + amount)
     }
 
+    fun resetSearchedPlaces() {
+        _state.value = _state.value.copy(searchedPlaces = emptySet())
+    }
+
+    fun markPlaceSearched(placeId: String) {
+        if (placeId.isNotBlank()) _state.value = _state.value.copy(searchedPlaces = _state.value.searchedPlaces + placeId)
+    }
+
+    fun resetRunProgress() {
+        _state.value = _state.value.copy(kills = 0, searchedPlaces = emptySet())
+    }
+
     fun resetClock() {
         _state.value = _state.value.copy(
             elapsedTicks = 0,
