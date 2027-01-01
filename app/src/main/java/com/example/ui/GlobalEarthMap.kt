@@ -72,7 +72,7 @@ private data class EarthMapData(val rings: List<EarthRing>) {
  * equirectangular overview is for navigation only, not a distance ruler.
  */
 @Composable
-fun GlobalEarthMap(
+internal fun GlobalEarthMap(
     modifier: Modifier = Modifier,
     playerLocation: WorldGeoPoint? = null,
     onPlayerLocationSelected: (WorldGeoPoint) -> Unit = {}

@@ -1079,3 +1079,10 @@
 - SurvivalState 新增可空 `globalPlayerPosition`，SurvivalViewModel 提供设置入口；全球地图点击坐标后可按“设为玩家位置”确认，地图以醒目标记显示已设置的全球玩家位置。
 - 该全球坐标目前与旧聚落局部坐标并存，不会错误覆盖旧地图角色位置；尚未实现全球移动、居民/资源坐标迁移、存档持久化和全球探索迷雾。设置位置目前是当前 ViewModel 生命周期内状态。
 - 本次包含代码与测试，提交后由同一轮 Actions 验证，避免文档紧跟 push 导致代码 CI 被取消；尚未设备实测。
+
+
+### 2027-01-01：全球地图编译可见性修复
+
+- Actions run `53157758861` 在 Kotlin 编译阶段失败，错误为公开函数 `GlobalEarthMap` 的参数暴露了内部类型 `WorldGeoPoint`。
+- 将仅供应用内部 UI 调用的 `GlobalEarthMap` composable 标记为 `internal`，使 API 可见性与全球坐标模型保持一致；不改变地图渲染、选点或玩家标记行为。
+- 该次 workflow 的 APK job 因单元测试/编译 job 失败而跳过。修复提交后等待完整 Actions 重新验证；尚未进行 Android 实机测试。
