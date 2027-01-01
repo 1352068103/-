@@ -134,30 +134,6 @@ fun SurvivalScreen(onExit: () -> Unit) {
         return true
     }
 
-    fun chooseStory(choice: Int) {
-        val event = activeStory ?: return
-        val result = survivalViewModel.resolveStoryChoice(
-            event = event,
-            choice = choice,
-            inventory = colonyInventory,
-            residents = residents.toList(),
-            residentCapacity = residentCapacity,
-            nextResidentId = nextResidentId,
-            rescuedStranger = rescuedStranger,
-            trustScore = trustScore,
-            campMorale = campMorale
-        )
-        colonyInventory = result.state.inventory
-        residents.clear()
-        residents.addAll(result.state.residents)
-        nextResidentId = result.state.nextResidentId
-        rescuedStranger = result.state.rescuedStranger
-        trustScore = result.state.trustScore
-        campMorale = result.state.campMorale
-        storyStage = result.state.storyStage
-        activeStory = result.state.activeStory
-        result.message?.let { message = it }
-    }
     val npcHomes = survivalState.homes
     val npcConstruction = survivalState.construction
     var day by remember { mutableIntStateOf(1) }
@@ -191,6 +167,30 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val unlockedKitchenRecipes = ColonyRecipes.ALL.filter { it.requiredKitchenLevel <= cafeteriaLevel }.ifEmpty { listOf(ColonyRecipes.SIMPLE_MEAL) }
     val activeKitchenRecipe = unlockedKitchenRecipes[selectedKitchenRecipe.coerceIn(0, unlockedKitchenRecipes.lastIndex)]
     val residentCapacity = 10 + dormLevel * 2
+    fun chooseStory(choice: Int) {
+        val event = activeStory ?: return
+        val result = survivalViewModel.resolveStoryChoice(
+            event = event,
+            choice = choice,
+            inventory = colonyInventory,
+            residents = residents.toList(),
+            residentCapacity = residentCapacity,
+            nextResidentId = nextResidentId,
+            rescuedStranger = rescuedStranger,
+            trustScore = trustScore,
+            campMorale = campMorale
+        )
+        colonyInventory = result.state.inventory
+        residents.clear()
+        residents.addAll(result.state.residents)
+        nextResidentId = result.state.nextResidentId
+        rescuedStranger = result.state.rescuedStranger
+        trustScore = result.state.trustScore
+        campMorale = result.state.campMorale
+        storyStage = result.state.storyStage
+        activeStory = result.state.activeStory
+        result.message?.let { message = it }
+    }
     val farmWorkers = residents.count { it.assignment == 0 && it.hp > 0 && it.onDuty }
     val workshopWorkers = residents.count { it.assignment == 1 && it.hp > 0 && it.onDuty }
     val cafeteriaWorkers = residents.count { it.assignment == 2 && it.hp > 0 && it.onDuty }
