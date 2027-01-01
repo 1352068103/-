@@ -78,6 +78,26 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun residentSupportPublishesPlayerHealingAndBaseRepairs() {
+        val viewModel = SurvivalViewModel()
+        viewModel.setPlayerHp(50)
+        viewModel.setBaseHp(50)
+
+        val result = viewModel.advanceResidentSupport(
+            elapsed = 24,
+            isNight = false,
+            playerHp = 50,
+            nightInjury = null,
+            loyaltyRolls = emptyList()
+        )
+
+        assertTrue(result.playerHp > 50)
+        assertTrue(result.state.baseHp > 50)
+        assertEquals(result.playerHp, viewModel.state.value.playerHp)
+        assertEquals(result.state.baseHp, viewModel.state.value.baseHp)
+    }
+
+    @Test
     fun resetResidentsRestoresInitialRosterAndStoryProgress() {
         val viewModel = SurvivalViewModel()
         viewModel.addResident(SurvivorResident(4, "测试居民", 2))
