@@ -419,10 +419,15 @@ fun SurvivalScreen(onExit: () -> Unit) {
         survivalViewModel.setAttackCooldown(attackCooldown)
         val target = zombies.minByOrNull { hypot(it.x - px, it.y - py) }
         if (target != null && hypot(target.x - px, target.y - py) < 0.42f) {
+            val targetIndex = zombies.indexOf(target)
             val damagedTarget = target.copy(hp = target.hp - 2f)
-            survivalViewModel.updateZombies { current -> current.map { if (it == target) damagedTarget else it } }
+            survivalViewModel.updateZombies { current ->
+                current.mapIndexed { index, zombie -> if (index == targetIndex) damagedTarget else zombie }
+            }
             if (damagedTarget.hp <= 0f) {
-                survivalViewModel.updateZombies { current -> current.filterNot { it == damagedTarget } }
+                survivalViewModel.updateZombies { current ->
+                    current.filterIndexed { index, _ -> index != targetIndex }
+                }
                 kills++
                 val freeSlots = (bagCapacity - wood - ammo - medkits - scrap).coerceAtLeast(0)
                 if (freeSlots > 0) addResources(mapOf(ColonyItem.SCRAP to 1))
