@@ -149,9 +149,11 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
     fun addResident(resident: SurvivorResident) {
-        _state.value = _state.value.copy(
-            residents = _state.value.residents + resident,
-            nextResidentId = maxOf(_state.value.nextResidentId, resident.id + 1)
+        val current = _state.value
+        if (current.residents.any { it.id == resident.id }) return
+        _state.value = current.copy(
+            residents = current.residents + resident,
+            nextResidentId = maxOf(current.nextResidentId, resident.id + 1)
         )
     }
 
@@ -162,15 +164,33 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
     fun resetResidents() {
-        _state.value = _state.value.copy(
-            residents = SurvivalState().residents,
-            nextResidentId = 4,
-            selectedResidentId = 1,
-            rescuedStranger = false,
-            storyStage = 0,
-            activeStory = null,
-            trustScore = 0,
-            campMorale = 65
+        val current = _state.value
+        val defaults = SurvivalState()
+        val refunds = mutableMapOf<com.example.game.ColonyItem, Int>()
+        current.kitchenOrders.values.forEach { order ->
+            order.cargo.forEach { (item, amount) ->
+                refunds[item] = (refunds[item] ?: 0) + amount
+            }
+        }
+        current.workshopOrders.values.forEach { order ->
+            order.cargo.forEach { (item, amount) ->
+                refunds[item] = (refunds[item] ?: 0) + amount
+            }
+        }
+
+        _state.value = current.copy(
+            residents = defaults.residents,
+            nextResidentId = defaults.nextResidentId,
+            selectedResidentId = defaults.selectedResidentId,
+            rescuedStranger = defaults.rescuedStranger,
+            storyStage = defaults.storyStage,
+            activeStory = defaults.activeStory,
+            trustScore = defaults.trustScore,
+            campMorale = defaults.campMorale,
+            inventory = if (refunds.isEmpty()) current.inventory else current.inventory.add(refunds),
+            kitchenOrders = emptyMap(),
+            workshopOrders = emptyMap(),
+            construction = null
         )
     }
 
