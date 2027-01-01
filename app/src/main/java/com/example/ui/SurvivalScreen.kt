@@ -696,8 +696,82 @@ fun SurvivalScreen(onExit: () -> Unit) {
             Canvas(Modifier.fillMaxWidth().height(300.dp).border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp)).background(Color(0xFF526D4C), RoundedCornerShape(14.dp)).pointerInput(buildMode, wood, scrap) { detectTapGestures { tap -> placeBuilding(tap.x / size.width, tap.y / size.height) } }) {
                 val w = size.width
                 val h = size.height
-                for (i in 0..12) drawLine(Color(0x22502F25), Offset(w * i / 12f, 0f), Offset(w * i / 12f, h), 1f)
-                for (i in 0..10) drawLine(Color(0x22502F25), Offset(0f, h * i / 10f), Offset(w, h * i / 10f), 1f)
+                // Procedural wilderness tilemap: a readable top-down survival world, not an empty green panel.
+                val cell = 34f
+                val cols = (w / cell).toInt() + 1
+                val rows = (h / cell).toInt() + 1
+                fun noise(x: Int, y: Int, salt: Int = 0): Float {
+                    val n = kotlin.math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453
+                    return (n - kotlin.math.floor(n)).toFloat()
+                }
+                fun inPond(x: Float, y: Float): Boolean {
+                    val ponds = listOf(0.13f to 0.25f, 0.86f to 0.72f, 0.91f to 0.18f)
+                    return ponds.any { (px, py) ->
+                        val dx = (x - px) / 0.105f
+                        val dy = (y - py) / 0.13f
+                        dx * dx + dy * dy < 1f
+                    }
+                }
+                fun onTrail(x: Float, y: Float): Boolean {
+                    val mainTrail = kotlin.math.abs(y - (0.78f - 0.48f * x + 0.13f * kotlin.math.sin(x * 8f))) < 0.025f
+                    val campTrail = kotlin.math.abs(x - 0.5f) < 0.025f && y in 0.55f..0.91f
+                    return mainTrail || campTrail
+                }
+                for (gy in 0..rows) for (gx in 0..cols) {
+                    val left = gx * cell
+                    val top = gy * cell
+                    val cx = (left + cell * 0.5f) / w
+                    val cy = (top + cell * 0.5f) / h
+                    val n = noise(gx, gy)
+                    val pond = inPond(cx, cy)
+                    val trail = !pond && onTrail(cx, cy)
+                    val grass = when ((n * 5f).toInt()) {
+                        0 -> Color(0xFF526F48)
+                        1 -> Color(0xFF58764B)
+                        2 -> Color(0xFF5D794E)
+                        3 -> Color(0xFF627D50)
+                        else -> Color(0xFF55734A)
+                    }
+                    val tile = when {
+                        pond -> if (n > 0.55f) Color(0xFF477E83) else Color(0xFF3E7279)
+                        trail -> if (n > 0.5f) Color(0xFF9B805B) else Color(0xFF8B7252)
+                        else -> grass
+                    }
+                    drawRect(tile, Offset(left, top), androidx.compose.ui.geometry.Size(cell + 1f, cell + 1f))
+                    if (pond) {
+                        drawLine(Color(0x557FC4C5), Offset(left + cell * 0.18f, top + cell * 0.35f), Offset(left + cell * 0.72f, top + cell * 0.35f), 2f)
+                        if (n > 0.62f) drawCircle(Color(0xFF9BCB83), 3f, Offset(left + cell * 0.72f, top + cell * 0.7f))
+                    } else if (trail) {
+                        drawCircle(Color(0x5570543B), 2f, Offset(left + cell * n, top + cell * noise(gx, gy, 2)))
+                    } else if (n > 0.79f) {
+                        drawCircle(Color(0xFF78965A), 2.2f, Offset(left + cell * noise(gx, gy, 3), top + cell * noise(gx, gy, 4)))
+                    }
+                }
+                // Forest edge clusters and scattered harvestable-looking stones frame the settlement.
+                val trees = listOf(
+                    0.06f to 0.12f, 0.12f to 0.10f, 0.20f to 0.08f, 0.30f to 0.10f,
+                    0.73f to 0.09f, 0.82f to 0.11f, 0.94f to 0.10f, 0.97f to 0.25f,
+                    0.05f to 0.55f, 0.10f to 0.67f, 0.91f to 0.53f, 0.96f to 0.62f,
+                    0.08f to 0.88f, 0.17f to 0.91f, 0.83f to 0.90f, 0.93f to 0.86f
+                )
+                trees.forEachIndexed { index, (tx, ty) ->
+                    if (!inPond(tx, ty) && !onTrail(tx, ty)) {
+                        val x = w * tx; val y = h * ty
+                        val crown = if (index % 3 == 0) Color(0xFF31583D) else Color(0xFF3C6541)
+                        drawCircle(Color(0x5530221B), 17f, Offset(x + 3f, y + 12f))
+                        drawCircle(crown, 17f, Offset(x, y))
+                        drawCircle(if (index % 2 == 0) Color(0xFF668B50) else Color(0xFF527B49), 10f, Offset(x - 5f, y - 6f))
+                        drawCircle(Color(0xFF9BAE62), 2.5f, Offset(x + 5f, y - 8f))
+                    }
+                }
+                listOf(0.28f to 0.73f, 0.70f to 0.69f, 0.34f to 0.30f, 0.89f to 0.39f).forEach { (rx, ry) ->
+                    if (!inPond(rx, ry)) {
+                        val x = w * rx; val y = h * ry
+                        drawOval(Color(0x5530221B), Offset(x - 10f, y - 4f), androidx.compose.ui.geometry.Size(22f, 13f))
+                        drawRoundRect(Color(0xFF8B9180), Offset(x - 9f, y - 9f), androidx.compose.ui.geometry.Size(18f, 13f), androidx.compose.ui.geometry.CornerRadius(5f))
+                        drawRoundRect(Color(0xFFB3B49A), Offset(x - 5f, y - 8f), androidx.compose.ui.geometry.Size(7f, 4f), androidx.compose.ui.geometry.CornerRadius(2f))
+                    }
+                }
                 // Draw transparent sprites inside their target box without distorting their native aspect ratio.
                 fun sprite(file: String, cx: Float, cy: Float, width: Float, height: Float) {
                     val bitmap = buildingSprites[file] ?: return
