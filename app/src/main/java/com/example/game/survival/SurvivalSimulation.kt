@@ -509,7 +509,8 @@ internal object SurvivalSimulation {
         enabled: Boolean,
         night: Boolean,
         atStockpile: Boolean,
-        atBench: Boolean
+        atBench: Boolean,
+        canWork: Boolean = true
     ): WorkshopTickResult {
         val previousOrder = state.workshopOrders[residentId]
 
@@ -528,8 +529,8 @@ internal object SurvivalSimulation {
             )
         }
 
-        // Night pauses the order without losing reserved materials or progress.
-        if (night) {
+        // Night, injury and time off pause the order without losing reserved materials or progress.
+        if (night || !canWork) {
             return WorkshopTickResult(
                 state, inventory, previousOrder, previousOrder, ResidentWorkshopEvent.NONE
             )
