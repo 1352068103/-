@@ -772,3 +772,15 @@
 - 剧情阶段、待处理剧情、救援标记、信任与士气改为从 `SurvivalState` 读取；清晨结算和宿舍/食堂升级的士气变化通过 ViewModel 写入状态。
 - 新增 `SurvivalViewModelTest`，覆盖居民更新、招募 ID 递增和重置初始居民/剧情状态。
 - 本阶段尚未迁移库存、玩家生命、基地生命、丧尸/墙体等其他 UI 状态；仍需实机验证居民移动、招募、工作、受伤恢复和重新开始流程。
+
+
+### 2027-01-01：库存状态单一数据源迁移（第一阶段）
+
+- `SurvivalScreen` 不再使用 `remember { mutableStateOf(ColonyInventory(...)) }` 保存独立库存副本，界面库存改为只读 `survivalState.inventory`。
+- `SurvivalViewModel` 新增 `setInventory`、`updateInventory`、`addResources`、`spendResource`，统一库存替换、增加和扣除入口；资源不足时扣除失败且不改变状态。
+- 搜刮、拾取、战斗掉落、建造、治疗、居民训练/装备/技能、设施升级等既有 UI 资源操作通过 ViewModel API 更新，不再直接给 Compose 库存变量赋值。
+- 剧情选择、清晨结算、自动建造、农场、工坊和食堂的模拟结果由 ViewModel 写回库存；删除屏幕层对这些结果的重复库存赋值。
+- 500ms 游戏循环中的农场、工坊和食堂调用改为在每次操作前读取 `survivalViewModel.state.value.inventory`，避免同一 tick 内多个居民连续操作时使用旧库存快照覆盖前一笔交易。
+- 新增 ViewModel 测试覆盖库存增加、成功扣除、资源不足不扣除，以及替换库存后权威状态同步。
+- 本阶段只迁移库存，不调整资源初始量、搜刮掉落、制作配方、建造成本、食物结算或任何提示文案。玩家生命、基地生命、建筑等级、丧尸/墙体/炮塔等状态仍有 UI 本地副本，后续分片迁移。
+- 本轮代码已提交，Actions 正在验证；尚未进行 Android 实机测试。
