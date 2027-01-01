@@ -438,4 +438,32 @@ internal class SurvivalViewModelTest {
         assertEquals(-1, viewModel.state.value.selectedResidentId)
     }
 
+    @Test
+    fun inventoryDoesNotRetainCallerOwnedMutableAmounts() {
+        val viewModel = SurvivalViewModel()
+        val amounts = mutableMapOf(com.example.game.ColonyItem.WOOD to 7)
+
+        viewModel.setInventory(com.example.game.ColonyInventory(amounts))
+        amounts[com.example.game.ColonyItem.WOOD] = 99
+
+        assertEquals(7, viewModel.state.value.inventory[com.example.game.ColonyItem.WOOD])
+
+        val updatedAmounts = mutableMapOf(com.example.game.ColonyItem.SCRAP to 4)
+        viewModel.updateInventory { com.example.game.ColonyInventory(updatedAmounts) }
+        updatedAmounts[com.example.game.ColonyItem.SCRAP] = 88
+
+        assertEquals(4, viewModel.state.value.inventory[com.example.game.ColonyItem.SCRAP])
+    }
+
+    @Test
+    fun residentUpdatesDoNotRetainCallerOwnedMutableList() {
+        val viewModel = SurvivalViewModel()
+        val externalResidents = mutableListOf(SurvivorResident(9, "临时居民", 1))
+
+        viewModel.updateResidents { externalResidents }
+        externalResidents.clear()
+
+        assertEquals(listOf(9), viewModel.state.value.residents.map { it.id })
+    }
+
 }
