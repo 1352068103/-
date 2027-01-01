@@ -124,6 +124,52 @@ internal object GlobalExploration {
         return runs
     }
 
+
+    /**
+     * Selects only runs intersecting the visible geographic chunk rectangle.
+     * Runs are latitude-sorted, so binary search skips all rows north of the
+     * viewport before scanning the small visible latitude window.
+     */
+    fun visibleFogRuns(
+        runs: List<WorldChunkRun>,
+        minLatitudeBand: Int,
+        maxLatitudeBand: Int,
+        minLongitudeBand: Int,
+        maxLongitudeBand: Int
+    ): List<WorldChunkRun> {
+        if (runs.isEmpty() || minLatitudeBand > maxLatitudeBand ||
+            minLongitudeBand > maxLongitudeBand
+        ) return emptyList()
+        val firstLatitude = minLatitudeBand.coerceIn(0, WorldChunkAddress.LATITUDE_BANDS - 1)
+        val lastLatitude = maxLatitudeBand.coerceIn(0, WorldChunkAddress.LATITUDE_BANDS - 1)
+        val firstLongitude = minLongitudeBand.coerceIn(0, WorldChunkAddress.LONGITUDE_BANDS - 1)
+        val lastLongitude = maxLongitudeBand.coerceIn(0, WorldChunkAddress.LONGITUDE_BANDS - 1)
+        if (firstLatitude > lastLatitude || firstLongitude > lastLongitude) return emptyList()
+
+        var low = 0
+        var high = runs.size
+        while (low < high) {
+            val middle = (low + high) ushr 1
+            if (runs[middle].latitudeBand < firstLatitude) low = middle + 1 else high = middle
+        }
+
+        val visible = ArrayList<WorldChunkRun>()
+        var index = low
+        while (index < runs.size && runs[index].latitudeBand <= lastLatitude) {
+            val run = runs[index]
+            if (run.endLongitudeBand >= firstLongitude &&
+                run.startLongitudeBand <= lastLongitude
+            ) {
+                visible += run.copy(
+                    startLongitudeBand = max(run.startLongitudeBand, firstLongitude),
+                    endLongitudeBand = min(run.endLongitudeBand, lastLongitude)
+                )
+            }
+            index++
+        }
+        return visible
+    }
+
     /** Stable compact representation for persistence; malformed entries are ignored on load. */
     fun encode(chunks: Set<WorldChunkAddress>): String =
         chunks.asSequence()

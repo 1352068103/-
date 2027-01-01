@@ -73,6 +73,28 @@ class GlobalExplorationTest {
         assertTrue(GlobalExploration.fogRuns(emptySet()).isEmpty())
     }
 
+
+    @Test
+    fun visibleFogRunsSkipsRowsOutsideViewportAndClipsLongitude() {
+        val runs = listOf(
+            WorldChunkRun(1, 10, 12),
+            WorldChunkRun(5, 2, 8),
+            WorldChunkRun(5, 20, 25),
+            WorldChunkRun(9, 3, 6)
+        )
+        assertEquals(
+            listOf(WorldChunkRun(5, 4, 7)),
+            GlobalExploration.visibleFogRuns(runs, 4, 6, 4, 7)
+        )
+    }
+
+    @Test
+    fun visibleFogRunsReturnsEmptyWhenViewportDoesNotIntersectExploration() {
+        val runs = listOf(WorldChunkRun(5, 10, 20))
+        assertTrue(GlobalExploration.visibleFogRuns(runs, 6, 8, 10, 20).isEmpty())
+        assertTrue(GlobalExploration.visibleFogRuns(runs, 1, 4, 10, 20).isEmpty())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun revealRejectsUnboundedRadius() {
         GlobalExploration.reveal(emptySet(), WorldGeoPoint(0.0, 0.0), 100_001.0)

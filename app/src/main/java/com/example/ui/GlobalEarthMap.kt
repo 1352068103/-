@@ -210,7 +210,30 @@ internal fun GlobalEarthMap(
                 // chunk runs from an offscreen layer, keeping the mask aligned at every zoom.
                 if (playerLocation != null) {
                     drawRect(Color(0xE6000812))
-                    exploredFogRuns.forEach { run ->
+                    // Convert the screen viewport back to geographic chunk bands.
+                    // Only runs intersecting this rectangle are visited at this zoom/pan.
+                    val viewportLeft = ((-worldLeft - pan.x) / zoom / worldWidth).coerceIn(0f, 1f)
+                    val viewportRight = ((size.width - worldLeft - pan.x) / zoom / worldWidth).coerceIn(0f, 1f)
+                    val viewportTop = ((-worldTop - pan.y) / zoom / worldHeight).coerceIn(0f, 1f)
+                    val viewportBottom = ((size.height - worldTop - pan.y) / zoom / worldHeight).coerceIn(0f, 1f)
+                    val minLongitudeBand = (viewportLeft * WorldChunkAddress.LONGITUDE_BANDS)
+                        .toInt().coerceIn(0, WorldChunkAddress.LONGITUDE_BANDS - 1)
+                    val maxLongitudeBand = (viewportRight * WorldChunkAddress.LONGITUDE_BANDS)
+                        .toInt().coerceIn(0, WorldChunkAddress.LONGITUDE_BANDS - 1)
+                    val minLatitudeBand = (WorldChunkAddress.LATITUDE_BANDS -
+                        (viewportBottom * WorldChunkAddress.LATITUDE_BANDS).toInt() - 1)
+                        .coerceIn(0, WorldChunkAddress.LATITUDE_BANDS - 1)
+                    val maxLatitudeBand = (WorldChunkAddress.LATITUDE_BANDS -
+                        (viewportTop * WorldChunkAddress.LATITUDE_BANDS).toInt() - 1)
+                        .coerceIn(0, WorldChunkAddress.LATITUDE_BANDS - 1)
+                    val visibleFogRuns = GlobalExploration.visibleFogRuns(
+                        exploredFogRuns,
+                        minLatitudeBand,
+                        maxLatitudeBand,
+                        minLongitudeBand,
+                        maxLongitudeBand
+                    )
+                    visibleFogRuns.forEach { run ->
                         val left = worldWidth * run.startLongitudeBand / WorldChunkAddress.LONGITUDE_BANDS
                         val right = worldWidth * (run.endLongitudeBand + 1) / WorldChunkAddress.LONGITUDE_BANDS
                         val top = worldHeight * (WorldChunkAddress.LATITUDE_BANDS - run.latitudeBand - 1) /
