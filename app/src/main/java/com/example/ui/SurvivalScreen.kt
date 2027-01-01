@@ -447,7 +447,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
     fun placeBuilding(x: Float, y: Float) {
         if (buildMode == 0) { message = "先选择木墙或炮塔，再点击地图放置"; return }
-        if (hypot(x - px, y - py) < 0.09f || walls.any { hypot(it.x - x, it.y - y) < 0.07f } || turretPositions.any { hypot(it.x / 10000f - x, it.y / 10000f - y) < 0.07f }) {
+        if (hypot(x - px, y - py) < 0.09f || walls.any { hypot(it.x - x, it.y - y) < 0.07f } || turretPositions.any { hypot(it.first - x, it.second - y) < 0.07f }) {
             message = "这里太挤了，换个位置！"; return
         }
         if (buildMode == 1) {
@@ -960,7 +960,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     sprite("buildings_and_turrets_013.png", wall.x, wall.y, 34f, 27f)
                 }
                 turretPositions.forEach { position ->
-                    sprite("buildings_and_turrets_020.png", position.x / 10000f, position.y / 10000f, 42f, 42f)
+                    sprite("buildings_and_turrets_020.png", position.first, position.second, 42f, 42f)
                 }
                 zombies.forEach {
                     val bodyColor = when (it.kind) { 1 -> Color(0xFFFFB45C); 2 -> Color(0xFF777C83); else -> Color(0xFF9DBB78) }
