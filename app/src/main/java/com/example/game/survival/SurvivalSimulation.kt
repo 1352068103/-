@@ -56,6 +56,31 @@ internal object SurvivalSimulation {
         val hasMedkit: Boolean
     )
 
+    private fun createZombie(day: Int, isNight: Boolean, roll: ZombieSpawnRoll): SurvivorZombie {
+        val kind = when {
+            day >= 6 && roll.kindRoll < 7 -> 3
+            day >= 3 && roll.kindRoll < 20 -> 2
+            isNight && roll.kindRoll < 42 -> 1
+            roll.kindRoll < 22 -> 1
+            else -> 0
+        }
+        val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; 3 -> 14f; else -> 3f }
+        return SurvivorZombie(
+            roll.xRoll.coerceIn(0.04f, 0.96f),
+            if (roll.edgeIsTop) 0.03f else 0.97f,
+            hp,
+            kind
+        )
+    }
+
+    /** Adds one ordinary timed spawn using caller-provided randomness. */
+    internal fun spawnZombie(
+        state: SurvivalState,
+        day: Int,
+        isNight: Boolean,
+        roll: ZombieSpawnRoll
+    ): SurvivalState = state.copy(zombies = state.zombies + createZombie(day, isNight, roll))
+
     /** Resolves the original night raid and its random encounter from explicit rolls. */
     internal fun resolveNightEvent(
         state: SurvivalState,
@@ -72,21 +97,7 @@ internal object SurvivalSimulation {
 
         fun appendZombies(rolls: List<ZombieSpawnRoll>) {
             rolls.forEach { roll ->
-                val kind = when {
-                    day >= 6 && roll.kindRoll < 7 -> 3
-                    day >= 3 && roll.kindRoll < 20 -> 2
-                    roll.kindRoll < 42 -> 1
-                    else -> 0
-                }
-                val hp = when (kind) { 1 -> 2.4f; 2 -> 8f; 3 -> 14f; else -> 3f }
-                zombies.add(
-                    SurvivorZombie(
-                        roll.xRoll.coerceIn(0.04f, 0.96f),
-                        if (roll.edgeIsTop) 0.03f else 0.97f,
-                        hp,
-                        kind
-                    )
-                )
+                zombies.add(createZombie(day, true, roll))
             }
         }
 
