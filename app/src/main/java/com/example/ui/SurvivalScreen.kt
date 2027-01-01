@@ -774,21 +774,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             placeBuilding((worldX / 1024.0).toFloat(), (worldY / 1024.0).toFloat())
                         }
                     }
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = { followPlayer = true },
-                    enabled = !followPlayer,
-                    modifier = Modifier.weight(1f)
-                ) { Text(if (followPlayer) "📍 正在跟随玩家" else "📍 回到玩家") }
-                Text(
-                    "拖动地图可自由观察 · 双指缩放",
-                    color = Color(0xFFB9D7E8),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Canvas
-                val camera = localCamera ?: LocalWorldCamera(512.0, 512.0, minOf(w, h) / 1024.0)
+            ) {
+                val w = size.width
+                val h = size.height
+                val camera = localCamera ?: LocalWorldCamera(px * 1024.0, py * 1024.0, minOf(w, h) / 1024.0)
                 val pixelsPerMeter = camera.pixelsPerMeter.toFloat()
                 val cameraScaleX = pixelsPerMeter * 1024f / w
                 val cameraScaleY = pixelsPerMeter * 1024f / h
@@ -1293,6 +1282,18 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     walkPhase = if (playerStep % 2 == 0) -0.8f else 0.8f
                 )
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = { followPlayer = true },
+                    enabled = !followPlayer,
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (followPlayer) "📍 正在跟随玩家" else "📍 回到玩家") }
+                Text(
+                    "拖动地图可自由观察 · 双指缩放",
+                    color = Color(0xFFB9D7E8),
+                    modifier = Modifier.weight(1f)
+                )
             }
             }
             val selectedBuilding = DaxinganlingCityMap.buildings.firstOrNull { it.id == survivalState.selectedBuildingId }
