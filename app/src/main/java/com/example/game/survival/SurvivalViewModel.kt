@@ -76,6 +76,13 @@ internal class SurvivalViewModel : ViewModel() {
         _state.value = _state.value.copy(baseHp = value.coerceIn(0, 100))
     }
 
+    fun resetRun(inventory: ColonyInventory) {
+        _state.value = SurvivalState(
+            inventory = inventory,
+            message = "新家园计划重新启动！欢迎所有世界的迷路居民！"
+        )
+    }
+
     fun resetHealth() {
         _state.value = _state.value.copy(playerHp = 100, baseHp = 100)
     }
