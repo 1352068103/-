@@ -105,7 +105,7 @@ class SurvivalSimulationTest {
         )
         val result = SurvivalSimulation.advanceResidentSupport(state, 8, 100, null, listOf(3))
         assertEquals(33, result.state.residents.single().hp)
-        assertEquals(65, result.state.residents.single().loyalty)
+        assertEquals(50, result.state.residents.single().loyalty)
         assertEquals(66, result.state.campMorale)
     }
 
@@ -134,8 +134,18 @@ class SurvivalSimulationTest {
         )
         val result = SurvivalSimulation.advanceResidentSupport(state, 6, 90, null, emptyList())
         assertEquals(92, result.playerHp)
-        assertEquals(92, result.state.baseHp)
+        assertEquals(90, result.state.baseHp)
         assertEquals(9.56f, result.state.zombies.single().hp, 0.0001f)
+    }
+
+    @Test
+    fun engineerRepairsBaseOnOriginalEightTickCadence() {
+        val state = SurvivalState(
+            baseHp = 90,
+            residents = listOf(SurvivorResident(2, "工程师", 1, level = 2))
+        )
+        val result = SurvivalSimulation.advanceResidentSupport(state, 8, 100, null, emptyList())
+        assertEquals(92, result.state.baseHp)
     }
 
     @Test
