@@ -106,6 +106,65 @@ internal class SurvivalViewModel(
         }
     }
 
+    fun selectBuilding(buildingId: String?) {
+        _state.value = _state.value.copy(selectedBuildingId = buildingId)
+    }
+
+    fun toggleSelectedDoor(): Boolean {
+        val current = _state.value
+        val id = current.selectedBuildingId ?: return false
+        val building = DaxinganlingCityMap.buildings.firstOrNull { it.id == id } ?: return false
+        val next = DoorSimulation.toggle(current.doorStates[id] ?: DoorRuntimeState())
+        if (next == null) {
+            _state.value = current.copy(message = "🚪 \${building.name}的门已经损坏，无法再开关。")
+            return false
+        }
+        _state.value = current.copy(
+            doorStates = current.doorStates + (id to next),
+            message = if (next.isOpen) "🚪 \${building.name}的门已打开。" else "🚪 \${building.name}的门已关闭。"
+        )
+        return true
+    }
+
+    fun reinforceSelectedDoor(): Boolean {
+        val current = _state.value
+        val id = current.selectedBuildingId ?: return false
+        val building = DaxinganlingCityMap.buildings.firstOrNull { it.id == id } ?: return false
+        val old = current.doorStates[id] ?: DoorRuntimeState()
+        val next = DoorSimulation.reinforce(old)
+        if (next == null) {
+            _state.value = current.copy(message = "这扇门已经损坏或完成加固。")
+            return false
+        }
+        val updatedInventory = current.inventory.consume(
+            mapOf(com.example.game.ColonyItem.WOOD to 3, com.example.game.ColonyItem.SCRAP to 2)
+        )
+        if (updatedInventory == null) {
+            _state.value = current.copy(message = "门体加固需要 3 木材和 2 废铁。")
+            return false
+        }
+        _state.value = current.copy(
+            inventory = snapshotInventory(updatedInventory),
+            doorStates = current.doorStates + (id to next),
+            message = "🔨 \${building.name}的门已加固！冲撞损伤大幅降低。"
+        )
+        return true
+    }
+
+    /** Called by infected AI when it reaches a building entrance. */
+    fun damageDoor(buildingId: String, zombieKind: Int = 0): Boolean {
+        val current = _state.value
+        val building = DaxinganlingCityMap.buildings.firstOrNull { it.id == buildingId } ?: return false
+        val old = current.doorStates[buildingId] ?: DoorRuntimeState()
+        if (old.isBroken) return false
+        val next = DoorSimulation.impact(building.doorProfile, old, zombieKind)
+        _state.value = current.copy(
+            doorStates = current.doorStates + (buildingId to next),
+            message = if (next.isBroken) "💥 \${building.name}的门被感染者撞坏了！" else "⚠️ \${building.name}的门正在遭受冲撞（\${next.damage}%）。"
+        )
+        return true
+    }
+
     /** Damage the nearest harvestable node at the tapped map coordinate. */
     fun harvestResourceAt(x: Float, y: Float): Boolean {
         val current = _state.value

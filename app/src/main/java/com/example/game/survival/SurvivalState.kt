@@ -83,6 +83,8 @@ internal data class SurvivalState(
     ),
     val nextResidentId: Int = 4,
     val selectedResidentId: Int = 1,
+    val selectedBuildingId: String? = null,
+    val doorStates: Map<String, DoorRuntimeState> = emptyMap(),
     val zombies: List<SurvivorZombie> = emptyList(),
     val walls: List<SurvivorWall> = emptyList(),
     val turretPositions: List<Pair<Float, Float>> = emptyList(),
