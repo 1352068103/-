@@ -465,7 +465,19 @@ fun SurvivalScreen(onExit: () -> Unit) {
     }
     fun placeBuilding(x: Float, y: Float) {
         if (buildMode == 0) {
-            if (!survivalViewModel.harvestResourceAt(x, y)) survivalViewModel.setMessage("点击树木砍伐，点击岩石采集；选择建造工具后可放置设施。")
+            val building = DaxinganlingCityMap.buildings
+                .filter { it.kind != DaxinganlingCityMap.BuildingKind.SHELTER }
+                .firstOrNull { x >= it.x - it.width / 2f && x <= it.x + it.width / 2f &&
+                    y >= it.y - it.height / 2f && y <= it.y + it.height / 2f }
+            if (building != null) {
+                survivalViewModel.selectBuilding(building.id)
+                val door = survivalState.doorStates[building.id] ?: DoorRuntimeState()
+                val condition = if (door.isBroken) "门已损坏" else if (door.isOpen) "门已打开" else "门已关闭"
+                survivalViewModel.setMessage("🚪 已选择${building.name} · ${condition} · 点击下方操作")
+            } else {
+                survivalViewModel.selectBuilding(null)
+                if (!survivalViewModel.harvestResourceAt(x, y)) survivalViewModel.setMessage("点击建筑选择门体；点击树木砍伐，点击岩石采集。")
+            }
             return
         }
         if (hypot(x - px, y - py) < 0.09f || walls.any { hypot(it.x - x, it.y - y) < 0.07f } || turretPositions.any { hypot(it.first - x, it.second - y) < 0.07f }) {
@@ -794,6 +806,21 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     if (building.damage > 0.82f) {
                         drawCircle(Color(0xFF77766B), 2.5f, Offset(left - 2f, top + bh + 2f))
                         drawCircle(Color(0xFF77766B), 3f, Offset(left + bw + 3f, top + bh - 1f))
+                    }
+                    val doorState = survivalState.doorStates[building.id] ?: DoorRuntimeState()
+                    val doorColor = when {
+                        doorState.isBroken -> Color(0xFFE45D4D)
+                        doorState.isOpen -> Color(0xFF8ED081)
+                        else -> Color(0xFFE4C77A)
+                    }
+                    val doorWidth = (bw * 0.18f).coerceIn(5f, 13f)
+                    drawRoundRect(doorColor, Offset(w * building.x - doorWidth / 2f, top + bh - 5f),
+                        androidx.compose.ui.geometry.Size(doorWidth, 5f), androidx.compose.ui.geometry.CornerRadius(1f))
+                    if (survivalState.selectedBuildingId == building.id) {
+                        drawRoundRect(Color(0xFFFFD36E), Offset(left - 2f, top - 2f),
+                            androidx.compose.ui.geometry.Size(bw + 4f, bh + 4f),
+                            androidx.compose.ui.geometry.CornerRadius(4f),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f))
                     }
                 }
                 // Abandoned vehicles and edge-of-town conifers give the map its northern forest-city character.
@@ -1170,6 +1197,37 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     walkPhase = if (playerStep % 2 == 0) -0.8f else 0.8f
                 )
             }
+            }
+            val selectedBuilding = DaxinganlingCityMap.buildings.firstOrNull { it.id == survivalState.selectedBuildingId }
+            if (selectedBuilding != null && selectedBuilding.kind != DaxinganlingCityMap.BuildingKind.SHELTER) {
+                val selectedDoor = survivalState.doorStates[selectedBuilding.id] ?: DoorRuntimeState()
+                Column(
+                    Modifier.fillMaxWidth().background(Color(0xFF2D4038), RoundedCornerShape(10.dp))
+                        .border(1.dp, Color(0xFF82977C), RoundedCornerShape(10.dp)).padding(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text("🚪 ${selectedBuilding.name} · ${selectedBuilding.doorProfile.name}", color = Color(0xFFFFE8B0), fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            selectedDoor.isBroken -> "门体已损坏 · 无法再开关或加固"
+                            selectedDoor.reinforced -> "已加固 · 损坏 ${selectedDoor.damage}/100 · 冲撞防护提升"
+                            else -> "普通门 · ${if (selectedDoor.isOpen) "敞开" else "关闭"} · 损坏 ${selectedDoor.damage}/100"
+                        },
+                        color = if (selectedDoor.isBroken) Color(0xFFFF8C8C) else Color(0xFFD4E0C9)
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(
+                            onClick = { survivalViewModel.toggleSelectedDoor() },
+                            modifier = Modifier.weight(1f),
+                            enabled = !selectedDoor.isBroken
+                        ) { Text(if (selectedDoor.isOpen) "关门" else "开门") }
+                        Button(
+                            onClick = { survivalViewModel.reinforceSelectedDoor() },
+                            modifier = Modifier.weight(1f),
+                            enabled = !selectedDoor.isBroken && !selectedDoor.reinforced && wood >= 3 && scrap >= 2
+                        ) { Text("加固 · 3木2铁") }
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Button(onClick = { move(0f, -0.06f) }) { Text("↑") }
