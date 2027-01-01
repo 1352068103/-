@@ -133,6 +133,31 @@ fun SurvivalScreen(onExit: () -> Unit) {
         colonyInventory = updated
         return true
     }
+
+    fun chooseStory(choice: Int) {
+        val event = activeStory ?: return
+        val result = survivalViewModel.resolveStoryChoice(
+            event = event,
+            choice = choice,
+            inventory = colonyInventory,
+            residents = residents.toList(),
+            residentCapacity = residentCapacity,
+            nextResidentId = nextResidentId,
+            rescuedStranger = rescuedStranger,
+            trustScore = trustScore,
+            campMorale = campMorale
+        )
+        colonyInventory = result.state.inventory
+        residents.clear()
+        residents.addAll(result.state.residents)
+        nextResidentId = result.state.nextResidentId
+        rescuedStranger = result.state.rescuedStranger
+        trustScore = result.state.trustScore
+        campMorale = result.state.campMorale
+        storyStage = result.state.storyStage
+        activeStory = result.state.activeStory
+        result.message?.let { message = it }
+    }
     val npcHomes = survivalState.homes
     val npcConstruction = survivalState.construction
     var day by remember { mutableIntStateOf(1) }
@@ -704,26 +729,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     Text(activeStory!!.text, color = Color.White)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
-                            val event = activeStory ?: return@Button
-                            when (event.id) {
-                                1 -> { trustScore += 1; campMorale = (campMorale + 5).coerceAtMost(100); if (!rescuedStranger && residents.size < residentCapacity) { residents.add(SurvivorResident(nextResidentId++, "季遥", 0, hp = 82, loyalty = 75, origin = "地球·现代")); rescuedStranger = true }; message = "🩺 检查确认季遥没有受伤。季遥加入聚落，来客档案新增一页！" }
-                                2 -> { residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty + 8).coerceAtMost(100)) }; campMorale = (campMorale + 8).coerceAtMost(100); message = "🥫 大家勇敢试吃跨世界营养餐！味道难以描述，但聚落气氛热闹了不少。" }
-                                3 -> { if (residents.any { it.role == 1 }) { addResources(mapOf(ColonyItem.SCRAP to 4)); trustScore += 2; residents.indices.firstOrNull { residents[it].role == 1 }?.let { i -> residents[i] = residents[i].copy(bond = (residents[i].bond + 2).coerceAtMost(100)) }; message = "🛠️ 工程师成功接回飞船驾驶员，还带回4废铁！" } else { addResources(mapOf(ColonyItem.SCRAP to 1)); message = "🧰 没有工程师同行，大家靠蛮力拖回几块还能用的零件。" } }
-                                4 -> { addResources(mapOf(ColonyItem.WOOD to 3)); trustScore += 2; campMorale = (campMorale + 5).coerceAtMost(100); message = "📌 来客档案墙建成！大家贴上故乡的照片和留言，聚落气氛更热闹了。" }
-                            }
-                            storyStage = event.id
-                            activeStory = null
+                            chooseStory(0)
                         }, modifier = Modifier.weight(1f)) { Text(activeStory!!.choiceA) }
                         Button(onClick = {
-                            val event = activeStory ?: return@Button
-                            when (event.id) {
-                                1 -> { addResources(mapOf(ColonyItem.WOOD to 2)); campMorale = (campMorale + 2).coerceAtMost(100); message = "🥫 你先提供食物。陌生人留下了名字，却暂时没有加入。" }
-                                2 -> { trustScore += 1; residents.indices.forEach { i -> residents[i] = residents[i].copy(loyalty = (residents[i].loyalty - 2).coerceAtLeast(0)) }; message = "🔍 私下调查找到脚印，但居民察觉到彼此不被信任。" }
-                                3 -> { addResources(mapOf(ColonyItem.SCRAP to 2)); campMorale = (campMorale - 3).coerceAtLeast(0); message = "🛡️ 你选择守住营地，暂时没有人员损失。" }
-                                4 -> { trustScore -= 1; addResources(mapOf(ColonyItem.SCRAP to 2)); trustScore += 1; addResources(mapOf(ColonyItem.WOOD to 2)); message = "🛏️ 先扩建临时宿舍，腾出位置迎接下一位迷路的朋友！" }
-                            }
-                            storyStage = event.id
-                            activeStory = null
+                            chooseStory(1)
                         }, modifier = Modifier.weight(1f)) { Text(activeStory!!.choiceB) }
                     }
                 }
