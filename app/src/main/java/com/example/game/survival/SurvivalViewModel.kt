@@ -16,6 +16,29 @@ internal class SurvivalViewModel : ViewModel() {
     private val _state = MutableStateFlow(SurvivalState())
     val state: StateFlow<SurvivalState> = _state.asStateFlow()
 
+    fun updateResidents(transform: (List<SurvivorResident>) -> List<SurvivorResident>) {
+        _state.value = _state.value.copy(residents = transform(_state.value.residents))
+    }
+
+    fun updateResident(id: Int, transform: (SurvivorResident) -> SurvivorResident) {
+        updateResidents { residents ->
+            residents.map { resident -> if (resident.id == id) transform(resident) else resident }
+        }
+    }
+
+    fun resetResidents() {
+        _state.value = _state.value.copy(
+            residents = SurvivalState().residents,
+            nextResidentId = 4,
+            selectedResidentId = 1,
+            rescuedStranger = false,
+            storyStage = 0,
+            activeStory = null,
+            trustScore = 0,
+            campMorale = 65
+        )
+    }
+
     fun tryStartAutomaticConstruction(
         inventory: ColonyInventory,
         residents: List<SurvivorResident>
