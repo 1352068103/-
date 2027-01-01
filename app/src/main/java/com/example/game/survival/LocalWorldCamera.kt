@@ -1,8 +1,5 @@
 package com.example.game.survival
 
-import kotlin.math.ceil
-import kotlin.math.floor
-
 /** Camera is expressed in world metres; pixelsPerMeter controls the rendered zoom. */
 internal data class LocalWorldCamera(
     val centerX: Double = 512.0,
