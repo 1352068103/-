@@ -107,7 +107,45 @@ internal class SurvivalViewModel : ViewModel() {
     }
 
     fun updateResidents(transform: (List<SurvivorResident>) -> List<SurvivorResident>) {
-        _state.value = _state.value.copy(residents = transform(_state.value.residents))
+        val current = _state.value
+        val updatedResidents = transform(current.residents)
+        val remainingIds = updatedResidents.map { it.id }.toSet()
+        val removedIds = current.residents.map { it.id }.toSet() - remainingIds
+
+        if (removedIds.isEmpty()) {
+            _state.value = current.copy(residents = updatedResidents)
+            return
+        }
+
+        // Return all still-reserved cargo before deleting orders owned by departing residents.
+        val refunds = mutableMapOf<com.example.game.ColonyItem, Int>()
+        removedIds.forEach { residentId ->
+            current.kitchenOrders[residentId]?.cargo?.forEach { (item, amount) ->
+                refunds[item] = (refunds[item] ?: 0) + amount
+            }
+            current.workshopOrders[residentId]?.cargo?.forEach { (item, amount) ->
+                refunds[item] = (refunds[item] ?: 0) + amount
+            }
+        }
+
+        _state.value = current.copy(
+            residents = updatedResidents,
+            inventory = if (refunds.isEmpty()) current.inventory else current.inventory.add(refunds),
+            kitchenOrders = current.kitchenOrders.filterKeys { it !in removedIds },
+            workshopOrders = current.workshopOrders.filterKeys { it !in removedIds },
+            selectedResidentId = if (current.selectedResidentId in removedIds) {
+                updatedResidents.firstOrNull()?.id ?: -1
+            } else {
+                current.selectedResidentId
+            },
+            construction = current.construction?.takeUnless { it.builderId in removedIds }
+        )
+    }
+
+    fun removeResident(id: Int): Boolean {
+        if (_state.value.residents.none { it.id == id }) return false
+        updateResidents { residents -> residents.filterNot { it.id == id } }
+        return true
     }
 
     fun addResident(resident: SurvivorResident) {
