@@ -7,6 +7,37 @@ import kotlin.math.abs
  * Coordinates are normalized to the map canvas (0f..1f).
  */
 internal object SurvivalWorldTerrain {
+    const val FOG_COLUMNS = 24
+    const val FOG_ROWS = 16
+    const val VISION_RADIUS = 3.25f
+
+    fun tileIndex(column: Int, row: Int): Int = row * FOG_COLUMNS + column
+
+    fun revealTiles(previous: Set<Int>, x: Float, y: Float): Set<Int> {
+        val centerColumn = (x.coerceIn(0f, 0.999f) * FOG_COLUMNS).toInt()
+        val centerRow = (y.coerceIn(0f, 0.999f) * FOG_ROWS).toInt()
+        val revealed = previous.toMutableSet()
+        for (row in (centerRow - 4).coerceAtLeast(0)..(centerRow + 4).coerceAtMost(FOG_ROWS - 1)) {
+            for (column in (centerColumn - 4).coerceAtLeast(0)..(centerColumn + 4).coerceAtMost(FOG_COLUMNS - 1)) {
+                val dx = column - centerColumn
+                val dy = row - centerRow
+                if (dx * dx + dy * dy <= 4 * 4) revealed += tileIndex(column, row)
+            }
+        }
+        return revealed
+    }
+
+    fun isTileExplored(explored: Set<Int>, column: Int, row: Int): Boolean =
+        tileIndex(column, row) in explored
+
+    fun isTileVisible(column: Int, row: Int, x: Float, y: Float): Boolean {
+        val centerX = (column + 0.5f) / FOG_COLUMNS
+        val centerY = (row + 0.5f) / FOG_ROWS
+        val dx = (centerX - x) * FOG_COLUMNS
+        val dy = (centerY - y) * FOG_ROWS
+        return dx * dx + dy * dy <= VISION_RADIUS * VISION_RADIUS
+    }
+
     private val ponds = listOf(
         0.13f to 0.25f,
         0.86f to 0.72f,

@@ -25,9 +25,13 @@ internal class SurvivalViewModel : ViewModel() {
     )
 
     fun setPlayerPosition(x: Float, y: Float) {
-        _state.value = _state.value.copy(
-            playerX = x.coerceIn(0.05f, 0.95f),
-            playerY = y.coerceIn(0.08f, 0.92f)
+        val current = _state.value
+        val nextX = x.coerceIn(0.05f, 0.95f)
+        val nextY = y.coerceIn(0.08f, 0.92f)
+        _state.value = current.copy(
+            playerX = nextX,
+            playerY = nextY,
+            exploredTiles = SurvivalWorldTerrain.revealTiles(current.exploredTiles, nextX, nextY)
         )
     }
 

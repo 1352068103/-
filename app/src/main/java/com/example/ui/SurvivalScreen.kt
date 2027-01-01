@@ -1080,7 +1080,29 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         )
                     }
                 }
-                if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.38f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
+                // Persistent exploration fog: unseen tiles are hidden; explored tiles outside
+                // the current sight radius remain visible but dimmed as remembered terrain.
+                val fogTileW = w / SurvivalWorldTerrain.FOG_COLUMNS
+                val fogTileH = h / SurvivalWorldTerrain.FOG_ROWS
+                for (row in 0 until SurvivalWorldTerrain.FOG_ROWS) {
+                    for (column in 0 until SurvivalWorldTerrain.FOG_COLUMNS) {
+                        val explored = SurvivalWorldTerrain.isTileExplored(survivalState.exploredTiles, column, row)
+                        val visible = explored && SurvivalWorldTerrain.isTileVisible(column, row, px, py)
+                        val fogAlpha = when {
+                            !explored -> 0.96f
+                            !visible -> 0.42f
+                            else -> 0f
+                        }
+                        if (fogAlpha > 0f) {
+                            drawRect(
+                                Color(0xFF101A18).copy(alpha = fogAlpha),
+                                Offset(column * fogTileW, row * fogTileH),
+                                androidx.compose.ui.geometry.Size(fogTileW + 1f, fogTileH + 1f)
+                            )
+                        }
+                    }
+                }
+                if (foggy) drawRect(Color(0xFFCFD8D5).copy(alpha = 0.22f), Offset.Zero, androidx.compose.ui.geometry.Size(w, h))
                 drawPaperCharacter(
                     x = w * px, y = h * py + if (playerStep % 2 == 0) 0f else -1.8f, scale = 0.92f,
                     coat = Color(0xFF343B4A), hair = Color(0xFF24232D),

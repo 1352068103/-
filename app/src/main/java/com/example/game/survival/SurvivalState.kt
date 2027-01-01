@@ -86,6 +86,7 @@ internal data class SurvivalState(
     val turretCount: Int = 0,
     val resourceNodes: List<SurvivalResourceNode> = startingResourceNodes,
     val clearedTrees: Set<Pair<Float, Float>> = emptySet(),
+    val exploredTiles: Set<Int> = SurvivalWorldTerrain.revealTiles(emptySet(), 0.5f, 0.55f),
     val lootCrates: List<SurvivorLoot> = listOf(
         SurvivorLoot(0.16f, 0.22f, 5, 1, 4, 1),
         SurvivorLoot(0.82f, 0.22f, 1, 5, 6, 2),

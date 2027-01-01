@@ -63,6 +63,32 @@ internal class SurvivalViewModelTest {
     }
 
     @Test
+    fun explorationFogRevealsAroundPlayerAndKeepsPreviouslyExploredTiles() {
+        val viewModel = SurvivalViewModel()
+        val initial = viewModel.state.value.exploredTiles
+        assertTrue(initial.isNotEmpty())
+        assertTrue(SurvivalWorldTerrain.isTileExplored(initial, 12, 8))
+
+        viewModel.setPlayerPosition(0.90f, 0.80f)
+        val afterMove = viewModel.state.value.exploredTiles
+
+        assertTrue(afterMove.size > initial.size)
+        assertTrue(SurvivalWorldTerrain.isTileExplored(afterMove, 21, 12))
+        assertTrue(initial.all { it in afterMove })
+        assertTrue(SurvivalWorldTerrain.isTileVisible(21, 12, 0.90f, 0.80f))
+        assertFalse(SurvivalWorldTerrain.isTileVisible(2, 2, 0.90f, 0.80f))
+    }
+
+    @Test
+    fun explorationFogDoesNotRevealTheWholeWorldAtStart() {
+        val state = SurvivalViewModel().state.value
+        val totalTiles = SurvivalWorldTerrain.FOG_COLUMNS * SurvivalWorldTerrain.FOG_ROWS
+
+        assertTrue(state.exploredTiles.size < totalTiles / 2)
+        assertFalse(SurvivalWorldTerrain.isTileExplored(state.exploredTiles, 0, 0))
+    }
+
+    @Test
     fun residentUpdatesArePublishedThroughTheSingleStateSnapshot() {
         val viewModel = SurvivalViewModel()
         val original = viewModel.state.value.residents.single { it.id == 1 }
