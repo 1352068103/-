@@ -26,6 +26,11 @@ class LocalTerrainArtTest {
     }
 
     @Test
+    fun transitionMaskMarksTheWestEdgeOfTheBuildingFootprint() {
+        assertEquals(8, LocalTerrainArt.transitionMask(LocalTileKind.BUILDING, 17, 33))
+    }
+
+    @Test
     fun atlasCellsStayInsideFourByFourAtlas() {
         LocalTileKind.values().forEach { kind ->
             val cell = LocalTerrainArt.atlasCell(kind, -9, 31)

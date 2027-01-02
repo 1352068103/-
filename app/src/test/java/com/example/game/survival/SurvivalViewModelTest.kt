@@ -450,8 +450,9 @@ internal class SurvivalViewModelTest {
         assertTrue(reset.kitchenOrders.isEmpty())
         assertTrue(reset.workshopOrders.isEmpty())
         assertEquals(null, reset.construction)
-        assertEquals(listOf(1, 2, 3), reset.residents.map { it.id })
-        assertEquals(4, reset.nextResidentId)
+        assertEquals(listOf(1, 2, 3, 4), reset.residents.map { it.id })
+        assertTrue(reset.residents.any { it.id == 4 && it.isGptCompanion })
+        assertEquals(5, reset.nextResidentId)
         assertEquals(1, reset.selectedResidentId)
     }
 

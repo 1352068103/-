@@ -27,6 +27,22 @@ internal object LocalTerrainArt {
         return variants[variant]
     }
 
+    /**
+     * Four-neighbour transition mask for the current tile. Bits: north=1, east=2,
+     * south=4, west=8. Neighbours are sampled from the same deterministic world
+     * generator, including across streamed chunk boundaries and negative coordinates.
+     */
+    fun transitionMask(tile: LocalTileKind, tileX: Int, tileY: Int): Int {
+        val centerX = (tileX + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+        val centerY = (tileY + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+        var mask = 0
+        if (LocalCityChunkGenerator.tileAtMeters(centerX, centerY - LocalWorldGrid.TILE_SIZE_METERS) != tile) mask = mask or 1
+        if (LocalCityChunkGenerator.tileAtMeters(centerX + LocalWorldGrid.TILE_SIZE_METERS, centerY) != tile) mask = mask or 2
+        if (LocalCityChunkGenerator.tileAtMeters(centerX, centerY + LocalWorldGrid.TILE_SIZE_METERS) != tile) mask = mask or 4
+        if (LocalCityChunkGenerator.tileAtMeters(centerX - LocalWorldGrid.TILE_SIZE_METERS, centerY) != tile) mask = mask or 8
+        return mask
+    }
+
     private fun stableHash(x: Long, y: Long): Long {
         var value = x * -7046029254386353131L + y * -4658895280553007687L
         value = (value xor (value ushr 30)) * -4658895280553007687L

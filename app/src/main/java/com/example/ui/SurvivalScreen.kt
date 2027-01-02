@@ -842,6 +842,24 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 androidx.compose.ui.geometry.Size(tileWidth + 0.5f, tileHeight + 0.5f)
                             )
                         }
+                        // Draw narrow transition seams where a neighbouring logical ground kind changes.
+                        // This first pass is a deterministic four-way edge overlay; it does not
+                        // alter collision or world data and naturally crosses chunk boundaries.
+                        val edgeMask = LocalTerrainArt.transitionMask(tile, tileX, tileY)
+                        val edgeThickness = minOf(tileWidth, tileHeight).coerceAtLeast(1f) * 0.075f
+                        val edgeColor = Color(0xFF2D3028).copy(alpha = 0.24f)
+                        if ((edgeMask and 1) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(tileWidth, edgeThickness))
+                        }
+                        if ((edgeMask and 2) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft + tileWidth - edgeThickness, tileTop), androidx.compose.ui.geometry.Size(edgeThickness, tileHeight))
+                        }
+                        if ((edgeMask and 4) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft, tileTop + tileHeight - edgeThickness), androidx.compose.ui.geometry.Size(tileWidth, edgeThickness))
+                        }
+                        if ((edgeMask and 8) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(edgeThickness, tileHeight))
+                        }
                         // Keep a restrained elevation cue without washing out the hand-painted texture.
                         val terrainShade = (slope.coerceAtMost(1f) * 0.045f).coerceIn(0f, 0.045f)
                         if (terrainShade > 0f) {
