@@ -934,14 +934,38 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     val ground = center.copy(y = center.y - elevation * 0.18f)
                     val radius = minOf(tileWidth, tileHeight) * 0.27f * plant.scale
                     when (plant.kind) {
-                        LocalVegetationKind.TREE -> {
-                            drawOval(Color(0x550E160E), Offset(ground.x - radius * 0.75f, ground.y - radius * 0.12f), androidx.compose.ui.geometry.Size(radius * 1.5f, radius * 0.62f))
-                            drawLine(Color(0xFF59432D), Offset(ground.x, ground.y), Offset(ground.x, ground.y - radius), strokeWidth = (radius * 0.22f).coerceAtLeast(1f))
+                        LocalVegetationKind.PINE -> {
+                            drawOval(Color(0x550E160E), Offset(ground.x - radius * 0.62f, ground.y - radius * 0.1f), androidx.compose.ui.geometry.Size(radius * 1.24f, radius * 0.5f))
+                            drawLine(Color(0xFF59432D), ground, Offset(ground.x, ground.y - radius * 1.65f), strokeWidth = (radius * 0.18f).coerceAtLeast(1f))
                             rotate(plant.rotationDegrees, pivot = ground) {
-                                drawCircle(Color(0xFF29452C), radius * 0.78f, Offset(ground.x - radius * 0.25f, ground.y - radius * 0.95f))
-                                drawCircle(Color(0xFF42683A), radius * 0.78f, Offset(ground.x + radius * 0.27f, ground.y - radius * 0.9f))
-                                drawCircle(Color(0xFF557A42), radius * 0.55f, Offset(ground.x, ground.y - radius * 1.25f))
+                                val top = ground.y - radius * 2.0f
+                                repeat(3) { layer ->
+                                    val y = top + layer * radius * 0.48f
+                                    val half = radius * (0.34f + layer * 0.22f)
+                                    val path = Path().apply {
+                                        moveTo(ground.x, y)
+                                        lineTo(ground.x - half, y + radius * 0.78f)
+                                        lineTo(ground.x + half, y + radius * 0.78f)
+                                        close()
+                                    }
+                                    drawPath(path, listOf(Color(0xFF355A3A), Color(0xFF294A32), Color(0xFF426B3E))[layer])
+                                }
                             }
+                        }
+                        LocalVegetationKind.BROADLEAF -> {
+                            drawOval(Color(0x550E160E), Offset(ground.x - radius * 0.8f, ground.y - radius * 0.12f), androidx.compose.ui.geometry.Size(radius * 1.6f, radius * 0.58f))
+                            drawLine(Color(0xFF65482F), ground, Offset(ground.x, ground.y - radius * 1.15f), strokeWidth = (radius * 0.24f).coerceAtLeast(1f))
+                            rotate(plant.rotationDegrees, pivot = ground) {
+                                drawCircle(Color(0xFF526C38), radius * 0.86f, Offset(ground.x - radius * 0.38f, ground.y - radius * 1.1f))
+                                drawCircle(Color(0xFF6D8545), radius * 0.8f, Offset(ground.x + radius * 0.36f, ground.y - radius * 1.08f))
+                                drawCircle(Color(0xFF849451), radius * 0.55f, Offset(ground.x, ground.y - radius * 1.48f))
+                            }
+                        }
+                        LocalVegetationKind.DEAD_TREE -> {
+                            drawOval(Color(0x440E160E), Offset(ground.x - radius * 0.48f, ground.y - radius * 0.08f), androidx.compose.ui.geometry.Size(radius * 0.96f, radius * 0.42f))
+                            drawLine(Color(0xFF604936), ground, Offset(ground.x + radius * 0.08f, ground.y - radius * 1.55f), strokeWidth = (radius * 0.2f).coerceAtLeast(1f))
+                            drawLine(Color(0xFF604936), Offset(ground.x, ground.y - radius * 0.72f), Offset(ground.x - radius * 0.5f, ground.y - radius * 1.08f), strokeWidth = (radius * 0.13f).coerceAtLeast(1f))
+                            drawLine(Color(0xFF604936), Offset(ground.x + radius * 0.04f, ground.y - radius * 1.0f), Offset(ground.x + radius * 0.46f, ground.y - radius * 1.3f), strokeWidth = (radius * 0.13f).coerceAtLeast(1f))
                         }
                         LocalVegetationKind.BUSH -> {
                             drawOval(Color(0x440E160E), Offset(ground.x - radius * 0.8f, ground.y - radius * 0.18f), androidx.compose.ui.geometry.Size(radius * 1.6f, radius * 0.55f))

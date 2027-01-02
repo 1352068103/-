@@ -10,7 +10,7 @@ internal enum class LocalTerrainDecalKind { LEAF, NEEDLE, PEBBLE, CRACK, RUBBLE_
 
 internal data class LocalTerrainDecal(val kind: LocalTerrainDecalKind, val offsetX: Float, val offsetY: Float, val scale: Float, val rotationDegrees: Float)
 
-internal enum class LocalVegetationKind { TREE, BUSH }
+internal enum class LocalVegetationKind { PINE, BROADLEAF, DEAD_TREE, BUSH }
 internal data class LocalVegetation(val kind: LocalVegetationKind, val offsetX: Float, val offsetY: Float, val scale: Float, val rotationDegrees: Float)
 
 internal object LocalTerrainArt {
@@ -89,12 +89,14 @@ internal object LocalTerrainArt {
         val roll = Math.floorMod(hash ushr 11, 100L).toInt()
         val kind = when (tile) {
             LocalTileKind.FOREST_FLOOR -> when {
-                roll < 34 -> LocalVegetationKind.TREE
-                roll < 53 -> LocalVegetationKind.BUSH
+                roll < 22 -> LocalVegetationKind.PINE
+                roll < 34 -> LocalVegetationKind.BROADLEAF
+                roll < 38 -> LocalVegetationKind.DEAD_TREE
+                roll < 57 -> LocalVegetationKind.BUSH
                 else -> return null
             }
             LocalTileKind.GRASS -> when {
-                roll < 4 -> LocalVegetationKind.TREE
+                roll < 4 -> LocalVegetationKind.BROADLEAF
                 roll < 13 -> LocalVegetationKind.BUSH
                 else -> return null
             }
