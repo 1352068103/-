@@ -764,6 +764,10 @@ fun SurvivalScreen(onExit: () -> Unit) {
             val localTerrainDecals = remember(localTerrainChunks) {
                 localTerrainChunks.associate { chunk -> chunk.address to LocalTerrainArt.decals(chunk) }
             }
+            val localVegetation = remember(localTerrainChunks) {
+                localTerrainChunks.flatMap { LocalTerrainArt.vegetation(it) }
+                    .sortedBy { it.second + it.third.offsetY }
+            }
             Canvas(
                 Modifier.fillMaxWidth().height(300.dp)
                     .border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp))
@@ -913,6 +917,36 @@ fun SurvivalScreen(onExit: () -> Unit) {
                                 Offset(tileLeft, tileTop),
                                 androidx.compose.ui.geometry.Size(tileWidth + 0.5f, tileHeight + 0.5f)
                             )
+                        }
+                    }
+                }
+                // Render-only forest layer. Plants are not collision entities or harvestables yet.
+                localVegetation.forEach { (tileX, tileY, plant) ->
+                    val tileLeft = w * tileX * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                    val tileTop = h * tileY * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                    val tileWidth = w * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                    val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
+                    val center = Offset(tileLeft + tileWidth * plant.offsetX, tileTop + tileHeight * plant.offsetY)
+                    val elevation = LocalWorldElevation.heightMeters(
+                        (tileX + plant.offsetX) * LocalWorldGrid.TILE_SIZE_METERS,
+                        (tileY + plant.offsetY) * LocalWorldGrid.TILE_SIZE_METERS
+                    ).toFloat()
+                    val ground = center.copy(y = center.y - elevation * 0.18f)
+                    val radius = minOf(tileWidth, tileHeight) * 0.27f * plant.scale
+                    when (plant.kind) {
+                        LocalVegetationKind.TREE -> {
+                            drawOval(Color(0x550E160E), Offset(ground.x - radius * 0.75f, ground.y - radius * 0.12f), androidx.compose.ui.geometry.Size(radius * 1.5f, radius * 0.62f))
+                            drawLine(Color(0xFF59432D), Offset(ground.x, ground.y), Offset(ground.x, ground.y - radius), strokeWidth = (radius * 0.22f).coerceAtLeast(1f))
+                            rotate(plant.rotationDegrees, pivot = ground) {
+                                drawCircle(Color(0xFF29452C), radius * 0.78f, Offset(ground.x - radius * 0.25f, ground.y - radius * 0.95f))
+                                drawCircle(Color(0xFF42683A), radius * 0.78f, Offset(ground.x + radius * 0.27f, ground.y - radius * 0.9f))
+                                drawCircle(Color(0xFF557A42), radius * 0.55f, Offset(ground.x, ground.y - radius * 1.25f))
+                            }
+                        }
+                        LocalVegetationKind.BUSH -> {
+                            drawOval(Color(0x440E160E), Offset(ground.x - radius * 0.8f, ground.y - radius * 0.18f), androidx.compose.ui.geometry.Size(radius * 1.6f, radius * 0.55f))
+                            drawCircle(Color(0xFF304D30), radius * 0.65f, Offset(ground.x - radius * 0.35f, ground.y - radius * 0.38f))
+                            drawCircle(Color(0xFF4F713C), radius * 0.62f, Offset(ground.x + radius * 0.3f, ground.y - radius * 0.42f))
                         }
                     }
                 }

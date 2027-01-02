@@ -10,6 +10,9 @@ internal enum class LocalTerrainDecalKind { LEAF, NEEDLE, PEBBLE, CRACK, RUBBLE_
 
 internal data class LocalTerrainDecal(val kind: LocalTerrainDecalKind, val offsetX: Float, val offsetY: Float, val scale: Float, val rotationDegrees: Float)
 
+internal enum class LocalVegetationKind { TREE, BUSH }
+internal data class LocalVegetation(val kind: LocalVegetationKind, val offsetX: Float, val offsetY: Float, val scale: Float, val rotationDegrees: Float)
+
 internal object LocalTerrainArt {
     const val ATLAS_COLUMNS = 4
     const val ATLAS_ROWS = 4
@@ -78,6 +81,40 @@ internal object LocalTerrainArt {
         if (LocalCityChunkGenerator.tileAtMeters(centerX - step, centerY + step) != tile) mask = mask or 128
         return mask
     }
+
+    /** Sparse forest props, deterministic by world tile and cached per visible chunk. */
+    fun vegetation(tile: LocalTileKind, tileX: Int, tileY: Int): LocalVegetation? {
+        if (tile != LocalTileKind.FOREST_FLOOR && tile != LocalTileKind.GRASS) return null
+        val hash = stableHash(tileX.toLong() xor 0x7A31L, tileY.toLong() xor 0xC0FFEE)
+        val roll = Math.floorMod(hash ushr 11, 100L).toInt()
+        val kind = when (tile) {
+            LocalTileKind.FOREST_FLOOR -> when {
+                roll < 34 -> LocalVegetationKind.TREE
+                roll < 53 -> LocalVegetationKind.BUSH
+                else -> return null
+            }
+            LocalTileKind.GRASS -> when {
+                roll < 4 -> LocalVegetationKind.TREE
+                roll < 13 -> LocalVegetationKind.BUSH
+                else -> return null
+            }
+            else -> return null
+        }
+        return LocalVegetation(
+            kind,
+            0.18f + Math.floorMod(hash ushr 19, 6400L).toFloat() / 10_000f,
+            0.18f + Math.floorMod(hash ushr 31, 6400L).toFloat() / 10_000f,
+            0.72f + Math.floorMod(hash ushr 43, 100L).toFloat() / 180f,
+            Math.floorMod(hash ushr 51, 360L).toFloat()
+        )
+    }
+
+    fun vegetation(chunk: LocalChunkSnapshot): List<Triple<Int, Int, LocalVegetation>> =
+        chunk.tiles.mapIndexedNotNull { index, tile ->
+            val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + index % LocalWorldGrid.CHUNK_SIZE_TILES
+            val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + index / LocalWorldGrid.CHUNK_SIZE_TILES
+            vegetation(tile, tileX, tileY)?.let { Triple(tileX, tileY, it) }
+        }
 
     /** Precompute render-only decals for a streamed chunk outside the Canvas draw pass. */
     fun decals(chunk: LocalChunkSnapshot): Array<LocalTerrainDecal?> = Array(chunk.tiles.size) { index ->

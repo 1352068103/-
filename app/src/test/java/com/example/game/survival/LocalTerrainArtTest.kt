@@ -85,6 +85,28 @@ class LocalTerrainArtTest {
     }
 
     @Test
+    fun vegetationOnlyAppearsOnNaturalGroundAndIsDeterministic() {
+        repeat(128) { x ->
+            assertNull(LocalTerrainArt.vegetation(LocalTileKind.WATER, x, 0))
+            assertNull(LocalTerrainArt.vegetation(LocalTileKind.BUILDING, x, 0))
+            assertNull(LocalTerrainArt.vegetation(LocalTileKind.ASPHALT, x, 0))
+            assertEquals(LocalTerrainArt.vegetation(LocalTileKind.FOREST_FLOOR, x, -x), LocalTerrainArt.vegetation(LocalTileKind.FOREST_FLOOR, x, -x))
+        }
+    }
+
+    @Test
+    fun chunkVegetationRetainsWorldTileCoordinates() {
+        val chunk = LocalCityChunkGenerator.generate(LocalChunkAddress(-2, 3))
+        val actual = LocalTerrainArt.vegetation(chunk)
+        val expected = chunk.tiles.mapIndexedNotNull { index, tile ->
+            val x = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + index % LocalWorldGrid.CHUNK_SIZE_TILES
+            val y = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + index / LocalWorldGrid.CHUNK_SIZE_TILES
+            LocalTerrainArt.vegetation(tile, x, y)?.let { Triple(x, y, it) }
+        }
+        assertEquals(expected, actual)
+    }
+
+    @Test
     fun decalsAreDeterministicAndRespectTerrainEligibility() {
         assertEquals(LocalTerrainArt.decal(LocalTileKind.FOREST_FLOOR, -8, 19), LocalTerrainArt.decal(LocalTileKind.FOREST_FLOOR, -8, 19))
         repeat(64) { x ->
