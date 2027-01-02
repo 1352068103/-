@@ -879,6 +879,27 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         if ((edgeMask and 128) != 0) {
                             drawRect(edgeColor, Offset(tileLeft, tileTop + tileHeight - cornerSize), androidx.compose.ui.geometry.Size(cornerSize, cornerSize))
                         }
+                        // Render-only detail: decals never affect collision, simulation, or saves.
+                        LocalTerrainArt.decal(tile, tileX, tileY)?.let { decal ->
+                            val center = Offset(tileLeft + tileWidth * decal.offsetX, tileTop + tileHeight * decal.offsetY)
+                            val detail = minOf(tileWidth, tileHeight) * 0.16f * decal.scale
+                            val color = when (decal.kind) {
+                                LocalTerrainDecalKind.LEAF -> Color(0xFFB18A4F).copy(alpha = 0.68f)
+                                LocalTerrainDecalKind.NEEDLE -> Color(0xFF263E2B).copy(alpha = 0.78f)
+                                LocalTerrainDecalKind.PEBBLE -> Color(0xFFB1A58A).copy(alpha = 0.72f)
+                                LocalTerrainDecalKind.CRACK -> Color(0xFF242A29).copy(alpha = 0.58f)
+                                LocalTerrainDecalKind.RUBBLE_CHIP -> Color(0xFFC0B7A2).copy(alpha = 0.7f)
+                            }
+                            rotate(decal.rotationDegrees, pivot = center) {
+                                when (decal.kind) {
+                                    LocalTerrainDecalKind.LEAF, LocalTerrainDecalKind.PEBBLE, LocalTerrainDecalKind.RUBBLE_CHIP -> drawOval(color, Offset(center.x - detail, center.y - detail * 0.42f), androidx.compose.ui.geometry.Size(detail * 2f, detail * 0.84f))
+                                    LocalTerrainDecalKind.NEEDLE, LocalTerrainDecalKind.CRACK -> {
+                                        drawLine(color, center + Offset(-detail, detail * 0.35f), center + Offset(detail, -detail * 0.35f), strokeWidth = (detail * 0.16f).coerceAtLeast(0.6f))
+                                        if (decal.kind == LocalTerrainDecalKind.CRACK) drawLine(color, center, center + Offset(detail * 0.35f, detail * 0.8f), strokeWidth = (detail * 0.1f).coerceAtLeast(0.5f))
+                                    }
+                                }
+                            }
+                        }
                         // Keep a restrained elevation cue without washing out the hand-painted texture.
                         val terrainShade = (slope.coerceAtMost(1f) * 0.045f).coerceIn(0f, 0.045f)
                         if (terrainShade > 0f) {

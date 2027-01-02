@@ -6,6 +6,10 @@ package com.example.game.survival
  * Tile coordinates are used for variation, never pixels or camera coordinates, so the
  * selected art is deterministic across chunk load order, camera rotation and save/load.
  */
+internal enum class LocalTerrainDecalKind { LEAF, NEEDLE, PEBBLE, CRACK, RUBBLE_CHIP }
+
+internal data class LocalTerrainDecal(val kind: LocalTerrainDecalKind, val offsetX: Float, val offsetY: Float, val scale: Float, val rotationDegrees: Float)
+
 internal object LocalTerrainArt {
     const val ATLAS_COLUMNS = 4
     const val ATLAS_ROWS = 4
@@ -27,6 +31,24 @@ internal object LocalTerrainArt {
         return variants[variant]
     }
 
+    /** Sparse render-only decoration selected from stable world tile coordinates. */
+    fun decal(tile: LocalTileKind, tileX: Int, tileY: Int): LocalTerrainDecal? {
+        val hash = stableHash(tileX.toLong() xor 0x51EDL, tileY.toLong() xor 0xA17EL)
+        val chance = Math.floorMod(hash ushr 8, 100L).toInt()
+        val kind = when (tile) {
+            LocalTileKind.GRASS -> if (chance < 13) LocalTerrainDecalKind.LEAF else return null
+            LocalTileKind.FOREST_FLOOR -> when { chance < 24 -> LocalTerrainDecalKind.NEEDLE; chance < 31 -> LocalTerrainDecalKind.LEAF; else -> return null }
+            LocalTileKind.DIRT -> if (chance < 12) LocalTerrainDecalKind.PEBBLE else return null
+            LocalTileKind.ASPHALT, LocalTileKind.SIDEWALK -> if (chance < 7) LocalTerrainDecalKind.CRACK else return null
+            LocalTileKind.RUBBLE -> if (chance < 28) LocalTerrainDecalKind.RUBBLE_CHIP else return null
+            LocalTileKind.WATER, LocalTileKind.BUILDING -> return null
+        }
+        val x = (Math.floorMod(hash ushr 17, 10_000L) / 10_000f) * 0.62f + 0.19f
+        val y = (Math.floorMod(hash ushr 29, 10_000L) / 10_000f) * 0.62f + 0.19f
+        val scale = 0.65f + Math.floorMod(hash ushr 41, 100L).toFloat() / 180f
+        val rotation = Math.floorMod(hash ushr 49, 360L).toFloat()
+        return LocalTerrainDecal(kind, x, y, scale, rotation)
+    }
     /**
      * Eight-neighbour transition mask. Bits 0..3 are N/E/S/W; bits 4..7 are
      * NW/NE/SE/SW. Sampling the world generator keeps the result stable across

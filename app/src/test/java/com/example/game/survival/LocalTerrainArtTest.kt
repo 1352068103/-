@@ -65,6 +65,27 @@ class LocalTerrainArtTest {
     }
 
     @Test
+    fun decalsAreDeterministicAndRespectTerrainEligibility() {
+        assertEquals(LocalTerrainArt.decal(LocalTileKind.FOREST_FLOOR, -8, 19), LocalTerrainArt.decal(LocalTileKind.FOREST_FLOOR, -8, 19))
+        repeat(64) { x ->
+            assertNull(LocalTerrainArt.decal(LocalTileKind.WATER, x, 0))
+            assertNull(LocalTerrainArt.decal(LocalTileKind.BUILDING, x, 0))
+        }
+    }
+
+    @Test
+    fun decalPlacementStaysInsideTileInterior() {
+        LocalTileKind.values().forEach { tile ->
+            repeat(80) { x ->
+                LocalTerrainArt.decal(tile, x - 40, x * 3)?.let { decal ->
+                    assertTrue(decal.offsetX in 0.19f..0.81f)
+                    assertTrue(decal.offsetY in 0.19f..0.81f)
+                    assertTrue(decal.scale in 0.65f..1.21f)
+                }
+            }
+        }
+    }
+    @Test
     fun atlasCellsStayInsideFourByFourAtlas() {
         LocalTileKind.values().forEach { kind ->
             val cell = LocalTerrainArt.atlasCell(kind, -9, 31)
