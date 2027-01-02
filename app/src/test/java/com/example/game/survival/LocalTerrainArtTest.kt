@@ -27,7 +27,30 @@ class LocalTerrainArtTest {
 
     @Test
     fun transitionMaskMarksTheWestEdgeOfTheBuildingFootprint() {
-        assertEquals(8, LocalTerrainArt.transitionMask(LocalTileKind.BUILDING, 17, 33))
+        assertTrue(LocalTerrainArt.transitionMask(LocalTileKind.BUILDING, 17, 33) and 8 != 0)
+    }
+
+    @Test
+    fun transitionMaskIncludesDiagonalNeighbourChanges() {
+        val chunk = LocalCityChunkGenerator.generate(LocalChunkAddress(0, 2))
+        val candidates = chunk.tiles.indices.filter { index ->
+            val x = index % LocalWorldGrid.CHUNK_SIZE_TILES
+            val y = index / LocalWorldGrid.CHUNK_SIZE_TILES
+            val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + x
+            val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + y
+            val centerX = (tileX + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+            val centerY = (tileY + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+            val step = LocalWorldGrid.TILE_SIZE_METERS
+            val tile = chunk.tiles[index]
+            LocalCityChunkGenerator.tileAtMeters(centerX - step, centerY - step) != tile ||
+                LocalCityChunkGenerator.tileAtMeters(centerX + step, centerY - step) != tile ||
+                LocalCityChunkGenerator.tileAtMeters(centerX + step, centerY + step) != tile ||
+                LocalCityChunkGenerator.tileAtMeters(centerX - step, centerY + step) != tile
+        }
+        assertTrue(candidates.isNotEmpty())
+        val masks = LocalTerrainArt.transitionMasks(chunk)
+        assertTrue(masks.all { it in 0..255 })
+        assertTrue(candidates.any { index -> masks[index] and 0xF0 != 0 })
     }
 
     @Test

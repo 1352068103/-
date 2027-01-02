@@ -865,6 +865,20 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         if ((edgeMask and 8) != 0) {
                             drawRect(edgeColor, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(edgeThickness, tileHeight))
                         }
+                        // Diagonal transitions fill the corner gaps left by straight edge strips.
+                        val cornerSize = edgeThickness * 1.35f
+                        if ((edgeMask and 16) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft, tileTop), androidx.compose.ui.geometry.Size(cornerSize, cornerSize))
+                        }
+                        if ((edgeMask and 32) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft + tileWidth - cornerSize, tileTop), androidx.compose.ui.geometry.Size(cornerSize, cornerSize))
+                        }
+                        if ((edgeMask and 64) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft + tileWidth - cornerSize, tileTop + tileHeight - cornerSize), androidx.compose.ui.geometry.Size(cornerSize, cornerSize))
+                        }
+                        if ((edgeMask and 128) != 0) {
+                            drawRect(edgeColor, Offset(tileLeft, tileTop + tileHeight - cornerSize), androidx.compose.ui.geometry.Size(cornerSize, cornerSize))
+                        }
                         // Keep a restrained elevation cue without washing out the hand-painted texture.
                         val terrainShade = (slope.coerceAtMost(1f) * 0.045f).coerceIn(0f, 0.045f)
                         if (terrainShade > 0f) {

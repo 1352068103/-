@@ -28,18 +28,23 @@ internal object LocalTerrainArt {
     }
 
     /**
-     * Four-neighbour transition mask for the current tile. Bits: north=1, east=2,
-     * south=4, west=8. Neighbours are sampled from the same deterministic world
-     * generator, including across streamed chunk boundaries and negative coordinates.
+     * Eight-neighbour transition mask. Bits 0..3 are N/E/S/W; bits 4..7 are
+     * NW/NE/SE/SW. Sampling the world generator keeps the result stable across
+     * streamed chunk boundaries and negative tile coordinates.
      */
     fun transitionMask(tile: LocalTileKind, tileX: Int, tileY: Int): Int {
         val centerX = (tileX + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
         val centerY = (tileY + 0.5) * LocalWorldGrid.TILE_SIZE_METERS
+        val step = LocalWorldGrid.TILE_SIZE_METERS
         var mask = 0
-        if (LocalCityChunkGenerator.tileAtMeters(centerX, centerY - LocalWorldGrid.TILE_SIZE_METERS) != tile) mask = mask or 1
-        if (LocalCityChunkGenerator.tileAtMeters(centerX + LocalWorldGrid.TILE_SIZE_METERS, centerY) != tile) mask = mask or 2
-        if (LocalCityChunkGenerator.tileAtMeters(centerX, centerY + LocalWorldGrid.TILE_SIZE_METERS) != tile) mask = mask or 4
-        if (LocalCityChunkGenerator.tileAtMeters(centerX - LocalWorldGrid.TILE_SIZE_METERS, centerY) != tile) mask = mask or 8
+        if (LocalCityChunkGenerator.tileAtMeters(centerX, centerY - step) != tile) mask = mask or 1
+        if (LocalCityChunkGenerator.tileAtMeters(centerX + step, centerY) != tile) mask = mask or 2
+        if (LocalCityChunkGenerator.tileAtMeters(centerX, centerY + step) != tile) mask = mask or 4
+        if (LocalCityChunkGenerator.tileAtMeters(centerX - step, centerY) != tile) mask = mask or 8
+        if (LocalCityChunkGenerator.tileAtMeters(centerX - step, centerY - step) != tile) mask = mask or 16
+        if (LocalCityChunkGenerator.tileAtMeters(centerX + step, centerY - step) != tile) mask = mask or 32
+        if (LocalCityChunkGenerator.tileAtMeters(centerX + step, centerY + step) != tile) mask = mask or 64
+        if (LocalCityChunkGenerator.tileAtMeters(centerX - step, centerY + step) != tile) mask = mask or 128
         return mask
     }
 
