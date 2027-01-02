@@ -71,6 +71,20 @@ class LocalTerrainArtTest {
     }
 
     @Test
+    fun chunkDecalsMatchDirectSamplingAndAreStable() {
+        val chunk = LocalCityChunkGenerator.generate(LocalChunkAddress(-1, 2))
+        val first = LocalTerrainArt.decals(chunk)
+        val second = LocalTerrainArt.decals(chunk)
+        assertEquals(first.toList(), second.toList())
+        assertEquals(chunk.tiles.size, first.size)
+        first.forEachIndexed { index, decal ->
+            val x = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + index % LocalWorldGrid.CHUNK_SIZE_TILES
+            val y = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + index / LocalWorldGrid.CHUNK_SIZE_TILES
+            assertEquals(LocalTerrainArt.decal(chunk.tiles[index], x, y), decal)
+        }
+    }
+
+    @Test
     fun decalsAreDeterministicAndRespectTerrainEligibility() {
         assertEquals(LocalTerrainArt.decal(LocalTileKind.FOREST_FLOOR, -8, 19), LocalTerrainArt.decal(LocalTileKind.FOREST_FLOOR, -8, 19))
         repeat(64) { x ->

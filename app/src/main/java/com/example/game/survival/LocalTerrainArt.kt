@@ -79,6 +79,15 @@ internal object LocalTerrainArt {
         return mask
     }
 
+    /** Precompute render-only decals for a streamed chunk outside the Canvas draw pass. */
+    fun decals(chunk: LocalChunkSnapshot): Array<LocalTerrainDecal?> = Array(chunk.tiles.size) { index ->
+        val cellX = index % LocalWorldGrid.CHUNK_SIZE_TILES
+        val cellY = index / LocalWorldGrid.CHUNK_SIZE_TILES
+        val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + cellX
+        val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + cellY
+        decal(chunk.tiles[index], tileX, tileY)
+    }
+
     /** Precompute all edge masks for a streamed chunk outside the Canvas draw pass. */
     fun transitionMasks(chunk: LocalChunkSnapshot): IntArray = IntArray(chunk.tiles.size) { index ->
         val cellX = index % LocalWorldGrid.CHUNK_SIZE_TILES

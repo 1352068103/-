@@ -761,6 +761,9 @@ fun SurvivalScreen(onExit: () -> Unit) {
             val localTerrainEdgeMasks = remember(localTerrainChunks) {
                 localTerrainChunks.associate { chunk -> chunk.address to LocalTerrainArt.transitionMasks(chunk) }
             }
+            val localTerrainDecals = remember(localTerrainChunks) {
+                localTerrainChunks.associate { chunk -> chunk.address to LocalTerrainArt.decals(chunk) }
+            }
             Canvas(
                 Modifier.fillMaxWidth().height(300.dp)
                     .border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp))
@@ -882,7 +885,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                             drawRect(edgeColor, Offset(tileLeft, tileTop + tileHeight - cornerSize), androidx.compose.ui.geometry.Size(cornerSize, cornerSize))
                         }
                         // Render-only detail: decals never affect collision, simulation, or saves.
-                        LocalTerrainArt.decal(tile, tileX, tileY)?.let { decal ->
+                        localTerrainDecals[chunk.address]?.get(index)?.let { decal ->
                             val center = Offset(tileLeft + tileWidth * decal.offsetX, tileTop + tileHeight * decal.offsetY)
                             val detail = minOf(tileWidth, tileHeight) * 0.16f * decal.scale
                             val color = when (decal.kind) {
