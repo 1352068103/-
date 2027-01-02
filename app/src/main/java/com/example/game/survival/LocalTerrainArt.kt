@@ -43,6 +43,15 @@ internal object LocalTerrainArt {
         return mask
     }
 
+    /** Precompute all edge masks for a streamed chunk outside the Canvas draw pass. */
+    fun transitionMasks(chunk: LocalChunkSnapshot): IntArray = IntArray(chunk.tiles.size) { index ->
+        val cellX = index % LocalWorldGrid.CHUNK_SIZE_TILES
+        val cellY = index / LocalWorldGrid.CHUNK_SIZE_TILES
+        val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + cellX
+        val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + cellY
+        transitionMask(chunk.tiles[index], tileX, tileY)
+    }
+
     private fun stableHash(x: Long, y: Long): Long {
         var value = x * -7046029254386353131L + y * -4658895280553007687L
         value = (value xor (value ushr 30)) * -4658895280553007687L

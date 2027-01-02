@@ -1551,3 +1551,13 @@
 - 新增过渡掩码范围测试。当前四向边缘算法尚需实机检查边缘厚度、视觉连续性和渲染开销；下一步再增加八邻域角落/专用边缘素材及贴花层。
 - CI #542（run ID 53205973786）在 2027-01-02 查询时已结束，246 项测试中 2 项失败，失败分别是上述建筑边界断言与 resetResidents 的居民 ID 断言；APK job 因测试失败而跳过。修正已纳入本次提交，新的 Actions 结果待验证。
 - 4m Tile、64m Chunk、米制坐标、碰撞规则和存档结构未改变；尚未进行 Android 真机视觉验收。
+
+
+### 2027-01-02：地表自动边缘计算移出 Canvas 帧循环
+
+- Actions #543（run ID `53276140838`，commit `ecc863e`）已完成：Unit tests 成功，Build and upload APK 成功；两个 job 均为 success。
+- 性能审查发现四向边缘掩码此前在 Canvas 每次重绘时重新调用地形生成器采样邻居，拖动/缩放/旋转引发频繁重绘时会重复执行不必要的建筑/道路判定。
+- 新增 `LocalTerrainArt.transitionMasks(chunk)`，按 Chunk 生成 256 个边缘掩码；`SurvivalScreen` 使用 Compose `remember(localTerrainChunks)` 缓存可见 Chunk 的掩码，Canvas 绘制阶段只读取 IntArray，不再逐帧调用地形生成器。
+- 新增 Chunk 预计算结果与直接世界坐标采样一致的单测。地形、碰撞、坐标、存档和边缘视觉规则不变。
+- 该优化减少的是重绘期间重复地形查询；当可见 Chunk 集合变化时仍需为新可见 Chunk 计算掩码。性能收益尚未通过 Android Profiler 或真机帧率测量，不能宣称已完成性能验收。
+- 本次代码提交后 Actions 待验证；Android 真机视觉验收未完成。

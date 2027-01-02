@@ -31,6 +31,17 @@ class LocalTerrainArtTest {
     }
 
     @Test
+    fun chunkTransitionMasksMatchDirectWorldSampling() {
+        val chunk = LocalCityChunkGenerator.generate(LocalChunkAddress(0, 2))
+        val masks = LocalTerrainArt.transitionMasks(chunk)
+        assertEquals(LocalWorldGrid.CHUNK_SIZE_TILES * LocalWorldGrid.CHUNK_SIZE_TILES, masks.size)
+        val index = 3 * LocalWorldGrid.CHUNK_SIZE_TILES + 5
+        val tileX = chunk.address.x * LocalWorldGrid.CHUNK_SIZE_TILES + 5
+        val tileY = chunk.address.y * LocalWorldGrid.CHUNK_SIZE_TILES + 3
+        assertEquals(LocalTerrainArt.transitionMask(chunk.tiles[index], tileX, tileY), masks[index])
+    }
+
+    @Test
     fun atlasCellsStayInsideFourByFourAtlas() {
         LocalTileKind.values().forEach { kind ->
             val cell = LocalTerrainArt.atlasCell(kind, -9, 31)

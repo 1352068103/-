@@ -755,6 +755,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                     visible.map { localChunkCache.getOrGenerate(it) }
                 }
             }
+            // Edge topology is stable for a generated chunk, so compute it when the visible
+            // chunk set changes rather than querying the city generator during every Canvas frame.
+            val localTerrainEdgeMasks = remember(localTerrainChunks) {
+                localTerrainChunks.associate { chunk -> chunk.address to LocalTerrainArt.transitionMasks(chunk) }
+            }
             Canvas(
                 Modifier.fillMaxWidth().height(300.dp)
                     .border(2.dp, Color(0xFF78927A), RoundedCornerShape(14.dp))
@@ -845,7 +850,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         // Draw narrow transition seams where a neighbouring logical ground kind changes.
                         // This first pass is a deterministic four-way edge overlay; it does not
                         // alter collision or world data and naturally crosses chunk boundaries.
-                        val edgeMask = LocalTerrainArt.transitionMask(tile, tileX, tileY)
+                        val edgeMask = localTerrainEdgeMasks[chunk.address]?.get(index) ?: 0
                         val edgeThickness = minOf(tileWidth, tileHeight).coerceAtLeast(1f) * 0.075f
                         val edgeColor = Color(0xFF2D3028).copy(alpha = 0.24f)
                         if ((edgeMask and 1) != 0) {
