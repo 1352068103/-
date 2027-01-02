@@ -13,7 +13,16 @@ internal data class LocalTerrainDecal(val kind: LocalTerrainDecalKind, val offse
 internal object LocalTerrainArt {
     const val ATLAS_COLUMNS = 4
     const val ATLAS_ROWS = 4
-    const val CELL_SIZE_PIXELS = 64
+    fun cellSourceRect(cell: Int, bitmapWidth: Int, bitmapHeight: Int): IntArray {
+        require(cell in 0 until ATLAS_COLUMNS * ATLAS_ROWS)
+        val column = cell % ATLAS_COLUMNS
+        val row = cell / ATLAS_COLUMNS
+        val left = column * bitmapWidth / ATLAS_COLUMNS
+        val top = row * bitmapHeight / ATLAS_ROWS
+        val right = (column + 1) * bitmapWidth / ATLAS_COLUMNS
+        val bottom = (row + 1) * bitmapHeight / ATLAS_ROWS
+        return intArrayOf(left, top, right - left, bottom - top)
+    }
 
     fun atlasCell(tile: LocalTileKind, tileX: Int, tileY: Int): Int? {
         val variants = when (tile) {
@@ -88,8 +97,9 @@ internal object LocalTerrainArt {
 
     private val GRASS = intArrayOf(0, 1, 2)
     private val DIRT = intArrayOf(3, 4)
-    private val FOREST_FLOOR = intArrayOf(5, 6)
-    private val ASPHALT = intArrayOf(7, 8)
+    private val FOREST_FLOOR = intArrayOf(5)
+    // Lane-marking cells 6 and 8 are reserved for road-centerline rendering.
+    private val ASPHALT = intArrayOf(7)
     private val SIDEWALK = intArrayOf(9)
     private val RUBBLE = intArrayOf(10, 11)
     private val WATER = intArrayOf(12, 13, 14, 15)

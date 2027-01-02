@@ -10,12 +10,18 @@ class LocalTerrainArtTest {
     fun everyGroundKindUsesOnlyItsAssignedAtlasCells() {
         assertTrue((LocalTerrainArt.atlasCell(LocalTileKind.GRASS, 0, 0) ?: -1) in 0..2)
         assertTrue((LocalTerrainArt.atlasCell(LocalTileKind.DIRT, 0, 0) ?: -1) in 3..4)
-        assertTrue((LocalTerrainArt.atlasCell(LocalTileKind.FOREST_FLOOR, 0, 0) ?: -1) in 5..6)
-        assertTrue((LocalTerrainArt.atlasCell(LocalTileKind.ASPHALT, 0, 0) ?: -1) in 7..8)
+        assertEquals(5, LocalTerrainArt.atlasCell(LocalTileKind.FOREST_FLOOR, 0, 0))
+        assertEquals(7, LocalTerrainArt.atlasCell(LocalTileKind.ASPHALT, 0, 0))
         assertEquals(9, LocalTerrainArt.atlasCell(LocalTileKind.SIDEWALK, 0, 0))
         assertTrue((LocalTerrainArt.atlasCell(LocalTileKind.RUBBLE, 0, 0) ?: -1) in 10..11)
         assertTrue((LocalTerrainArt.atlasCell(LocalTileKind.WATER, 0, 0) ?: -1) in 12..15)
         assertNull(LocalTerrainArt.atlasCell(LocalTileKind.BUILDING, 0, 0))
+    }
+
+    @Test
+    fun sourceCellRectsCoverOddSizedAtlasWithoutGapsOrOverflow() {
+        assertEquals(listOf(0, 0, 313, 313), LocalTerrainArt.cellSourceRect(0, 1254, 1254).toList())
+        assertEquals(listOf(940, 940, 314, 314), LocalTerrainArt.cellSourceRect(15, 1254, 1254).toList())
     }
 
     @Test

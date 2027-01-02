@@ -57,7 +57,7 @@ fun SurvivalScreen(onExit: () -> Unit) {
     val assetContext = LocalContext.current
     val terrainAtlas = remember(assetContext) {
         runCatching {
-            assetContext.assets.open("world/terrain/terrain_atlas.jpg")
+            assetContext.assets.open("world/terrain/terrain_atlas.png")
                 .use { BitmapFactory.decodeStream(it).asImageBitmap() }
         }.getOrNull()
     }
@@ -831,10 +831,11 @@ fun SurvivalScreen(onExit: () -> Unit) {
                         val tileHeight = h * LocalWorldGrid.TILE_SIZE_METERS.toFloat() / 1024f
                         val atlasCell = LocalTerrainArt.atlasCell(tile, tileX, tileY)
                         if (terrainAtlas != null && atlasCell != null) {
+                            val sourceCell = LocalTerrainArt.cellSourceRect(atlasCell, terrainAtlas.width, terrainAtlas.height)
                             drawImage(
                                 image = terrainAtlas,
-                                srcOffset = IntOffset((atlasCell % LocalTerrainArt.ATLAS_COLUMNS) * LocalTerrainArt.CELL_SIZE_PIXELS, (atlasCell / LocalTerrainArt.ATLAS_COLUMNS) * LocalTerrainArt.CELL_SIZE_PIXELS),
-                                srcSize = IntSize(LocalTerrainArt.CELL_SIZE_PIXELS, LocalTerrainArt.CELL_SIZE_PIXELS),
+                                srcOffset = IntOffset(sourceCell[0], sourceCell[1]),
+                                srcSize = IntSize(sourceCell[2], sourceCell[3]),
                                 dstOffset = IntOffset(tileLeft.toInt(), tileTop.toInt()),
                                 dstSize = IntSize(
                                     kotlin.math.ceil(tileWidth + 0.5f).toInt().coerceAtLeast(1),
